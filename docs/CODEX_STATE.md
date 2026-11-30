@@ -1,5 +1,14 @@
 # CODEX_STATE — bàn giao công việc TQS
 
+## 30/11/2026 — SmartAI Quốc Chiến đã phát hành production
+
+- Source phát hành `8f0bd5f7d256a02fc78021f3609ebf4e56c673ae` đã push lên `origin/main`. Checkout phát hành gồm SmartAI, đồng bộ dấu/bài đặt và các ca kiểm liên quan. Kế hoạch sửa thứ tự sát thương, chuyển hóa nhiều bước và độ phủ tổ hợp giữ ở mục đợt tiếp theo của `docs/CODEX_PLAN.md`.
+- Native `tqsvn-native-smart-ai-201996a2` chạy manifest `201996a23c1ecc5214b46490cb910500`, bundle `b65af306f42fced2` với 5.341 tệp, ZIP SHA-256 `c97d5a1cedf0c724c6fbef7861b0ff719cbec0f0b666df8cbae71eb3fde1d7fb`. Đã so đủ 5.591 mục manifest và 67 tệp Lua đổi với gói thực tế. Binary Linux giữ SHA-256 `03e95c94f895ac71c1d7e77d736276995b53735fc0b8e07d76870952a3b2f567`. Cold boot Linux cô lập và TCP/UDP 12/12 mỗi loại PASS. Hai lần kiểm drain đều 0 trận còn chạy và 0 kết nối khi cutover. SQLite backup qua `quick_check`, gateway/tunnel liên tục, ba unit active với 0 restart tự động. Native rollback `tqsvn-native-player-mark-pile-1f392cc1`.
+- Cloudflare Pages production deployment [95e1e945](https://95e1e945.tqsvn.pages.dev), build `cdc57d293e3c43cf7fa0669047c5b34ba72bafaeef27308ff1077148306aa8b4`. Alias [tqsvn.pages.dev](https://tqsvn.pages.dev) và URL immutable khớp HTML, JS/CSS, version, SW và ZIP. Gateway health OK, OAuth helper 200, API vé thiếu xác thực 401, Chrome 390×844 hiển thị đúng phiên bản và bundle, 0 lỗi trang. Web rollback [034aa901](https://034aa901.tqsvn.pages.dev).
+- TQSShop production Vercel `dpl_DwtHz8GTsvSTaKJQgMZPxbN5eRPD` READY, metadata khớp commit phát hành. Alias [tqsshop.vercel.app](https://tqsshop.vercel.app) trùng HTML, manifest, SW và 8 JS/CSS của deployment. OAuth helper 200, API session thiếu xác thực 401 và CORS từ TQSVN 204. HTML SHA-256 `15a0d86d817e0017abfeddd35ded89f8adb90baec0cdc0405b79fb498c40f5fe`. Shop rollback `dpl_EN22crSMJLhwQ7c4yJ4df4H3E46a`.
+- Hồi quy quan sát trong đợt gồm SmartAI 15/15, Prompt 4 5/5, Store 52/52, Chrome/Wasmoon 75/75, bộ ca v1 với Lua của candidate 2/2, native source 47/47, QA contract 69/69, native PlayCard qua gateway cô lập 0 worker errors, release 6/6, typecheck và build. Gate CI ban đầu báo digest legacy sau khi SmartAI đổi Lua. Đã đồng bộ `runtime/flist.txt` và ghim đúng digest của 41 overlay SmartAI trong gate, vẫn kiểm 520 Lua Hegemony và các pin gốc. JS web build lại trùng bản public sau chuẩn hóa ID và thời điểm build. Kiểm này bao phủ artifact và các luồng đã chạy; chưa có nghiệm thu cả ván bot hoặc trên thiết bị thật cho bản này.
+- Log đợt phát hành tại `scratch/evidence/full-release-20261130.ETTkuM/`, gồm `remote-cold-boot.log`, `native-cutover.log`, `production-native-independent.log`, `pages-smoke-0.log`, `pages-smoke-1.log` và `shop-hosted.log`.
+
 ## 30/11/2026 — Checkpoint trước phát hành toàn bộ
 
 - SmartAI ở mốc kiểm thử handler Lua cục bộ theo mục bên dưới. Kế hoạch đợt tiếp theo có thứ tự P0/P1 trong `docs/CODEX_PLAN.md`. Mã của đợt tiếp theo đang ở trạng thái backlog.
@@ -3069,90 +3078,22 @@ CP33 Pages candidate đã LIVE bounded: `https://tqsvn.pages.dev` phát hành so
 ## Ảnh chụp Git (tự động)
 
 <!-- CODEX_SNAPSHOT_START -->
-- Ghi lúc: 2026-11-30T08:01:54.592Z (UTC).
-- Nhánh: `main` · HEAD: `b84debd152fa`.
-- File thay đổi hiển thị: 97 (đã ẩn tên file có thể nhạy cảm và không tính chính tài liệu này).
+- Ghi lúc: 2026-11-30T08:20:44.954Z (UTC).
+- Nhánh: `main` · HEAD: `8f0bd5f7d256`.
+- File thay đổi hiển thị: 3 (đã ẩn tên file có thể nhạy cảm và không tính chính tài liệu này).
 
 ```text
- M deploy/freekill-native/qa/card-wire-projection-source-probe.lua
- M deploy/freekill-native/qa/card-wire-projection.lua
- M deploy/freekill-native/qa/card-wire-request-projector-source-probe.lua
- M deploy/freekill-native/qa/card-wire-request.lua
- M deploy/freekill-native/qa/skill-parity/run.py
- M deploy/freekill-native/qa/skill-parity/skill-parity-native.mts
- M deploy/freekill-native/qa/skill-parity/skill-parity-qa-init.lua
- M deploy/freekill-native/qa/upstream-first-source.test.mjs
- M deploy/freekill-native/scripts/promote-card-wire-v1.mjs
  M docs/CODEX_PLAN.md
- M game/web/scripts/real-lua-e2e/harness.tsx
- M game/web/scripts/real-lua-e2e/run.ts
- M game/web/scripts/smart-ai-prompt4-audit.ts
- M game/web/scripts/smart-ai-prompt4.test.ts
- M game/web/scripts/smart-ai-response.test.ts
- M game/web/scripts/store.test.ts
- M game/web/src/PlayerPhotoPanel.tsx
- M game/web/src/engine/hostLua.ts
- M game/web/src/engine/vietnameseHegemonyP1Supplement.ts
- M game/web/src/store/boardState.ts
- M game/web/src/store/gameStore.ts
- M game/web/src/styles.css
- M runtime/packages/freekill-core/ltk/server/ai/ai.lua
- M runtime/packages/freekill-core/ltk/server/ai/logic.lua
- M runtime/packages/freekill-core/ltk/server/ai/smart_ai.lua
- M runtime/packages/freekill-core/ltk/server/ai/strategies/active.lua
- M runtime/packages/freekill-core/ltk/server/ai/strategies/card_skill.lua
- M runtime/packages/freekill-core/lua/server/ai.lua
- M runtime/packages/freekill-core/maneuvering/pkg/skills/analeptic.lua
- M runtime/packages/freekill-core/maneuvering/pkg/skills/fan.lua
- M runtime/packages/freekill-core/maneuvering/pkg/skills/fire_attack.lua
- M runtime/packages/freekill-core/maneuvering/pkg/skills/iron_chain.lua
- M runtime/packages/freekill-core/standard/aux_skills_dir/discard_skill.lua
- M runtime/packages/freekill-core/standard_cards/pkg/skills/amazing_grace.lua
- M runtime/packages/freekill-core/standard_cards/pkg/skills/axe.lua
- M runtime/packages/freekill-core/standard_cards/pkg/skills/collateral.lua
- M runtime/packages/freekill-core/standard_cards/pkg/skills/default_equip_skill.lua
- M runtime/packages/freekill-core/standard_cards/pkg/skills/dismantlement.lua
- M runtime/packages/freekill-core/standard_cards/pkg/skills/double_swords.lua
- M runtime/packages/freekill-core/standard_cards/pkg/skills/duel.lua
- M runtime/packages/freekill-core/standard_cards/pkg/skills/ice_sword.lua
- M runtime/packages/freekill-core/standard_cards/pkg/skills/lightning.lua
- M runtime/packages/freekill-core/standard_cards/pkg/skills/snatch.lua
- M runtime/packages/hegemony/pkg/formation/skills/qiluan.lua
- M runtime/packages/hegemony/pkg/jin_zqdl/skills/shangshi.lua
- M runtime/packages/hegemony/pkg/lord_cards/skills/blood_seal.lua
- M runtime/packages/hegemony/pkg/lord_cards/skills/dragon_phoenix.lua
- M runtime/packages/hegemony/pkg/lord_cards/skills/luminous_pearl.lua
- M runtime/packages/hegemony/pkg/lord_cards/skills/yan_blood_armor.lua
- M runtime/packages/hegemony/pkg/mobile_heg/skills/fenxun.lua
- M runtime/packages/hegemony/pkg/momentum/skills/duanxie.lua
- M runtime/packages/hegemony/pkg/momentum/skills/hengjiang.lua
- M runtime/packages/hegemony/pkg/momentum/skills/yongjue.lua
- M runtime/packages/hegemony/pkg/nine_variations/skills/amiantus_robe.lua
- M runtime/packages/hegemony/pkg/nine_variations/skills/dunjia_book.lua
- M runtime/packages/hegemony/pkg/nine_variations/skills/overbearing.lua
- M runtime/packages/hegemony/pkg/nine_variations/skills/part_ways.lua
- M runtime/packages/hegemony/pkg/nine_variations/skills/reveal_intention.lua
- M runtime/packages/hegemony/pkg/nine_variations/skills/rob__jink.lua
- M runtime/packages/hegemony/pkg/nine_variations/skills/tricky_heist.lua
- M runtime/packages/hegemony/pkg/nine_variations/skills/turban_shell_cup.lua
- M runtime/packages/hegemony/pkg/nine_variations/skills/unworthy_continuation.lua
- M runtime/packages/hegemony/pkg/standard/skills/fenxun.lua
- M runtime/packages/hegemony/pkg/standard/skills/jianxiong.lua
- M runtime/packages/hegemony/pkg/standard/skills/xiaoji.lua
- M runtime/packages/hegemony/pkg/standard/skills/xiongyi.lua
- M runtime/packages/hegemony/pkg/standard_cards/skills/await_exhausted.lua
- M runtime/packages/hegemony/pkg/standard_cards/skills/hegNullification.lua
- M runtime/packages/hegemony/pkg/standard_cards/skills/known_both.lua
- M runtime/packages/hegemony/pkg/standard_cards/skills/triblade.lua
-... và 27 mục nữa; xem git status trực tiếp.
+ M game/web/scripts/check-upstream-baseline.mjs
+ M runtime/flist.txt
 ```
 
 Ba commit gần nhất:
 
 ```text
+8f0bd5f7 Release Quốc Chiến SmartAI and player-state updates
 b84debd1 Expose visible hegemony player marks and special piles
 5621905a Record startup recovery production verification
-e21fe35a Resume Hegemony after transient startup disconnects
 ```
 
 > Ảnh chụp này chỉ phản ánh metadata Git lúc chạy lệnh. Để biết trạng thái **ngay bây giờ**, chạy `git status --short`; không suy diễn PASS từ danh sách file.

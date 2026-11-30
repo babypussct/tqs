@@ -1,5 +1,12 @@
 # CODEX_PLAN — đường đi đến Tam Quốc Sát mobile chơi được
 
+## 30/11/2026 — Phát hành SmartAI và đồng bộ trạng thái Quốc Chiến
+
+- [x] Source game đã push `8f0bd5f7`. Kiểm đủ 67 tệp Lua theo manifest native, cold boot cô lập, backup SQLite và drain trước cutover.
+- [x] Native production `201996a2`, Pages `95e1e945`, TQSShop Vercel READY từ cùng commit và các smoke public PASS.
+- [x] Đồng bộ digest overlay SmartAI trong gate legacy, giữ pin dependency và manifest production riêng. JS build lại đã đối chiếu với bản trên Pages.
+- [ ] Thiết bị thật và chất lượng bot qua cả ván là nghiệm thu riêng. Các mục code tiếp theo dùng quyết định Lua cục bộ trước.
+
 ## 30/11/2026 — Đợt tiếp theo của SmartAI Quốc Chiến
 
 - [ ] P0. Mô phỏng sát thương theo thứ tự sự kiện Lua. So kết quả với handler ở các ca kết hợp chặn đòn, giới hạn sát thương, giáp và xích. Kiểm lại lựa chọn uống Tửu, trả phí Hưởng Lạc và kích hoạt vũ khí.

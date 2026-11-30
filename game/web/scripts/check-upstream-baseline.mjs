@@ -123,6 +123,51 @@ const legacyExceptions = new Map([
   ['utilevent/events/remove_general.lua', 'dfd313b468bba92e97b8e2f5a2cb908170c7857e5bc9e3da9e371d04ef89db02'],
   ['pkg/jin_zfxp/skills/liaoye.lua', 'c461786bf8fb44ed731857bad6010dcff2e0c5778ef7a1ca636f1a0af507aeb0'],
 ]);
+// Reviewed changes shipped in the SmartAI release. Undeclared Lua edits
+// still need to match the archived baseline byte-for-byte after normalization.
+const legacySmartAiOverlays = new Map([
+  ['pkg/formation/skills/qiluan.lua', 'd305b4fb2ec6faaf60c5fc178fce3b4acf8c83a9359a8b99259ab5c1f774566e'],
+  ['pkg/jin_zqdl/skills/shangshi.lua', '1d38abea171f02b1fdede87d3b81f2eaf8f2910f43a95eadc2e56d78c788dfc0'],
+  ['pkg/lord_cards/skills/blood_seal.lua', '28176e35153ddb9e18cc47395861cf153bb66e614cebac4fcf1749d81d01cec9'],
+  ['pkg/lord_cards/skills/dragon_phoenix.lua', '2d3029d456a1b39b2595dd1a1a788a4379e3191f73e9fb80e27a59ec094febf8'],
+  ['pkg/lord_cards/skills/luminous_pearl.lua', '767a268cd6c1ae89ea7b5c63423490277d6a113e4f042a9373c92a02e333658c'],
+  ['pkg/lord_cards/skills/yan_blood_armor.lua', '18c56af3e7f7336f8f3fb786229c319f4555c975fefccf0b241e7eeb52a8ba08'],
+  ['pkg/mobile_heg/skills/fenxun.lua', '0c38748e4277d8f8304e23dde9c4c432cdf9560d5dee2c1a89ba096c916402eb'],
+  ['pkg/momentum/skills/duanxie.lua', '00771687bcd92f9cfff864edc300d9c590b91e0e7cbdb306cdfe66a3316daabf'],
+  ['pkg/momentum/skills/hengjiang.lua', '7ee880d32f26fe67b9679ade61d14ace75bb88463d62cb9ed4225e7a467739fd'],
+  ['pkg/momentum/skills/yongjue.lua', '47ad801315a2527afdfefdc0803c92b760a98eab83337a10f06db26b9ecb3cf6'],
+  ['pkg/nine_variations/skills/amiantus_robe.lua', '5a1585275602b8392682b0d513371de670987466a462dad3d2283ee8f787e6c2'],
+  ['pkg/nine_variations/skills/dunjia_book.lua', '80cd47f3ecc93b72148cf89d7cbbe05fddf5b20859f144289b93539c52be7773'],
+  ['pkg/nine_variations/skills/overbearing.lua', 'c4ae881d61e73cb23f2337e430afe5649826e641348fdfb9cb1d85137b33f133'],
+  ['pkg/nine_variations/skills/part_ways.lua', '8cad2fbf99d1ca3af089553dd3d0fc82f061cb6a0cddc08cef991f2bec28b5a3'],
+  ['pkg/nine_variations/skills/reveal_intention.lua', 'cae27ccf9d7e27ea3473847667d9d32af43ce6b0de67896570066599f2995bb8'],
+  ['pkg/nine_variations/skills/rob__jink.lua', 'f8f9b2f23920da0724ecdd98d2daad6ccd4029bbf89f208378ebcef91b061903'],
+  ['pkg/nine_variations/skills/tricky_heist.lua', '1a9e5aec887ad2bb095743a283b4ea341eaea13eaa560af786fa3e86cabbf317'],
+  ['pkg/nine_variations/skills/turban_shell_cup.lua', 'afe5b359efab181199711f972980cbfa6c811d6fce60a43a7df8cee3e7ebcd80'],
+  ['pkg/nine_variations/skills/unworthy_continuation.lua', '13f734c20258620244d7e8f840e00f37821249445c7aef8fac8298fd63765800'],
+  ['pkg/standard/skills/fenxun.lua', 'ae77f916953e3affb68cc05f9cac64615c4b5e941d6182c7cdc93126156f7e03'],
+  ['pkg/standard/skills/jianxiong.lua', 'bfc5bbe98b1cd9b2b1d71db75ef560f5aadeb9dea0423655a82f147aeb1e75fc'],
+  ['pkg/standard/skills/xiaoji.lua', '8ef1030570d1a70347e9feafb14a48430b44e6eec6afdd074cd3f2672d78eac3'],
+  ['pkg/standard/skills/xiongyi.lua', 'eadf3fc01a31d04d5f9ca7ce99159e0d3c93c01d46c0ef8e376bfb40bba50624'],
+  ['pkg/standard_cards/skills/await_exhausted.lua', '1a3bbf221e9b3cd425eeb9aa85f15ddad0f59f901b25052da1e31367aa470cbc'],
+  ['pkg/standard_cards/skills/hegNullification.lua', '6caacd1d8bfb93bb0d7380392ea71805c678b4387c32c9d763ba25b4da0e5434'],
+  ['pkg/standard_cards/skills/known_both.lua', '44a28d5fe4d1c4f45eab731ba7c53cf2dbbc658e3bf922a01c92ef15f05d6187'],
+  ['pkg/standard_cards/skills/triblade.lua', '8e6994be8ba7e81e6b62ca889740a0cca36d1a0a1e84f7ad86a4478323c6baff'],
+  ['pkg/strategic_advantage/skills/alliance_feast.lua', '23a182fe3f2997bb7738ebd60d47951995023c31cb5e28cf8a9f498fe05548e3'],
+  ['pkg/strategic_advantage/skills/breastplate.lua', '93ca2df5eefdf850010172bb146c9c7a9511d79eca2f76d846d147224cc376c5'],
+  ['pkg/strategic_advantage/skills/burning_camps.lua', '5b53280e2792860f7018a3e5696ecccbb261d1860b71499bc671a2c38de572bf'],
+  ['pkg/strategic_advantage/skills/drowning.lua', 'f1ef0e70c0bb0194f09fc1c410c1073bc057cb8fe8f88357bbfcdbffa9354660'],
+  ['pkg/strategic_advantage/skills/fight_together.lua', '260e397483c072ae14189c0d2387e329f4d8899a495b26f2d7e073165bd2fdb8'],
+  ['pkg/strategic_advantage/skills/halberd.lua', '35cec728b1bd06fae4d0d8e67f93d898e187aa096428eee00bac04c1b6e6653d'],
+  ['pkg/strategic_advantage/skills/imperial_order.lua', 'b9fa0bf1d1f2b1b6119cdf3ec33fbee09113b06bd1253b0316e85500772a2edf'],
+  ['pkg/strategic_advantage/skills/jade_seal.lua', 'c80c295e83fbf4f334827f44d45aa5c315daa7bbbf6fa39b8311d9959e8dfc72'],
+  ['pkg/strategic_advantage/skills/lure_tiger.lua', 'bc0f145d14aed7f09cfd02621391223fd78719331b8646c7207ca1b7e668717b'],
+  ['pkg/strategic_advantage/skills/threaten_emperor.lua', '6fc156f7e6079277096f0c2a93edb3f60e26a230f1fa68b7e8650211433ca672'],
+  ['pkg/strategic_advantage/skills/wooden_ox.lua', '56e79521da417c8122df1bc30510b246e25cbe7a02e6a9bf666e9f333d9ff143'],
+  ['pkg/transformation/skills/diancai.lua', 'fcd642a80275236d974ac4ba1d90cb1429033dcb3bf29d480dabc83f370623d0'],
+  ['pkg/transformation/skills/sanyao.lua', '61d1212f4e40951e4d934591828683ef65216b5d78c69f9d204a83608c923414'],
+  ['pkg/transformation/skills/xiongsuan.lua', '921187e06db3be044fb17831eccb5b75b28ba6b767b7db71d7270a2c3b91ab98'],
+]);
 const coreRuleFiles = ['packages/freekill-core/ltk/core/events/usecard.lua'];
 const overlayEntries = unzipSync(overlayArchive, {
   filter: ({ name }) => (name.startsWith(hegemonyPrefix) && name.endsWith('.lua')) || coreRuleFiles.includes(name),
@@ -136,8 +181,10 @@ assert.deepEqual([...legacyManifest.keys()].filter((name) => name.startsWith(heg
   legacyEntries, 'legacy Hegemony manifest inventory drifted');
 for (const name of [...legacyEntries, ...coreRuleFiles]) {
   const bytes = fs.readFileSync(path.join(legacyRuntime, name));
-  const expected = legacyExceptions.get(name.slice(hegemonyPrefix.length)) ?? normalizedDigest(overlayEntries[name]);
+  const relative = name.slice(hegemonyPrefix.length);
+  const expected = legacyExceptions.get(relative) ?? legacySmartAiOverlays.get(relative)
+    ?? normalizedDigest(overlayEntries[name]);
   assert.equal(normalizedDigest(bytes), expected, `legacy Hegemony source drift: ${name}`);
   assert.equal(createHash('md5').update(bytes).digest('hex'), legacyManifest.get(name), `legacy manifest drift: ${name}`);
 }
-console.log(`Legacy Hegemony parity PASS: ${legacyEntries.length} Lua files, ${legacyExceptions.size} reviewed compatibility exceptions; ${coreRuleFiles.length} shared core rule file.`);
+console.log(`Legacy Hegemony parity PASS: ${legacyEntries.length} Lua files, ${legacyExceptions.size} reviewed compatibility exceptions, ${legacySmartAiOverlays.size} reviewed SmartAI overlays; ${coreRuleFiles.length} shared core rule file.`);
