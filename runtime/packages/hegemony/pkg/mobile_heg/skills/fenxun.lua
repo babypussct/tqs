@@ -48,4 +48,25 @@ fenxun:addEffect("distance", {
   end,
 })
 
+fenxun:addAI(Fk.Ltk.AI.newChoosePlayersStrategy {
+  choose_players = function(_, ai)
+    local player = ai.player
+    local slashes = table.filter(player:getCardIds("h"), function(id)
+      local card = Fk:getCardById(id)
+      return card.trueName == "slash" and player:canUse(card)
+    end)
+    local best
+    for _, target in ipairs(ai:getEnabledTargets()) do
+      if ai:isEnemy(target) and table.find(slashes, function(id)
+        local card = Fk:getCardById(id)
+        return not player:canUseTo(card, target) and player:canUseTo(card, target, { bypass_distances = true })
+      end) and (not best or target.hp < best.hp or (target.hp == best.hp and target.id < best.id)) then
+        best = target
+      end
+    end
+    if best then return { best }, 100 end
+    return {}
+  end,
+})
+
 return fenxun

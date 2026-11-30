@@ -27,6 +27,11 @@ yongjue:addEffect(fk.CardUseFinished, {
   end,
 })
 
+yongjue:addAI(Fk.Ltk.AI.newInvokeStrategy {
+  -- The trigger already guarantees that the recipient is on the same side.
+  think = function() return true end,
+})
+
 Fk:loadTranslationTable {
   ["yongjue"] = "勇决",
   [":yongjue"] = "当与你势力相同的角色于其出牌阶段内使用【杀】结算后，若此【杀】为其于此阶段内使用的第一张牌，其可获得此【杀】对应的所有实体牌。",

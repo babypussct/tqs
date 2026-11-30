@@ -3356,6 +3356,7 @@ h2 { font-size: clamp(1.25rem, 5vw, 1.65rem); margin: 8px 0 16px; line-height: 1
 .sg-photo-marks .sg-pile-mark { color: #ffe0a0; }
 .sg-photo-status-trigger:focus-visible { outline: 2px solid #fff0ad; }
 .sg-player-status-mark { margin: 6px 0; }
+.sg-player-status-mark > p { margin: 6px 0; white-space: pre-line; }
 .sg-player-status-mark strong { color: #f8d28a; margin-right: 8px; }
 .sg-player-status-sheet .suit-red, .sg-photo-status-trigger .suit-red { color: #ff8f88; }
 .sg-player-status-sheet .suit-black, .sg-photo-status-trigger .suit-black { color: #fdf2d7; }

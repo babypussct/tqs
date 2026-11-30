@@ -54,4 +54,20 @@ Fk:loadTranslationTable{
   ["#jade_seal-ask"] = "受到【玉玺】的效果，视为你使用一张【知己知彼】",
 }
 
+jadeSealSkill:addAI(Fk.Ltk.AI.newChoosePlayersStrategy {
+  choose_players = function(_, ai)
+    local targets = ai:getEnabledTargets()
+    local values = {}
+    for _, target in ipairs(targets) do
+      local relation = ai:getFactionRelation(target)
+      values[target] = 20 * (1 - relation.confidence) - 12 * relation.attitude +
+        math.min(target:getHandcardNum(), 5)
+    end
+    table.sort(targets, function(a, b)
+      return values[a] > values[b] or (values[a] == values[b] and a.id < b.id)
+    end)
+    return table.slice(targets, 1, ai.data[4].num + 1), 45
+  end,
+})
+
 return jadeSealSkill

@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { normalizeYingshisWire } from '../deploy/freekill-native/scripts/yingshis-wire-runtime.mjs';
 
 const [mode, rootInput] = process.argv.slice(2);
 assert.ok(['--apply', '--check'].includes(mode) && rootInput,
@@ -165,9 +166,7 @@ const capabilityGate = `      assert(type(room.hasCardWireCapability) == "functi
         room:hasCardWireCapability(physical),
         "card wire v1 refuses an unnegotiated physical connection")
 `;
-const normalizedSource = source.includes(capabilityGate)
-  ? source.replace(capabilityGate, '')
-  : source;
+const normalizedSource = normalizeYingshisWire(source.replace(capabilityGate, ''), 'lua/server/serverplayer_base.lua');
 const stagedBeforeReconnectGuard = after.replace(`    assert(command ~= "Reconnect",
       "card wire v1 Reconnect must target the actual physical socket")
 `, '');

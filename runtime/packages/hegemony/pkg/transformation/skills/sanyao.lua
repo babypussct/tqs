@@ -45,4 +45,25 @@ Fk:loadTranslationTable{
   ["$ld__sanyao2"] = "散谣惑敌，不攻自破！",
 }
 
+sanyao:addAI(Fk.Ltk.AI.newActiveStrategy {
+  think = function(self, ai)
+    local cards = ai:getEnabledCards()
+    ai:sortCards(cards, "keep_value")
+    local id = cards[1]
+    if not id then return end
+    ai:selectCard(id, true)
+    local best, bestValue = nil, 0
+    for targets in self:searchTargetSelections(ai) do
+      local target = targets[1]
+      if target and ai:isEnemy(target) then
+        local value = ai:getBenefitOfEvents(function(logic)
+          logic:damage{ from = ai.player, to = target, damage = 1, skillName = self.skill_name }
+        end) - 18 * ai:getCardValue(id)
+        if value > bestValue then best, bestValue = targets, value end
+      end
+    end
+    if best then return { { id }, best }, bestValue end
+  end,
+})
+
 return sanyao

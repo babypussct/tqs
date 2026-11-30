@@ -35,16 +35,34 @@ test('Prompt 4 inventory uses the real new_heg_mode pool and records pool-vs-mat
   const report = await runPrompt4Audit();
   assert.equal(baseline.pass, true, baseline.failures.join('; '));
   assert.equal(report.pass, true, report.failures.join('; '));
-  assert.ok(report.eligibleGeneralCount >= 300);
-  assert.equal(report.poolSkillReferenceCount, 528);
-  assert.equal(report.poolUniqueSkillCount, 520);
+  assert.equal(report.eligibleGeneralCount, 233);
+  assert.equal(report.poolSkillReferenceCount, 406);
+  assert.equal(report.poolUniqueSkillCount, 399);
+  assert.equal(report.cards.length, 82);
+  assert.deepEqual(report.cardDecisions.map((row) => row.card), report.cards.map((row) => row.name));
+  for (const [card, method] of [['collateral', 'askToUseCard'], ['axe', 'askToDiscard'],
+    ['wooden_ox', 'askToChoosePlayers'], ['heg__nullification', 'askToChoice']]) {
+    const request = report.cardDecisions.find((row) => row.card === card)?.requests.find((row) => row.method === method);
+    assert.ok(request && request.source.endsWith('.lua') && request.line > 0, `${card} ${method}`);
+  }
+  assert.ok(report.cardDecisions.find((row) => row.card === 'iron_chain')?.skills.some((skill) => skill.id === 'recast'));
+  for (const [card, method] of [['slash', 'askToUseCard'], ['peach', 'askToUseCard'],
+    ['analeptic', 'askToUseCard'], ['indulgence', 'askToNullification'], ['jade_seal', 'askToChoice']]) {
+    assert.ok(report.cardDecisions.find((row) => row.card === card)?.sharedRequests
+      .some((row) => row.method === method && row.line > 0), `shared ${card} ${method}`);
+  }
+  assert.deepEqual(report.cards.filter((card) => !card.registeredStrategy), []);
+  assert.ok(report.relatedSkillCandidates.some((row) => row.id === 'yongjue' && row.registered));
+  assert.ok(report.relatedSkillCandidates.some((row) => row.sources.some((source) => source.startsWith('card:'))));
+  assert.ok(report.triggerDecisionCandidates.some((row) => row.id === 'hengjiang' && row.customCost));
   assert.equal(report.frequencyEvidence.observedMatches.skillActivationCountsAvailable, false);
   assert.equal(report.frequencyEvidence.observedMatches.samples, 0);
   assert.equal(report.backlog.length, report.defaultHandlerSkillCount);
-  assert.equal(report.backlog.length, 101);
   assert.deepEqual(report.backlog.map((row) => row.order),
     Array.from({ length: report.backlog.length }, (_, index) => index + 1));
-  assert.equal(report.backlog[0]?.id, 'duanxie');
+  for (const id of ['duanxie', 'fenxun']) {
+    assert.equal(report.skills.find((row) => row.id === id)?.handlerKind, 'ai_handler');
+  }
   assert.ok(report.backlog.every((row) => row.observedMatchFrequency === null));
 
   const group = report.priority.filter((row) => row.status === 'group_1');
@@ -72,8 +90,8 @@ test('Prompt 4 inventory uses the real new_heg_mode pool and records pool-vs-mat
     assert.equal(row.observedMatchFrequency, null);
   }
   const group3 = report.priority.filter((row) => row.status === 'group_3');
-  assert.equal(group3.length, 6);
-  for (const id of ['aocai', 'beizhu', 'dimeng', 'choufa', 'cunsi', 'duanfa']) {
+  assert.equal(group3.length, 4);
+  for (const id of ['dimeng', 'choufa', 'cunsi', 'duanfa']) {
     const baselineSkill = baseline.skills.find((item) => item.id === id);
     const row = report.priority.find((item) => item.id === id);
     assert.equal(baselineSkill?.handlerKind, 'default_handler', `${id} must be default in baseline`);

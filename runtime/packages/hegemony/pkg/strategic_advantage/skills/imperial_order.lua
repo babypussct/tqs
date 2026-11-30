@@ -137,4 +137,17 @@ Fk:loadTranslationTable{
   ["#imperial_order_skill"] = "所有没有势力的角色选择：1.明置一张武将牌，摸一张牌；2.弃置一张装备牌；3.失去1点体力",
 }
 
+skill:addAI(Fk.Ltk.AI.newCardSkillStrategy {
+  keep_value = 3,
+  on_use = function(_, logic, use)
+    logic.benefit = logic.benefit - 30
+  end,
+  on_effect = function(_, logic, effect)
+    local relation = logic.ai:getFactionRelation(effect.to)
+    -- Revealing is the cheapest option for most seats and also gives them a card.
+    -- Information has some value, with a lower score for likely allies.
+    logic.benefit = logic.benefit + 18 + 25 * (1 - relation.confidence) - 45 * relation.attitude
+  end,
+})
+
 return skill

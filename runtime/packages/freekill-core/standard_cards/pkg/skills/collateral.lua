@@ -75,8 +75,28 @@ skill:addAI(Fk.Ltk.AI.newCardSkillStrategy {
   keep_value = 3.40,
   use_value = 5.8,
   use_priority = 2.75,
+  ordered_targets = true,
 
+  on_use = function(_, _, use)
+    local targets = table.simpleClone(use.tos)
+    use:removeAllTargets()
+    for i = 1, #targets, 2 do
+      use:addTarget(targets[i], { targets[i + 1] })
+    end
+  end,
   on_effect = function (self, logic, effect)
+    if logic.ai:isHegemonyAI() then
+      local victim = effect.subTargets and effect.subTargets[1]
+      local weaponHolder = effect.to
+      local odds = victim and math.min(0.7, weaponHolder:getHandcardNum() * 0.15) or 0
+      if victim and logic.ai:isFriend(victim) then odds = math.min(0.85, odds + 0.15) end
+      local seize = (53 * logic.ai:getFactionAttitude(effect.from) -
+        70 * logic.ai:getFactionAttitude(weaponHolder)) * (1 - odds)
+      local damage = victim and not logic:isKongchengProtecting(Fk.all_card_types.slash, victim) and
+        -135 * logic.ai:getFactionAttitude(victim) * odds or 0
+      logic.benefit = logic.benefit + seize + damage - 30
+      return
+    end
     local weapons = effect.to:getEquipments(Card.SubtypeWeapon)
     logic:obtainCard(effect.from, weapons, true, fk.ReasonGive, effect.to, skill.name)
   end

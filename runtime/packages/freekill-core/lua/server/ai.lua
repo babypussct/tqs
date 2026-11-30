@@ -372,7 +372,12 @@ end
 local function validateCardChosen(data, reply)
   if not isInteger(reply) then return false end
   if type(data) ~= "table" then return false end
-  local ids = cardIdsFromCardData(data[1], data[2])
+  local target, areas = data[1], data[2]
+  if reply == -1 then
+    return type(areas) == "string" and areas:find("h", 1, true) ~= nil and
+      target and type(target.getHandcardNum) == "function" and target:getHandcardNum() > 0
+  end
+  local ids = cardIdsFromCardData(target, areas)
   return type(ids) == "table" and contains(ids, reply)
 end
 

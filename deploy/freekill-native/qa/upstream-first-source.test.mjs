@@ -10,6 +10,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { updateRpcStreamSource } from '../scripts/native-runtime-source.mjs';
+import { updateYiguiRuntime } from '../scripts/hegemony-yigui-runtime.mjs';
+import { updateXuanhuoRuntime } from '../scripts/hegemony-xuanhuo-runtime.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '../../..');
@@ -61,13 +63,64 @@ test('native promotion handles clean RPC EOF and rejects truncated CBOR streams'
   }
 });
 
-test('candidate skill bytes match the frozen Hegemony e8d93acd target', () => {
+test('candidate skill rules match frozen Hegemony with the reviewed Halberd AI overlay', () => {
   for (const [relative, expected] of selectedSkills) {
-    const source = fs.readFileSync(path.join(pkgRoot, relative));
+    let source = fs.readFileSync(path.join(pkgRoot, relative));
+    if (relative === 'strategic_advantage/skills/halberd.lua' &&
+        createHash('sha256').update(source).digest('hex') !== expected) {
+      assert.deepEqual(source, fs.readFileSync(path.join(repoRoot, 'runtime/packages/hegemony/pkg', relative)));
+      const text = source.toString();
+      const start = text.indexOf('skill:addAI(Fk.Ltk.AI.newActiveStrategy {');
+      const end = text.indexOf('return skill', start);
+      assert.ok(start > 0 && end > start, 'Halberd AI overlay must precede the final return');
+      source = Buffer.from(text.slice(0, start) + text.slice(end));
+    }
     assert.equal(createHash('sha256').update(source).digest('hex'), expected, relative);
   }
   assert.equal(fs.existsSync(path.join(pkgRoot, 'strategic_advantage/skills/halberd_active.lua')),
     false, 'the removed standalone Halberd active skill must not be registered twice');
+});
+
+test('Yigui loss compatibility preserves the pinned source outside the callback registration', () => {
+  const candidate = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'tqs-yigui-')));
+  const relative = 'pkg/transformation/skills/yigui.lua';
+  const target = path.join(candidate, relative);
+  try {
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.copyFileSync(path.join(repoRoot, 'runtime/packages/hegemony', relative), target);
+    assert.throws(() => updateYiguiRuntime(candidate, '--check'), /loss callback is missing/u);
+    updateYiguiRuntime(candidate);
+    const reviewed = fs.readFileSync(target);
+    updateYiguiRuntime(candidate);
+    assert.deepEqual(fs.readFileSync(target), reviewed);
+    updateYiguiRuntime(candidate, '--check');
+    fs.appendFileSync(target, '\n-- unintended source drift\n');
+    assert.throws(() => updateYiguiRuntime(candidate, '--check'), /source drift/u);
+    if (mergedHegemonyRoot) updateYiguiRuntime(path.resolve(mergedHegemonyRoot), '--check');
+  } finally {
+    fs.rmSync(candidate, { recursive: true, force: true });
+  }
+});
+
+test('Xuanhuo compatibility constrains reveal and attachment changes to the pinned skills', () => {
+  const candidate = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'tqs-xuanhuo-')));
+  const relative = 'pkg/power/skills/xuanhuo_other.lua';
+  const target = path.join(candidate, relative);
+  try {
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.copyFileSync(path.join(repoRoot, 'runtime/packages/hegemony', relative), target);
+    fs.copyFileSync(path.join(repoRoot, 'runtime/packages/hegemony/pkg/power/skills/xuanhuo.lua'),
+      path.join(path.dirname(target), 'xuanhuo.lua'));
+    assert.throws(() => updateXuanhuoRuntime(candidate, '--check'), /reveal fix is missing/u);
+    updateXuanhuoRuntime(candidate);
+    updateXuanhuoRuntime(candidate);
+    updateXuanhuoRuntime(candidate, '--check');
+    fs.appendFileSync(target, '\n-- unintended source drift\n');
+    assert.throws(() => updateXuanhuoRuntime(candidate, '--check'), /source drift/u);
+    if (mergedHegemonyRoot) updateXuanhuoRuntime(path.resolve(mergedHegemonyRoot), '--check');
+  } finally {
+    fs.rmSync(candidate, { recursive: true, force: true });
+  }
 });
 
 test('candidate SetPlayerState teardown compatibility guard is installed only in the isolated core', () => {
@@ -363,7 +416,7 @@ test('human Request packets and replies use physical, request-scoped card refere
 test('candidate Request projector removes card IDs before transport and resolves opaque replies', () => {
   const output = runLua('card-wire-request-projector-source-probe.lua',
     [coreRoot, path.join(here, 'card-wire-request.lua'), path.join(here, 'card-handle-protocol.lua')]);
-  assert.match(output, /PASS candidate physical request projector: card-chosen opaque scope, Poxi\/AG\/PlayCard projection, active-skill reply resolution, CustomDialog exact schemas, scalar choices, malformed\/unaudited fail-close; 22 cases; synthetic-only; native\/browser NOT RUN/u);
+  assert.match(output, /PASS candidate physical request projector: card-chosen opaque scope, Poxi\/AG\/PlayCard projection, active-skill reply resolution, CustomDialog exact schemas, scalar choices, malformed\/unaudited fail-close; 49 cases; synthetic-only; native\/browser NOT RUN/u);
   const repoRoot = path.resolve(here, '../../..');
   const guard = execFileSync(process.execPath,
     [path.join(repoRoot, 'scripts/upstream-first-card-wire-request-projector-guard.mjs'),
@@ -378,7 +431,7 @@ test('candidate projector redacts upstream Card objects and rekeys hidden deck f
   const output = runLua('card-wire-projection-source-probe.lua',
     [installed, path.join(here, 'card-handle-protocol.lua'),
       path.join(mergedHegemonyRoot ?? path.dirname(pkgRoot), 'pkg/online_heg/skills/suchao.lua')]);
-  assert.match(output, /PASS audited card-wire projection: 40 synthetic physical\/privacy\/schema cases; native\/browser NOT RUN/u);
+  assert.match(output, /PASS audited card-wire projection: 47 synthetic physical\/privacy\/schema cases; native\/browser NOT RUN/u);
   const repoRoot = path.resolve(here, '../../..');
   const guard = execFileSync(process.execPath,
     [path.join(repoRoot, 'scripts/upstream-first-card-wire-projection-guard.mjs'),

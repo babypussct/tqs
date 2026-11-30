@@ -32,4 +32,13 @@ skill:addEffect(fk.DrawNCards, {
     data.n = data.n + 2
   end,
 })
+skill:addAI(Fk.Ltk.AI.newInvokeStrategy {
+  think = function(_, ai)
+    local prompt = ai.data[2]
+    local id = type(prompt) == "string" and tonumber(prompt:match("^#blood_seal%-invoke:(-?%d+)$"))
+    local holder = id and ai.room:getPlayerById(id)
+    return holder and not ai:isFriend(holder)
+  end,
+})
+
 return skill

@@ -77,6 +77,7 @@ skill:addAI(Fk.Ltk.AI.newCardSkillStrategy {
   use_priority = 4.5,
 
   on_effect = function(self, logic, effect)
+    local startingValue = logic.benefit
     logic:damage({
       from = effect.from,
       to = effect.to,
@@ -85,6 +86,21 @@ skill:addAI(Fk.Ltk.AI.newCardSkillStrategy {
       damageType = fk.FireDamage,
       skillName = skill.name,
     })
+    if logic.ai:isHegemonyAI() and effect.from == logic.ai.player then
+      local cheapest, count, seen = math.huge, 0, {}
+      for _, id in ipairs(effect.from:getCardIds("h")) do
+        local card = Fk:getCardById(id)
+        if not table.contains(Card:getIdList(effect.card), id) and
+            card.suit ~= Card.NoSuit and not effect.from:prohibitDiscard(card) then
+          cheapest = math.min(cheapest, logic.ai:getCardValue(card))
+          if not seen[card.suit] then
+            seen[card.suit], count = true, count + 1
+          end
+        end
+      end
+      local net = count > 0 and (logic.benefit - startingValue - 16 * cheapest) * count / 4 or 0
+      logic.benefit = startingValue + net - 36
+    end
   end,
 })
 
@@ -94,18 +110,23 @@ skill:addAI(Fk.Ltk.AI.newDiscardStrategy {
     if data.skillName == skill.name then
       local available_cards = ai:getEnabledCards()
       ai:sortCards(available_cards, "keep_value")
+      local first = available_cards[1]
+      local prompt = ai.data[2]
+      local targetId = type(prompt) == "string" and tonumber(prompt:match("^#fire_attack%-discard:(-?%d+)"))
+      local target = targetId and ai.room:getPlayerById(targetId)
+      if not first or not target then return end
       local benefit = ai:getBenefitOfEvents(function(logic)
-        logic:moveCardTo(available_cards[1], Card.DiscardPile, nil, fk.ReasonDiscard, ai.data[1], nil, false, ai.player)
         logic:damage({
           from = ai.player,
-          to = ai.room:getPlayerById(tonumber(string.split(ai.data[2], ":")[2])),
+          to = target,
           damage = 1,
           damageType = fk.FireDamage,
           skillName = ai.data[1],
           --card = nil,
         })
       end)
-      return { available_cards[1] }, benefit
+      benefit = benefit - 18 * ai:getCardValue(first)
+      if benefit > 0 then return { first }, benefit end
     end
   end,
 })

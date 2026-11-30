@@ -57,8 +57,27 @@ knownBothSkill:addAI(Fk.Ltk.AI.newCardSkillStrategy {
   keep_value = 3.24,
   use_value = 5,
   use_priority = 9.1,
+  on_effect = function(_, logic, effect)
+    if not logic.ai:isHegemonyAI() or effect.from ~= logic.ai.player then return end
+    local target = effect.to
+    local relation = logic.ai:getFactionRelation(target)
+    local hidden = target.general == "anjiang" or target.deputyGeneral == "anjiang"
+    local information = hidden and 58 * (1 - relation.confidence) or 0
+    local hand = math.min(target:getHandcardNum(), 4) * (relation.state == "enemy" and 11 or 5)
+    logic.benefit = logic.benefit + math.max(information, hand) - 23
+  end,
 })
 
+knownBothSkill:addAI(Fk.Ltk.AI.newChoiceStrategy {
+  think = function(_, ai)
+    local choices, _, _, prompt = table.unpack(ai.data)
+    local id = type(prompt) == "string" and tonumber(prompt:match("^#known_both%-choice::(-?%d+)$"))
+    local target = id and ai.room:getPlayerById(id)
+    if target and ai:getFactionRelation(target).confidence >= 0.8 and
+        table.contains(choices, "known_both_hand") then return "known_both_hand" end
+    return choices[1]
+  end,
+})
 
 knownBothSkill:addTest(function (room, me)
   local card = Fk:cloneCard("known_both")

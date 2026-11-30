@@ -23,4 +23,8 @@ qiluan:addEffect(fk.TurnEnd, {
   end,
 })
 
+qiluan:addAI(Fk.Ltk.AI.newInvokeStrategy {
+  think = function() return true end,
+})
+
 return qiluan

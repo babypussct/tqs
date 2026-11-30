@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BASELINE_NAMES, CardArt, formatRank, getSuitInfo, resolveCardText } from './HandCardItem';
-import { useDisplayText } from './engine/displayText';
+import { plainText, useDisplayText } from './engine/displayText';
 import type { GameplayItem } from './store/gameplayState';
 import { isBoardFocusActive, type BoardEquipment, type BoardFocusState, type BoardMark, type BoardPlayer } from './store/boardState';
 import { generalArtCandidates } from './generalArt';
@@ -377,15 +377,65 @@ function MarkValue({ value, text }: { value: BoardMark; text: (key: string) => s
   })}</>;
 }
 
+function portraitMark(name: string) {
+  return name.startsWith('@&') || name.startsWith('@[private]&');
+}
+
+function MarkLabel({ name, value, text }: { name: string; value: BoardMark; text: (key: string) => string }) {
+  if (name.startsWith('@@')) return <>{text(name)}</>;
+  const count = (portraitMark(name) || name.startsWith('@$')) && Array.isArray(value) ? value.length : value;
+  return <>{text(name)}: <MarkValue value={count} text={text} /></>;
+}
+
+function StatusCard({ card, text, showRank }: { card: BoardEquipment; text: (key: string) => string; showRank: boolean }) {
+  const { displayName, description } = resolveCardText(card, text);
+  const suit = getSuitInfo(card.suit);
+  const rank = formatRank(card.number);
+  return <details className="sg-player-pile-card">
+    <summary aria-label={showRank ? `${displayName} · ${suit.name} ${rank}` : displayName}>
+      <span className="sg-player-pile-art"><CardArt card={card} /></span>
+      {showRank && <span className={`sg-player-pile-rank ${suit.colorClass}`}>{suit.symbol} {rank}</span>}
+      <strong>{displayName}</strong>
+    </summary>
+    <p>{description}</p>
+  </details>;
+}
+
+function StatusMark({ name, value, text }: { name: string; value: BoardMark; text: (key: string) => string }) {
+  const descriptionKey = `:${name}`;
+  const description = name.startsWith('@!!') ? text(descriptionKey) : descriptionKey;
+  return <div className="sg-player-status-mark">
+    <p><strong><MarkLabel name={name} value={value} text={text} /></strong></p>
+    {description !== descriptionKey && <p>{plainText(description)}</p>}
+    {Array.isArray(value) && portraitMark(name) && <div className="sg-player-pile-cards">
+      {value.map((general, index) => <span className="sg-player-pile-art" key={index}>
+        <PortraitImage name={general} extension={null} text={text} deputy={false} backLabel="Tướng ẩn" />
+      </span>)}
+    </div>}
+    {Array.isArray(value) && name.startsWith('@$') && <div className="sg-player-pile-cards">
+      {value.map((card, index) => <StatusCard key={index} card={{ name: card, suit: 0, number: 0 }} text={text} showRank={false} />)}
+    </div>}
+  </div>;
+}
+
 function PlayerStatus({ game, playerName, text }: {
   game: BoardPlayer | undefined; playerName: string; text: (key: string) => string;
 }) {
   const [open, setOpen] = useState(false);
+  const [pileName, setPileName] = useState<string | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const marks = Object.entries(game?.marks ?? {}).filter(([, value]) => value !== 0 && value !== false && value !== '');
-  const piles = game?.specialPiles ?? [];
+  const marks = Object.entries(game?.marks ?? {}).filter(([name, value]) =>
+    name !== '@[yingshis]' && value !== 0 && value !== false && value !== '');
+  const piles = [
+    ...(game?.yingshisCards != null ? [{ name: '@[yingshis]', cards: game.yingshisCards, count: game.yingshisCards.length }] : []),
+    ...(game?.specialPiles ?? []),
+  ];
   const total = marks.length + piles.length;
+  const selectedPile = piles.find((pile) => pile.name === pileName && pile.cards.length > 0);
   useEffect(() => { if (!total) setOpen(false); }, [total]);
+  useEffect(() => {
+    if (!selectedPile) setPileName(null);
+  }, [selectedPile]);
   useEffect(() => {
     if (!open) return;
     const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.stopPropagation(); setOpen(false); } };
@@ -399,39 +449,38 @@ function PlayerStatus({ game, playerName, text }: {
   return <>
     <div className="sg-photo-marks" aria-label="Dấu hiệu và bài đặt trên tướng">
       <button type="button" className="sg-photo-status-trigger" ref={trigger} aria-label={`Xem dấu và bài đặt của ${playerName}`}
-        aria-expanded={open} onClick={(event) => { event.stopPropagation(); setOpen(true); }}>
-        {[...piles.map((pile) => <span className="board-mark sg-pile-mark" key={pile.name}>{text(pile.name)}: {pile.cards.length}</span>),
-          ...marks.map(([name, value]) => <span className="board-mark" key={name}>{text(name)}: <MarkValue value={value} text={text} /></span>)].slice(0, 2)}
+        aria-expanded={open} onClick={(event) => {
+          event.stopPropagation();
+          setPileName(null);
+          setOpen(true);
+        }}>
+        {[...piles.map((pile) => <span className="board-mark sg-pile-mark" key={pile.name}>{text(pile.name)}: {pile.count}</span>),
+          ...marks.map(([name, value]) => <span className="board-mark" key={name}><MarkLabel name={name} value={value} text={text} /></span>)].slice(0, 2)}
         {total > 2 && <span className="board-mark">+{total - 2}</span>}
       </button>
     </div>
     {open && createPortal(<div className="sg-skill-info-backdrop" onClick={() => setOpen(false)}>
       <section className="sg-skill-info-sheet sg-player-status-sheet" role="dialog" aria-modal="true"
-        aria-label={`Dấu và bài đặt của ${playerName}`} onClick={(event) => event.stopPropagation()}>
-        <div className="sg-skill-info-heading"><h2>{playerName} · Dấu và bài đặt</h2>
+        aria-label={selectedPile ? `${text(selectedPile.name)} của ${playerName}` : `Dấu và bài đặt của ${playerName}`}
+        onClick={(event) => event.stopPropagation()}>
+        <div className="sg-skill-info-heading" key={selectedPile?.name ?? 'overview'}>
+          <h2>{selectedPile ? `${text(selectedPile.name)} (${selectedPile.count})` : `${playerName} · Dấu và bài đặt`}</h2>
+          {selectedPile && <button type="button" className="button secondary" onClick={() => setPileName(null)}>Quay lại</button>}
           <button type="button" className="sg-sheet-close-button" autoFocus onClick={() => setOpen(false)} aria-label="Đóng">×</button>
         </div>
-        <div className="sg-skill-info-content">
+        {selectedPile ? <div className="sg-skill-info-content">
+          <div className="sg-player-pile-cards" key={selectedPile.name}>
+            {selectedPile.cards.map((card, index) => <StatusCard key={index} card={card} text={text} showRank />)}
+          </div>
+        </div> : <div className="sg-skill-info-content">
           {marks.length > 0 && <div className="sg-skill-info-group"><h3>Dấu hiệu</h3>
-            {marks.map(([name, value]) => <p className="sg-player-status-mark" key={name}><strong>{text(name)}</strong> <MarkValue value={value} text={text} /></p>)}
+            {marks.map(([name, value]) => <StatusMark key={name} name={name} value={value} text={text} />)}
           </div>}
-          {piles.map((pile) => <div className="sg-skill-info-group" key={pile.name}><h3>{text(pile.name)} ({pile.cards.length})</h3>
-            <div className="sg-player-pile-cards">
-              {pile.cards.map((card, index) => {
-                const { displayName, description } = resolveCardText(card, text);
-                const suit = getSuitInfo(card.suit);
-                return <details className="sg-player-pile-card" key={index}>
-                  <summary aria-label={`${displayName} · ${suit.name} ${formatRank(card.number)}`}>
-                    <span className="sg-player-pile-art"><CardArt card={card} /></span>
-                    <span className={`sg-player-pile-rank ${suit.colorClass}`}>{suit.symbol} {formatRank(card.number)}</span>
-                    <strong>{displayName}</strong>
-                  </summary>
-                  <p>{description}</p>
-                </details>;
-              })}
-            </div>
+          {piles.map((pile) => <div className="sg-skill-info-group" key={pile.name}><h3>{text(pile.name)} ({pile.count})</h3>
+            {pile.cards.length > 0 && <button type="button" className="button secondary"
+              onClick={() => setPileName(pile.name)}>Xem {text(pile.name)}</button>}
           </div>)}
-        </div>
+        </div>}
       </section>
     </div>, document.body)}
   </>;

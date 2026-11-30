@@ -41,4 +41,36 @@ fenxun:addEffect("distance", {
   end,
 })
 
+fenxun:addAI(Fk.Ltk.AI.newActiveStrategy {
+  think = function(self, ai)
+    local player = ai.player
+    local cards = ai:getEnabledCards()
+    ai:sortCards(cards, "keep_value")
+    local slashes = table.filter(player:getCardIds("h"), function(id)
+      local card = Fk:getCardById(id)
+      return card.trueName == "slash" and player:canUse(card)
+    end)
+    local best, value = nil, 0
+    for _, id in ipairs(cards) do
+      ai:selectCard(id, true)
+      for _, target in ipairs(ai:getEnabledTargets()) do
+        if ai:isEnemy(target) and table.find(slashes, function(slash)
+          local card = Fk:getCardById(slash)
+          return slash ~= id and not player:canUseTo(card, target)
+            and player:canUseTo(card, target, { bypass_distances = true })
+        end) then
+          ai:selectTarget(target, true)
+          local score = (target.hp <= 1 and 155 or 105) - 14 * ai:getCardValue(id)
+          if ai:okButtonEnabled() and score > value then
+            best, value = { { id }, { target } }, score
+          end
+          ai:selectTarget(target, false)
+        end
+      end
+      ai:selectCard(id, false)
+    end
+    return best, value
+  end,
+})
+
 return fenxun

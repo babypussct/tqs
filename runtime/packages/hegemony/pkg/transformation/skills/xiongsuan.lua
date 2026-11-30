@@ -78,4 +78,48 @@ xiongsuan:addEffect(fk.TurnEnd, {
   end,
 })
 
+xiongsuan:addAI(Fk.Ltk.AI.newActiveStrategy {
+  think = function(_, ai)
+    local cards = ai:getEnabledCards()
+    ai:sortCards(cards, "keep_value")
+    local id = cards[1]
+    if not id then return end
+    ai:selectCard(id, true)
+    local best, bestValue = nil, 0
+    for _, target in ipairs(ai:getEnabledTargets()) do
+      if target.hp >= 3 and ai:isFriend(target) then
+        local limited = {}
+        if target == ai.player then
+          limited = target:getAllSkills()
+        else
+          for _, name in ipairs({ target.general, target.deputyGeneral }) do
+            local general = name ~= "anjiang" and Fk.generals[name]
+            if general then
+              for _, skillName in ipairs(general:getSkillNameList(true)) do
+                local skill = Fk.skills[skillName]
+                if skill then table.insertIfNeed(limited, skill) end
+              end
+            end
+          end
+        end
+        local reset = table.find(limited, function(skill)
+          return skill.name ~= xiongsuan.name and skill:hasTag(Skill.Limited) and
+            target:usedSkillTimes(skill.name, Player.HistoryGame) > 0
+        end)
+        local value = (reset and 165 or 0) + (target.shield > 0 and 55 or 0) - 16 * ai:getCardValue(id)
+        ai:selectTarget(target, true)
+        if ai:okButtonEnabled() and value > bestValue then best, bestValue = target, value end
+        ai:selectTarget(target, false)
+      end
+    end
+    if best then return { { id }, { best } }, bestValue end
+  end,
+})
+
+xiongsuan:addAI(Fk.Ltk.AI.newChoiceStrategy {
+  think = function(_, ai)
+    return table.find(ai.data[1], function(name) return name ~= xiongsuan.name end) or ai.data[1][1]
+  end,
+})
+
 return xiongsuan

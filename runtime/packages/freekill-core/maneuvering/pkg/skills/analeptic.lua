@@ -87,17 +87,15 @@ local analepticAI = Fk.Ltk.AI.newCardSkillStrategy {
 
 local defaultThink = Fk.Ltk.AI.CardSkillStrategy.think
 
-function analepticAI:think(ai)
-  if ai.command ~= "PlayCard" then
-    return defaultThink(self, ai)
-  end
-
+function analepticAI:followUpBenefit(ai, consumed)
   -- The buff expires at TurnEnd. Probe the same dashboard used by PlayCard so
   -- Slash usage limits, distance, prohibitions and legal targets are respected.
   if (ai.player.drank or 0) > 0 then
-    return nil, -100000
+    return 0
   end
 
+  local prior = ai.mem.analeptic_consumed
+  ai.mem.analeptic_consumed = consumed
   local bestSlashBenefit = 0
   for _, id in ipairs(ai:getEnabledCards()) do
     local card = Fk:getCardById(id)
@@ -113,14 +111,24 @@ function analepticAI:think(ai)
       ai:unSelectAll()
     end
   end
+  ai.mem.analeptic_consumed = prior
 
   -- Ignore near-zero estimates produced by the generic card-use heuristic.
   -- A genuine attack is worth much more than this threshold.
-  if bestSlashBenefit <= 25 then
-    return nil, -100000
-  end
+  return bestSlashBenefit > 25 and bestSlashBenefit + 80 or 0
+end
 
-  ai.mem.analeptic_followup_bonus = bestSlashBenefit + 80
+function analepticAI:think(ai)
+  if ai.command ~= "PlayCard" then return defaultThink(self, ai) end
+  local consumed
+  for _, id in ipairs(ai:getEnabledCards()) do
+    local card = Fk:getCardById(id)
+    if card and card.skill and card.skill.name == self.skill_name and
+        (not consumed or id < consumed) then consumed = id end
+  end
+  local benefit = self:followUpBenefit(ai, consumed)
+  if benefit <= 0 then return nil, -100000 end
+  ai.mem.analeptic_followup_bonus = benefit
   return defaultThink(self, ai)
 end
 

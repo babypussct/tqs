@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { ConnectionStatus, RequestInfo } from '../engine/connection';
 import type { GatewayManifest } from '../engine/bundle';
 import { parseInitialGeneralPrompt, type InitialGeneralPrompt } from '../engine/generalSelection';
-import { emptyBoard, updateBoard, type BoardState } from './boardState';
+import { emptyBoard, RESTRICTED_GENERAL_MARKS, updateBoard, type BoardState } from './boardState';
 import { emptyGameplay, reduceGameplay, type GameplayScene } from './gameplayState';
 import { connectionError } from '../engine/connectionMessages';
 import { projectNativeVfx, type NativeVfxEvent } from './nativeVfxEvents';
@@ -166,8 +166,14 @@ function validSkillName(value: unknown): value is string {
 }
 
 function clearPlayerPiles(board: BoardState): BoardState {
-  return { ...board, player: Object.fromEntries(Object.entries(board.player).map(([id, player]) =>
-    [id, { ...player, specialPiles: [] }])) };
+  return { ...board, player: Object.fromEntries(Object.entries(board.player).map(([id, player]) => {
+    const marks = { ...player.marks };
+    for (const name of RESTRICTED_GENERAL_MARKS) {
+      const value = marks[name];
+      if (Array.isArray(value)) marks[name] = value.length;
+    }
+    return [id, { ...player, marks, specialPiles: [], yingshisCards: null }];
+  })) };
 }
 
 function clearSkillState(state: GameSnapshot): GameSnapshot {
@@ -263,6 +269,7 @@ export function reduceUiEvent(state: GameSnapshot, command: string, data: unknow
         players: state.players.filter((player) => player.id !== observer.id),
         observers: [...state.observers.filter((item) => item.id !== observer.id), observer],
         roomIsObserver: state.ownId === observer.id ? true : state.roomIsObserver,
+        board: state.ownId === observer.id ? clearPlayerPiles(state.board) : state.board,
       };
     }
     case 'RemoveObserver':
@@ -277,6 +284,7 @@ export function reduceUiEvent(state: GameSnapshot, command: string, data: unknow
         players: state.players.filter((item) => item.id !== id),
         observers: [...state.observers.filter((item) => item.id !== id), observer],
         roomIsObserver: state.ownId === id ? true : state.roomIsObserver,
+        board: state.ownId === id ? clearPlayerPiles(state.board) : state.board,
       };
     }
     case 'SwitchToPlayer': {
@@ -369,6 +377,15 @@ export function reduceUiEvent(state: GameSnapshot, command: string, data: unknow
         return { ...skill, prelighted: prelight, enabled: true };
       });
       return changed ? { ...state, fakeSkills } : state;
+    }
+    case 'YingshisViews':
+      return state.phase === 'playing' && !state.roomIsObserver
+        ? { ...state, board: updateBoard(state.board, command, data, state.players.map((p) => p.id), state.ownId) } : state;
+    case 'PlayerRestrictedGeneralMark': {
+      const [id, name, value] = arr;
+      const visible = state.roomIsObserver && Array.isArray(value) ? value.length : value;
+      return { ...state, board: updateBoard(state.board, command, [id, name, visible],
+        state.players.map((p) => p.id), state.ownId) };
     }
     case 'ArrangeSeats':
     case 'PropertyUpdate':

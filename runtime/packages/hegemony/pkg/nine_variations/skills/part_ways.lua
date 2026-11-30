@@ -48,8 +48,33 @@ skill:addAI(Fk.Ltk.AI.newCardSkillStrategy {
   use_priority = 12,
 
   on_effect = function(self, logic, effect)
+    if logic.ai:isHegemonyAI() and effect.from == logic.ai.player then
+      local friends = 0
+      for _, target in ipairs(logic.ai.room.alive_players) do
+        if target ~= effect.from and logic.ai:isFriend(target) then friends = friends + 1 end
+      end
+      local resources = effect.from.hp <= 1 and 145 or 90
+      logic.benefit = logic.benefit + resources - 155 * friends + 80 * logic.ai:getFactionAttitude(effect.to)
+      return
+    end
     logic:drawCards(effect.from, 3, skill.name)
     logic:drawCards(effect.to, 3, skill.name)
+  end,
+})
+
+skill:addAI(Fk.Ltk.AI.newCardsStrategy {
+  choose_cards = function(_, ai)
+    local cards = ai:getEnabledCards()
+    local equipped = ai.player:getCardIds("e")
+    local values = {}
+    local Equipment = require "ltk.server.ai.equipment"
+    for _, id in ipairs(cards) do
+      local card = Fk:getCardById(id)
+      values[id] = table.contains(equipped, id) and Equipment.replacementCost(ai, card) or
+        17 * ai:getCardValue(card)
+    end
+    table.sort(cards, function(a, b) return values[a] < values[b] or (values[a] == values[b] and a < b) end)
+    return table.slice(cards, 1, ai.data[4].min_num + 1), 0
   end,
 })
 

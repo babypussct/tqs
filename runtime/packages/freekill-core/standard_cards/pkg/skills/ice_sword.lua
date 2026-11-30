@@ -29,6 +29,13 @@ skill:addAI(Fk.Ltk.AI.newInvokeStrategy{
     ---@type DamageData
     local data = ai.room.logic:getCurrentEvent().data
     local player = ai.player
+    if ai:isHegemonyAI() then
+      if not ai:isEnemy(data.to) or data.damage >= data.to.hp + data.to.shield then return false end
+      local equipCount = #data.to:getCardIds("e")
+      local discard = 68 * math.min(2, equipCount) +
+        36 * math.min(math.max(0, 2 - equipCount), data.to:getHandcardNum())
+      return discard > 105 * data.damage
+    end
     local ret, benefit = player.ai:askToChooseCards({
       cards = data.to:getCardIds("he"),
       skill_name = skill.name,

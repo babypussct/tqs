@@ -23,7 +23,7 @@ const RUNTIME_EXTENSIONS = /\.(lua|json|md|qml|js)$/iu;
 // source owner is an extension package rather than hegemony/shzl.  Prompt 4
 // may overlay only the bounded package files it changes; all other packages
 // still come from their pinned scratch/upstream snapshots.
-const LOCAL_SKILL_PACKAGES = ['hegemony', 'shzl', 'mobile', 'ol', 'tenyear'] as const;
+const LOCAL_SKILL_PACKAGES = ['hegemony', 'standard_ex', 'shzl', 'mobile', 'ol', 'tenyear'] as const;
 
 export type Prompt4SkillRecord = {
   id: string;
@@ -37,6 +37,21 @@ export type Prompt4SkillRecord = {
   strategyCount: number;
   handlerKind: 'ai_handler' | 'default_handler' | 'no_decision_required' | 'missing';
   poolFrequencyEstimate: number;
+};
+
+type CardSkillSource = { field: string; source: string; firstLine: number; lastLine: number };
+type CardSkillSurface = {
+  id: string;
+  strategyTypes: string[];
+  kinds: string[];
+  sources: CardSkillSource[];
+};
+type CardDecisionSurface = {
+  card: string;
+  entryPoints: string[];
+  skills: CardSkillSurface[];
+  requests: { skill: string; method: string; source: string; line: number }[];
+  sharedRequests: { entryPoint: string; method: string; source: string; line: number }[];
 };
 
 export type Prompt4AuditReport = {
@@ -56,6 +71,10 @@ export type Prompt4AuditReport = {
   defaultHandlerSkillCount: number;
   noDecisionSkillCount: number;
   missingSkillCount: number;
+  cards: { name: string; packages: string[]; skill: string; registeredStrategy: boolean; equipment: boolean }[];
+  cardDecisions: CardDecisionSurface[];
+  relatedSkillCandidates: { id: string; sources: string[]; registered: boolean; strategyTypes: string[] }[];
+  triggerDecisionCandidates: { id: string; customCost: boolean; defaultInvoke: boolean; strategyTypes: string[] }[];
   frequencyEvidence: {
     poolEstimate: {
       denominator: string;
@@ -103,6 +122,27 @@ export function candidateFiles(): Map<string, Uint8Array> {
   return files;
 }
 
+function literalHegemonyGrants(files: ReadonlyMap<string, Uint8Array>): string {
+  const grants: string[] = [];
+  const decoder = new TextDecoder();
+  for (const [file, bytes] of files) {
+    const match = /^packages\/hegemony\/pkg\/([\w]+)\/skills\/[\w]+\.lua$/u.exec(file);
+    if (!match) continue;
+    const init = files.get(`packages/hegemony/pkg/${match[1]}/init.lua`);
+    const packageName = init && /Package:new\(\s*["']([\w]+)["']/u.exec(decoder.decode(init))?.[1];
+    if (!packageName) continue;
+    const effects = decoder.decode(bytes).split(/:addTest\s*\(/u)[0];
+    for (const call of effects.matchAll(/:handleAddLoseSkills\(\s*[\w.]+\s*,\s*([^,\n)]+)/gu)) {
+      for (const literal of call[1].matchAll(/(["'])([\w#&|]+)\1/gu)) {
+        for (const id of literal[2].split('|').filter((value) => /^#?\w+&?$/u.test(value))) {
+          grants.push(`{ "${packageName}", "${id}", "${file}" }`);
+        }
+      }
+    }
+  }
+  return `local literalGrants = { ${grants.join(',\n')} }\n`;
+}
+
 const LUA_PROMPT4_AUDIT = String.raw`
 local result = {
   disabledPackages = {}, activePackageCounts = {}, activeGeneralCount = 0,
@@ -121,7 +161,7 @@ local result = {
       note = "Current sanitized evidence records decisions and shapes, not per-skill activation counts.",
     },
   },
-  skills = {},
+  skills = {}, cards = {}, cardDecisions = {}, relatedSkillCandidates = {}, triggerDecisionCandidates = {},
 }
 
 local disabled = Fk.game_mode_disabled["new_heg_mode"] or Util.DummyTable
@@ -201,6 +241,105 @@ local decisionStrategyNames = {
   ["AI.ViewCardsStrategy"] = true,
   ["AI.ViewCardsAndChoiceStrategy"] = true,
 }
+
+local function strategyTypesOf(skill)
+  local types = {}
+  local skeleton = skill and skill:getSkeleton()
+  for class, list in pairs(skeleton and skeleton.ai_strategies or Util.DummyTable) do
+    if #list > 0 then types[#types + 1] = className(class) end
+  end
+  table.sort(types)
+  return types
+end
+
+local cards, equipmentSkills, cardSkills, cardEntryPoints = {}, {}, {}, {}
+for _, card in ipairs(Fk.cards) do
+  if card.package and not isDisabled(card.package.name) then
+    local record = cards[card.name]
+    if not record then
+      local types = strategyTypesOf(card.skill)
+      record = {
+        name = card.name, packages = {}, skill = card.skill and card.skill.name or "",
+        registeredStrategy = table.contains(types, "AI.CardSkillStrategy"),
+        equipment = card.type == Card.TypeEquip,
+      }
+      cards[card.name] = record
+      local entryPoints = {"play"}
+      if card.type == Card.TypeTrick then
+        table.insert(entryPoints, "trick_offset")
+      elseif card.type == Card.TypeEquip then
+        table.insert(entryPoints, "equipment_replacement")
+      end
+      if card.trueName == "slash" then
+        table.insert(entryPoints, "slash_offset")
+        table.insert(entryPoints, "slash_response")
+      elseif card.trueName == "jink" then
+        entryPoints = {"jink_offset", "jink_response"}
+      elseif card.trueName == "peach" or card.trueName == "analeptic" then
+        table.insert(entryPoints, "dying")
+      elseif card.trueName == "nullification" then
+        entryPoints = {"trick_offset", "counter_nullification"}
+      end
+      cardEntryPoints[card.name] = entryPoints
+    end
+    table.insertIfNeed(record.packages, card.package.name)
+    local sources = cardSkills[card.name] or {}
+    cardSkills[card.name] = sources
+    if card.skill then table.insertIfNeed(sources, card.skill.name) end
+    for _, id in ipairs(card.special_skills or Util.DummyTable) do table.insertIfNeed(sources, id) end
+    for _, skill in ipairs(card.equip_skills or (card.equip_skill and { card.equip_skill }) or Util.DummyTable) do
+      equipmentSkills[card.name] = equipmentSkills[card.name] or {}
+      table.insertIfNeed(equipmentSkills[card.name], skill.name)
+      table.insertIfNeed(sources, skill.name)
+    end
+  end
+end
+local function readCardSkill(id)
+  local skill = Fk.skills[id]
+  local skeleton = skill and skill:getSkeleton()
+  local entry = {id = id, kinds = {}, sources = {}, strategyTypes = strategyTypesOf(skill)}
+  for _, effect in ipairs(skeleton and skeleton.effect_spec_list or Util.DummyTable) do
+    local event, attribute, spec = table.unpack(effect, 1, 3)
+    if type(event) == "table" then
+      if spec.on_cost then table.insertIfNeed(entry.kinds, "trigger_cost") end
+      if spec.on_use and not spec.on_cost and not spec.on_trigger and
+          not table.contains(skeleton.tags, Skill.Compulsory) and not spec.is_delay_effect and
+          not (attribute and attribute.is_delay_effect) then
+        table.insertIfNeed(entry.kinds, "trigger_invoke")
+      end
+    elseif type(event) == "string" then
+      table.insertIfNeed(entry.kinds, event)
+    end
+    for _, field in ipairs(sortedKeys(spec)) do
+      local fn = spec[field]
+      if type(fn) == "function" then
+        local info = debug.getinfo(fn, "S")
+        if info and info.linedefined > 0 and info.source:sub(1, 1) == "@" then
+          table.insert(entry.sources, {field = field, source = info.source:sub(2),
+            firstLine = info.linedefined, lastLine = info.lastlinedefined})
+        end
+      end
+    end
+  end
+  table.sort(entry.kinds)
+  return entry
+end
+local cardNames = sortedKeys(cards)
+if cardDecisionFirst then
+  local rows = {}
+  for index = cardDecisionFirst, math.min(cardDecisionFirst + 11, #cardNames) do
+    local name = cardNames[index]
+    local skills = {}
+    table.sort(cardSkills[name])
+    for _, id in ipairs(cardSkills[name]) do table.insert(skills, readCardSkill(id)) end
+    table.insert(rows, {card = name, entryPoints = cardEntryPoints[name], skills = skills, requests = {}})
+  end
+  return rows
+end
+for _, name in ipairs(cardNames) do
+  table.sort(cards[name].packages)
+  table.insert(result.cards, cards[name])
+end
 
 local records, recordBySkill = {}, {}
 local function recordSkill(skillId, generalName, packageName)
@@ -315,8 +454,118 @@ table.sort(records, function(a, b)
 end)
 result.poolUniqueSkillCount = #records
 result.skills = records
+local related = {}
+local function visitRelated(id, source)
+  if type(id) ~= "string" or id == "" then return end
+  if not related[id] then related[id] = {} end
+  if table.contains(related[id], source) then return end
+  table.insert(related[id], source)
+  local skill = Fk.skills[id]
+  local skeleton = skill and skill:getSkeleton()
+  for _, nested in ipairs(skeleton and skeleton.related_skills or Util.DummyTable) do
+    visitRelated(nested, source)
+  end
+  if skeleton then visitRelated(skeleton.attached_skill_name, source) end
+end
+for _, record in ipairs(records) do
+  local skill = Fk.skills[record.id]
+  local skeleton = skill and skill:getSkeleton()
+  for _, id in ipairs(skeleton and skeleton.related_skills or Util.DummyTable) do
+    visitRelated(id, record.id)
+  end
+  if skeleton then visitRelated(skeleton.attached_skill_name, record.id) end
+end
+for card, skills in pairs(equipmentSkills) do
+  for _, id in ipairs(skills) do visitRelated(id, "card:" .. card) end
+end
+for _, grant in ipairs(literalGrants) do
+  if not isDisabled(grant[1]) then visitRelated(grant[2], "grant:" .. grant[3]) end
+end
+for _, id in ipairs(sortedKeys(related)) do
+  table.sort(related[id])
+  table.insert(result.relatedSkillCandidates, {
+    id = id, sources = related[id], registered = Fk.skills[id] ~= nil,
+    strategyTypes = strategyTypesOf(Fk.skills[id]),
+  })
+end
+local decisionCandidates = {}
+for _, record in ipairs(records) do decisionCandidates[record.id] = true end
+for id in pairs(related) do decisionCandidates[id] = true end
+for _, id in ipairs(sortedKeys(decisionCandidates)) do
+  local skill = Fk.skills[id]
+  local skeleton = skill and skill:getSkeleton()
+  if skeleton then
+    local customCost, defaultInvoke = false, false
+    local compulsory = table.contains(skeleton.tags, Skill.Compulsory)
+    for _, effect in ipairs(skeleton.effect_spec_list) do
+      local event, attribute, spec = table.unpack(effect, 1, 3)
+      if type(event) == "table" then
+        if spec.on_cost then customCost = true end
+        if spec.on_use and not spec.on_cost and not spec.on_trigger and not compulsory
+            and not spec.is_delay_effect and not (attribute and attribute.is_delay_effect) then
+          defaultInvoke = true
+        end
+      end
+    end
+    if customCost or defaultInvoke then
+      table.insert(result.triggerDecisionCandidates, {
+        id = id, customCost = customCost, defaultInvoke = defaultInvoke, strategyTypes = strategyTypesOf(skill),
+      })
+    end
+  end
+end
 return result
 `;
+
+const SHARED_CARD_REQUESTS: Record<string, { file: string; method: string; marker: string }> = {
+  slash_offset: { file: 'lua/core/util.lua', method: 'askToUseCard', marker: 'Util.SlashOffsetFunc =' },
+  jink_offset: { file: 'lua/core/util.lua', method: 'askToUseCard', marker: 'Util.SlashOffsetFunc =' },
+  trick_offset: { file: 'lua/core/util.lua', method: 'askToNullification', marker: 'Util.TrickOffsetFunc =' },
+  dying: { file: 'standard/aux_skills_dir/game_rule.lua', method: 'askToUseCard', marker: 'fk.AskForPeaches,' },
+  equipment_replacement: {
+    file: 'ltk/server/events/usecard.lua', method: 'askToChoice', marker: 'useCardData.toPutSlot = room:askToChoice(',
+  },
+};
+
+function linkCardRequests(decisions: CardDecisionSurface[], files: ReadonlyMap<string, Uint8Array>): void {
+  const linesByPath = new Map<string, string[]>();
+  const decoder = new TextDecoder();
+  for (const decision of decisions) {
+    decision.sharedRequests = decision.entryPoints.flatMap((entryPoint) => {
+      const shared = SHARED_CARD_REQUESTS[entryPoint];
+      if (!shared) return [];
+      const source = `packages/freekill-core/${shared.file}`;
+      const content = files.get(source);
+      if (!content) return [];
+      const lines = linesByPath.get(source) ?? decoder.decode(content).split('\n');
+      linesByPath.set(source, lines);
+      const start = lines.findIndex((line) => line.includes(shared.marker));
+      const index = start < 0 ? -1 : lines.findIndex((line, i) => i >= start && line.includes(`:${shared.method}(`));
+      return index < 0 ? [] : [{ entryPoint, method: shared.method, source, line: index + 1 }];
+    });
+    const requests: CardDecisionSurface['requests'] = [];
+    const seen = new Set<string>();
+    for (const skill of decision.skills) {
+      for (const origin of skill.sources as CardSkillSource[]) {
+        const path = origin.source.replace(/^\.\//u, '');
+        const key = [path, `packages/freekill-core/${path}`, `packages/${path}`].find((name) => files.has(name));
+        if (!key) continue;
+        const lines = linesByPath.get(key) ?? decoder.decode(files.get(key)).split('\n');
+        linesByPath.set(key, lines);
+        for (let line = origin.firstLine; line <= origin.lastLine; line += 1) {
+          for (const call of (lines[line - 1] ?? '').split('--', 1)[0].matchAll(/[:.]((?:askTo\w+)|askToNullification|viewCards)\s*\(/gu)) {
+            const method = call[1];
+            const id = `${skill.id}:${key}:${line}:${method}`;
+            if (seen.has(id)) continue;
+            seen.add(id);
+            requests.push({ skill: skill.id, method, source: key, line });
+          }
+        }
+      }
+    }
+    decision.requests = requests;
+  }
+}
 
 function assertShape(report: LuaPrompt4Report): string[] {
   const failures: string[] = [];
@@ -342,7 +591,14 @@ export async function runPrompt4Audit(files: Map<string, Uint8Array> = candidate
   }});
   try {
     await runtime.start();
-    const luaReport = await runtime.eval<LuaPrompt4Report>(LUA_PROMPT4_AUDIT);
+    const audit = literalHegemonyGrants(files) + LUA_PROMPT4_AUDIT;
+    const luaReport = await runtime.eval<LuaPrompt4Report>(`local cardDecisionFirst = nil\n${audit}`);
+    luaReport.cardDecisions = [];
+    for (let first = 1; first <= luaReport.cards.length; first += 12) {
+      const rows = await runtime.eval<CardDecisionSurface[]>(`local cardDecisionFirst = ${first}\n${audit}`);
+      luaReport.cardDecisions.push(...rows);
+    }
+    linkCardRequests(luaReport.cardDecisions, files);
     const failures = assertShape(luaReport);
     const skills = luaReport.skills.map(({ _generalSeen, _packageSeen, ...record }: Prompt4SkillRecord & {
       _generalSeen?: unknown;
@@ -365,6 +621,13 @@ export async function runPrompt4Audit(files: Map<string, Uint8Array> = candidate
 }
 
 function printReport(report: Prompt4AuditReport): void {
+  console.log(`Card decision surfaces: ${report.cardDecisions.length} registry rows, ` +
+    `${report.cardDecisions.reduce((sum, row) => sum + row.requests.length, 0)} direct request call sites, ` +
+    `${report.cardDecisions.reduce((sum, row) => sum + row.sharedRequests.length, 0)} links to shared engine requests.`);
+  console.log(`Card inventory: ${report.cards.length} names in enabled packs, ` +
+    `${report.cards.filter((card) => card.registeredStrategy).length} registered card strategies. ` +
+    `Related, attached, equipment and literal grant skills: ${report.relatedSkillCandidates.length}. ` +
+    `Trigger decision candidates: ${report.triggerDecisionCandidates.length}.`);
   console.log(`Prompt 4 pool: ${report.eligibleGeneralCount} eligible visible generals; ` +
     `${report.poolSkillReferenceCount} deduplicated references / ${report.poolUniqueSkillCount} unique skills`);
   console.log(`Active registry: ${report.activeGeneralCount} generals (${report.activeVisibleGeneralCount} visible); ` +
@@ -377,7 +640,7 @@ function printReport(report: Prompt4AuditReport): void {
     `${skill.id}:${skill.occurrenceCount}/${skill.handlerKind}`).join(', ')}`);
   console.log(`Priority shortlist: ${report.priority.slice(0, 10).map((skill) =>
     `${skill.id}:${skill.priority.toFixed(2)} (${skill.status})`).join(', ')}`);
-  console.log(`Ordered unimplemented decision backlog: ${report.backlog.length} skills; ` +
+  console.log(`Decision skills without a dedicated registration: ${report.backlog.length}; ` +
     `${report.backlog.slice(0, 10).map((skill) => `${skill.order}.${skill.id}`).join(', ')}`);
   if (report.failures.length) console.log(`FAIL Prompt 4 audit: ${report.failures.join(' | ')}`);
   console.log(report.pass ? 'PASS Prompt 4 runtime pool inventory' : 'FAIL Prompt 4 runtime pool inventory');

@@ -36,7 +36,7 @@ type MomentInput =
   | { kind: 'chain'; playerId: number; chained: boolean };
 export type BoardMoment = MomentInput & { id: number };
 export type BoardMark = string | number | boolean | string[];
-export interface BoardPlayerPile { name: string; cards: BoardEquipment[] }
+export interface BoardPlayerPile { name: string; cards: BoardEquipment[]; count: number }
 export interface BoardPlayer {
   hp: number | null;
   maxHp: number | null;
@@ -63,6 +63,7 @@ export interface BoardPlayer {
   delayedTricks: BoardEquipment[];
   marks: Record<string, BoardMark>;
   specialPiles: BoardPlayerPile[];
+  yingshisCards?: BoardEquipment[] | null;
   maxCards?: number | null;
   sealedSlots?: string[];
 }
@@ -180,11 +181,12 @@ function publicMark(value: unknown): string | number | boolean | null {
 
 const LIST_MARKS = new Set(['@hs__luanji-turn', '@hs__tieqi-turn', '@hs__duanchang',
   '@jianan_skills', '@ld__xuanhuo_skills-turn', '@ol_heg__chenglue-turn', '@ty_heg__zhente-turn',
-  '@xiongnve-turn', '@nos_heg__xiongnve_kingdom-phase', '@&ld__xing', '@&massacre', '@$ld__yigui-turn']);
+  '@xiongnve-turn', '@nos_heg__xiongnve_kingdom-phase', '@&ld__xing', '@&massacre', '@$ld__yigui-turn', '@$os__shenyi']);
+export const RESTRICTED_GENERAL_MARKS = new Set(['@[private]&ld__hun', '@[private]&m_heg__jiancai']);
 const SUIT_MARK_VALUES = new Set(['log_spade', 'log_club', 'log_heart', 'log_diamond']);
 function playerMark(name: string, value: unknown): BoardMark | null {
   if (!Array.isArray(value)) return publicMark(value);
-  if (!LIST_MARKS.has(name) || value.length > 32 || !value.every((item) =>
+  if (!LIST_MARKS.has(name) || value.length > (name === '@$os__shenyi' ? 128 : 32) || !value.every((item) =>
     typeof item === 'string' && /^[A-Za-z0-9_]+$/.test(item) && item.length <= 120 &&
     (!['@hs__luanji-turn', '@ol_heg__chenglue-turn'].includes(name) || SUIT_MARK_VALUES.has(item)))) return null;
   return value.length ? [...value] : 0;
@@ -236,6 +238,35 @@ function optionalExtension(value: unknown): string | null {
 /** Ignore unknown fields: server state can contain private Lua properties. */
 export function updateBoard(board: BoardState, command: string, data: unknown, knownIds: number[], ownId: number | null = null,
   hiddenKingdomMode = false): BoardState {
+  if (command === 'YingshisViews') {
+    // An authoritative replacement, including an empty revocation snapshot.
+    const player: BoardState["player"] = Object.fromEntries(Object.entries(board.player).map(([id, value]) =>
+      [id, { ...value, yingshisCards: null }]));
+    const views = new Map<number, BoardEquipment[]>();
+    let valid = Array.isArray(data);
+    if (Array.isArray(data)) for (const view of data) {
+      if (!view || typeof view !== 'object' || Array.isArray(view) ||
+          Object.keys(view).length !== 3 || view.visible !== true ||
+          !knownIds.includes(view.player) || views.has(view.player) || !Array.isArray(view.cards)) {
+        valid = false; break;
+      }
+      const cards: BoardEquipment[] = [];
+      for (const face of view.cards) {
+        const card = publicCard(face);
+        if (!card || !card.name || !face || Object.keys(face).length !== 3 ||
+            !Object.hasOwn(face, 'name') || !Object.hasOwn(face, 'suit') || !Object.hasOwn(face, 'number')) {
+          valid = false; break;
+        }
+        cards.push(card);
+      }
+      if (!valid) break;
+      views.set(view.player, cards);
+    }
+    if (valid) for (const [id, cards] of views) {
+      player[id] = { ...(player[id] ?? newPlayer()), yingshisCards: cards };
+    }
+    return { ...board, player };
+  }
   if (command === 'MoveFocus') {
     if (!Array.isArray(data) || data.length < 2) return board;
     const rawIds = Array.isArray(data[0]) ? data[0] : [data[0]];
@@ -374,7 +405,10 @@ export function updateBoard(board: BoardState, command: string, data: unknown, k
           !pile[0] || pile[0].length > 120 || !Array.isArray(pile[1])) continue;
       const cards = pile[1].map(publicCard).filter((card: BoardEquipment | null): card is BoardEquipment =>
         card !== null && card.known !== false && card.name !== '');
-      if (cards.length) specialPiles.push({ name: pile[0], cards });
+      const count = pile.length === 2 ? cards.length : pile[2];
+      if (typeof count === 'number' && Number.isSafeInteger(count) && count > 0 && count >= cards.length) {
+        specialPiles.push({ name: pile[0], cards, count });
+      }
     }
     return { ...board, player: { ...board.player, [id]: { ...(board.player[id] ?? newPlayer()), specialPiles } } };
   }
@@ -401,9 +435,20 @@ export function updateBoard(board: BoardState, command: string, data: unknown, k
   const [id, name, value] = data;
   if (!validId(id) || !knownIds.includes(id) || typeof name !== 'string') return board;
   const prior = board.player[id] ?? newPlayer();
+  if (command === 'PlayerRestrictedGeneralMark') {
+    if (!RESTRICTED_GENERAL_MARKS.has(name)) return board;
+    if (Array.isArray(value)) {
+      if (value.length > 32 || !value.every((general) => publicGeneral(general) !== null)) return board;
+    } else if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 32) {
+      return board;
+    }
+    return { ...board, player: { ...board.player, [id]: {
+      ...prior, marks: { ...prior.marks, [name]: Array.isArray(value) ? [...value] : value },
+    } } };
+  }
   if (command === 'SetPlayerMark') {
     const mark = playerMark(name, value);
-    if (!name.startsWith('@') || name.length > 120 || mark === null) return board;
+    if (!name.startsWith('@') || name.length > 120 || RESTRICTED_GENERAL_MARKS.has(name) || mark === null) return board;
     return { ...board, player: { ...board.player, [id]: {
       ...prior, marks: { ...prior.marks, [name]: mark },
     } } };

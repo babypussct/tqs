@@ -178,6 +178,10 @@ function AI:unSelectSkill()
 end
 
 function AI:unSelectAll()
+  local physical = self.handler and self.handler.selected_card
+  if physical and type(physical.getEffectiveId) == "function" then
+    self:selectCard(physical:getEffectiveId(), false)
+  end
   self:unSelectSkill()
   self:unSelectAllCards()
   self:unSelectAllTargets()
@@ -227,12 +231,12 @@ function AI:validateReply(command, _, reply)
 
   local card = reply.card
   local card_object
+  local raw_choose_cards = type(card) == "table" and handler.skill_name == "choose_cards_skill" and card.skill == nil
   if type(card) == "number" then
     local ok, value = pcall(Fk.getCardById, Fk, card)
     if not ok or not value then return reject("card_lookup_failed") end
     card_object = value
   elseif type(card) == "table" then
-    local raw_choose_cards = handler.skill_name == "choose_cards_skill" and card.skill == nil
     if (not raw_choose_cards and type(card.skill) ~= "string") or type(card.subcards) ~= "table" then
       return false, "invalid_reply"
     end

@@ -73,6 +73,12 @@ skill:addAI(Fk.Ltk.AI.newCardSkillStrategy {
   keep_value = -1,
   use_value = 3,
   use_priority = 1.2,
+  on_effect = function(_, logic, effect)
+    if logic.ai:isHegemonyAI() then
+      local value = effect.to == effect.from and 50 or 34
+      logic.benefit = logic.benefit + value * logic.ai:getFactionAttitude(effect.to)
+    end
+  end,
 })
 
 return skill

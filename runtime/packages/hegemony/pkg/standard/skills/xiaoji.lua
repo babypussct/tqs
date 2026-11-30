@@ -29,4 +29,8 @@ Fk:loadTranslationTable{
   ["$hs__xiaoji2"] = "看我的厉害！",
 }
 
+xiaoji:addAI(Fk.Ltk.AI.newInvokeStrategy {
+  think = function() return true end,
+})
+
 return xiaoji

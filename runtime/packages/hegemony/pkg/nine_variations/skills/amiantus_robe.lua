@@ -49,4 +49,21 @@ skill:addEffect(fk.TargetConfirmed, {
   end,
 })
 
+skill:addAI(Fk.Ltk.AI.newDiscardStrategy {
+  choose_cards = function(_, ai)
+    local prompt = ai.data[2]
+    local id = type(prompt) == "string" and tonumber(prompt:match("^#amiantus_robe%-invoke::(-?%d+)$"))
+    local target = id and ai.room:getPlayerById(id)
+    if not target or not ai:isEnemy(target) then return end
+    if ai:isHegemonyAI() and ai:getBenefitOfEvents(function(logic)
+      logic:damage{from = ai.player, to = target, damage = 1, damageType = fk.FireDamage}
+    end) <= 0 then return end
+    local cards = ai:getEnabledCards()
+    ai:sortCards(cards, "keep_value")
+    if cards[1] and ai:getCardValue(cards[1]) <= (target.hp <= 1 and 6 or 4.5) then
+      return { cards[1] }, 85
+    end
+  end,
+})
+
 return skill

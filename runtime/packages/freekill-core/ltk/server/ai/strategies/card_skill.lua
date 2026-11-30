@@ -15,34 +15,26 @@ end
 ---@return [integer, ServerPlayer[]?, any]?, number?
 function CardSkillStrategy:think(ai)
   local skill_name = self.skill_name
-  local estimate_val = 0 --self:getEstimatedBenefit(ai)
   local cards = table.filter(ai:getEnabledCards(), function(id)
     return Fk:getCardById(id).skill.name == skill_name
   end)
-  cards = table.random(cards, math.min(#cards, 5)) --[[@as integer[] ]]
+  table.sort(cards)
   -- local cid = table.random(cards)
 
   local best_ret, best_val = nil, -100000
   for _, cid in ipairs(cards) do
     ai:selectCard(cid, true)
-    local ret, val = self:chooseTargets(ai)
-    if ai._debug then
-      verbose(1, "就目前选择的这张牌，考虑[%s]，收益为%g", table.concat(table.map(ret, function(p)return tostring(p)end), "+"), val)
+    if ai.handler.skill_name ~= "recast" then
+      local ret, val = self:chooseTargets(ai)
+      if ai._debug then
+        verbose(1, "就目前选择的这张牌，考虑[%s]，收益为%g", table.concat(table.map(ret, function(p)return tostring(p)end), "+"), val)
+      end
+      val = val or -100000
+      if best_val < val then
+        best_ret, best_val = { cid, ret }, val
+      end
     end
-    val = val or -100000
-    if best_val < val then
-      best_ret, best_val = ret, val
-    end
-    if best_val >= estimate_val then break end
     ai:unSelectAll()
-  end
-
-  if best_ret then
-    -- if best_val < 0 then
-    --   return nil, best_val
-    -- end
-
-    best_ret = { ai:getSelectedCard().id, best_ret }
   end
 
   return best_ret, best_val
@@ -61,13 +53,13 @@ end
 function CardSkillStrategy:chooseTargets(ai)
   local AIGameLogic, AIGameEvent = require "ltk.server.ai.logic"
   -- local targets = ai:getEnabledTargets()
-  local logic = AIGameLogic:new(ai)
   local val_func = function(targets)
-    logic.benefit = 0
+    local logic = AIGameLogic:new(ai)
     logic:useCard({
       from = ai.player,
-      tos = targets,
+      tos = table.simpleClone(targets),
       card = ai:getSelectedCard(),
+      extra_data = ai.handler.extra_data and table.simpleClone(ai.handler.extra_data),
     })
     if ai._debug then
       verbose(1, "目前状况下，对[%s]的预测收益为%g", table.concat(table.map(targets, function(p)return tostring(p)end), "+"), logic.benefit)
@@ -98,6 +90,8 @@ end
 ---@param spec {
 ---  on_use?: fun(self: AI.CardSkillStrategy, logic: AIGameLogic, use: UseCardData),
 ---  on_effect?: fun(self: AI.CardSkillStrategy, logic: AIGameLogic, effect: CardEffectData),
+---  choose_targets?: fun(self: AI.CardSkillStrategy, ai: SmartAI): ServerPlayer[], number,
+---  ordered_targets?: boolean,
 ---  keep_value?: number,
 ---  use_value?: number,
 ---  use_priority?: number,
@@ -108,6 +102,8 @@ local function newCardSkillStrategy(spec)
 
   if spec.on_use then ret.onUse = spec.on_use end
   if spec.on_effect then ret.onEffect = spec.on_effect end
+  if spec.choose_targets then ret.chooseTargets = spec.choose_targets end
+  if spec.ordered_targets then ret.ordered_targets = true end
 
   if spec.keep_value then ret.keep_value = spec.keep_value end
   if spec.use_value then ret.use_value = spec.use_value end

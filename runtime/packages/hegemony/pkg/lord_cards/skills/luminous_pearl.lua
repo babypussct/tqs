@@ -48,4 +48,23 @@ Fk:loadTranslationTable{
   [":luminous_pearl_skill"] = "出牌阶段限一次，你可弃置至多X张牌（X为你的体力上限），然后你摸等量的牌。<font color='grey'><small>此为【制衡（定澜夜明珠）】</small></font>",
 }
 
+luminousPearlSkill:addAI(Fk.Ltk.AI.newActiveStrategy {
+  think = function(_, ai)
+    local available = ai:getEnabledCards()
+    local equipped = ai.player:getCardIds("e")
+    ai:sortCards(available, "keep_value")
+    local cards, value = {}, 0
+    for _, id in ipairs(available) do
+      local gain = 3.4 - ai:getCardValue(id)
+      if gain > 0 and not table.contains(equipped, id) then
+        ai:selectCard(id, true)
+        table.insert(cards, id)
+        value = value + 25 * gain
+      end
+      if #cards >= ai.player.maxHp then break end
+    end
+    if #cards > 0 and ai:okButtonEnabled() then return { cards, {} }, value end
+  end,
+})
+
 return luminousPearlSkill

@@ -39,4 +39,18 @@ skill:addEffect(fk.CardEffectCancelledOut, {
   end,
 })
 
+skill:addAI(Fk.Ltk.AI.newDiscardStrategy {
+  choose_cards = function(_, ai)
+    local prompt = ai.data[2]
+    local id = type(prompt) == "string" and tonumber(prompt:match("^#axe%-invoke::(-?%d+)$"))
+    local target = id and ai.room:getPlayerById(id)
+    if not target or not ai:isEnemy(target) then return end
+    local cards = ai:getEnabledCards()
+    if #cards < 2 then return end
+    ai:sortCards(cards, "keep_value")
+    local cost = ai:getCardValue(cards[1]) + ai:getCardValue(cards[2])
+    if cost <= (target.hp <= 1 and 10 or 5) then return { cards[1], cards[2] }, 80 end
+  end,
+})
+
 return skill

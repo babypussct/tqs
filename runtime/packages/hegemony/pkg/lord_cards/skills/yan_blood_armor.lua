@@ -26,4 +26,13 @@ skill:addEffect(fk.DetermineDamageInflicted, {
   end,
 })
 
+skill:addAI(Fk.Ltk.AI.newDiscardStrategy{
+  choose_cards = function(_, ai)
+    local cards = ai:getEnabledCards()
+    ai:sortCards(cards, "keep_value")
+    local id = cards[1]
+    if id then return {id}, 100 - ai:getCardValue(id) end
+  end,
+})
+
 return skill

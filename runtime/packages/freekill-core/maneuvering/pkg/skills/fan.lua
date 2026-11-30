@@ -16,7 +16,6 @@ fanSkill:addAI(Fk.Ltk.AI.newInvokeStrategy{
   think = function(self, ai)
     ---@type UseCardData
     local data = ai.room.logic:getCurrentEvent().data
-    local new_data = table.simpleClone(data)
     local card = Fk:cloneCard("fire__slash", data.card.suit, data.card.number)
     if data.card:isVirtual() then
       card.subcards = data.card.subcards
@@ -25,14 +24,12 @@ fanSkill:addAI(Fk.Ltk.AI.newInvokeStrategy{
     end
     card.virt_id = data.card.virt_id
     card.skillNames = data.card.skillNames
-    new_data.card = card
-    new_data.from = data.from
-    new_data.tos = data.tos
-    return ai:getBenefitOfEvents(function(logic)
-      logic:useCard(new_data)
-    end) >= ai:getBenefitOfEvents(function(logic)
-      logic:useCard(data)
-    end)
+    local function value(candidate)
+      return ai:getBenefitOfEvents(function(logic)
+        logic:useCard{ from = data.from, tos = table.simpleClone(data.tos), card = candidate }
+      end)
+    end
+    return value(card) > value(data.card) + 1
   end,
 })
 

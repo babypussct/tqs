@@ -72,6 +72,38 @@ lureTigerSkill:addEffect("targetmod", {
   end,
 })
 
+lureTigerSkill:addAI(Fk.Ltk.AI.newCardSkillStrategy {
+  keep_value = 2.6,
+  on_use = function(_, logic, use)
+    -- Removing a seat for the rest of this turn is useful when it protects an
+    -- ally from a mass attack we can actually follow with.
+    local ai = logic.ai
+    if use.from ~= ai.player then return end
+    local followup
+    for _, id in ipairs(ai.player:getCardIds("h")) do
+      local card = Fk:getCardById(id)
+      if (card.name == "archery_attack" or card.name == "savage_assault") and ai.player:canUse(card) then
+        followup = card
+        break
+      end
+    end
+    logic.benefit = logic.benefit - 70
+    if not followup then return end
+    local hostile = 0
+    for _, target in ipairs(followup:getFixedTargets(ai.player) or Util.DummyTable) do
+      if not ai.player:isProhibited(target, followup) and not table.contains(use.tos, target) then
+        hostile = hostile - ai:getFactionAttitude(target)
+      end
+    end
+    if hostile <= 0 then return end
+    for _, target in ipairs(use.tos) do
+      if ai.player:canUseTo(followup, target) then
+        logic.benefit = logic.benefit + 118 * ai:getFactionAttitude(target)
+      end
+    end
+  end,
+})
+
 lureTigerSkill:addTest(function(room, me)
   local card = room:printCard("lure_tiger")
   local comp2, comp3, comp4 = room.players[2], room.players[3], room.players[4]

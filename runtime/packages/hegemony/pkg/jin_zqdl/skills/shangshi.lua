@@ -24,5 +24,9 @@ shangshi:addTest(function(room, me)
   local comp2 = room.players[2]
 end)
 
+shangshi:addAI(Fk.Ltk.AI.newInvokeStrategy {
+  think = function(_, ai) return ai.player:getHandcardNum() < ai.player:getLostHp() end,
+})
+
 return shangshi
 

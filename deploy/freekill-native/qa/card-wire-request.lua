@@ -140,6 +140,33 @@ local function allSeatCards(seat, ids, seen)
   end
 end
 
+-- The pinned Yigui view-as skill expands its public, printed template
+-- catalog rather than a physical player pile. Grant choice tokens only to
+-- the physical owner who has the skill and a nonempty private soul list.
+local function yiguiSouls(seat, physical)
+  if physical ~= seat._splayer or not seat.hasSkill or
+      not seat:hasSkill("ld__yigui") then return end
+  local souls = seat:getTableMark("@[private]&ld__hun").value
+  if type(souls) ~= "table" or #souls == 0 then return end
+  return souls
+end
+
+local function addYiguiCards(room, seat, physical, ids, seen)
+  if not yiguiSouls(seat, physical) then return end
+  local cards = seat:getTableMark("ld__yigui_cards")
+  for i = 1, dense(cards, "Yigui templates") do
+    local id = cards[i]
+    cardId(id, "Yigui template ID")
+    local card = room.printed_cards and room.printed_cards[id]
+    assert(id <= -2 and card and card.id == id and
+      room:getCardArea(id) == Card.Void and card.suit == Card.NoSuit and card.number == 0 and
+      not card.is_derived and (card.type == Card.TypeBasic or
+        (card.type == Card.TypeTrick and card.sub_type ~= Card.SubtypeDelayedTrick)),
+      "Yigui requires a public universal card template")
+    addCard(ids, seen, id, "Yigui template ID")
+  end
+end
+
 local function issue(room, seat, physical, batch, audience, requestKey, ids, visibleCards, hiddenCards)
   local choices, standing = {}, {}
   for i, id in ipairs(ids) do
@@ -804,6 +831,7 @@ local function prepare(room, seat, physical, command, data, batch, requestKey)
     -- allowlist needs to be sent here.
     assert(data == nil, command .. " must not carry an unaudited payload")
     allSeatCards(seat, ids, seen)
+    addYiguiCards(room, seat, physical, ids, seen)
     local _, metadata = issue(room, seat, physical, batch, audience, requestKey, ids)
     return envelope({}, metadata)
   elseif command == "AskForUseActiveSkill" or command == "AskForUseCard" or
@@ -813,6 +841,7 @@ local function prepare(room, seat, physical, command, data, batch, requestKey)
     collectExtra(data[extraIndex], "extra_data", ids, seen, room)
     if extraIndex == 5 then collectExtra(data[2], "pattern", ids, seen, room) end
     allSeatCards(seat, ids, seen)
+    if command == "AskForUseCard" then addYiguiCards(room, seat, physical, ids, seen) end
     local byId, metadata = issue(room, seat, physical, batch, audience, requestKey, ids, Visibility.offered(command, data))
     payload = cloneAndRewrite(data, byId, room)
     if extraIndex == 5 then payload[2] = rewriteExtra(data[2], "pattern", byId, nil, room) end
@@ -859,7 +888,71 @@ local function resolveList(protocol, audience, requestKey, values, allowMinusOne
   return result
 end
 
-local function resolveUse(protocol, audience, requestKey, reply)
+-- Recreate the pinned Yigui virtual card for the native card rules.  A valid
+-- template token alone does not authorize the requested targets or pattern.
+local function legalYiguiUse(room, seat, command, originalData, reply, template)
+  local extra = command == "AskForUseCard" and originalData[5] or {}
+  local card = Fk:cloneCard(template.name)
+  card.skillName = "ld__yigui"
+  card:setMark("ld__yigui", reply.interaction_data)
+  if command == "AskForUseCard" then
+    if contains(originalData[6] or {}, "ld__yigui") or
+        not Exppattern:Parse(originalData[2] or "."):match(card) then return false end
+  end
+  if not seat:canUse(card, extra) or seat:prohibitUse(card) then return false end
+  local user = seat
+  if extra.fix_user then user = room:getPlayerById(extra.fix_user) end
+  if not user or user.dead or not user:canUse(card, extra) or user:prohibitUse(card) then return false end
+  local skill = card:getSkill(user)
+  local targets = reply.targets or {}
+  local count = dense(targets, "Yigui targets")
+  local selected, seen = {}, {}
+  local fixed = card:getFixedTargets(user, extra)
+  -- The upstream view-as UI sends an empty list for fixed/default targets;
+  -- the native UseCard event computes and filters those targets itself.
+  if fixed then
+    if count ~= 0 then return false end
+    for _, p in ipairs(card:getAvailableTargets(user, extra)) do
+      if not p.dead then
+        selected[#selected + 1] = p
+        seen[p.id] = true
+      end
+    end
+    if #selected == 0 then return false end
+  else
+    for i = 1, count do
+      local id = targets[i]
+      if type(id) ~= "number" or id % 1 ~= 0 or seen[id] then return false end
+      local target = room:getPlayerById(id)
+      if not target or target.dead or user:isProhibited(target, card) or
+          not skill:targetFilter(user, target, selected, {template.id}, card, extra) then return false end
+      selected[#selected + 1] = target
+      seen[id] = true
+    end
+    if not skill:feasible(user, selected, {template.id}, card) then return false end
+  end
+  for _, id in ipairs(extra.must_targets or {}) do
+    if not seen[id] then return false end
+  end
+  if extra.include_targets and #extra.include_targets > 0 then
+    local included = false
+    for _, id in ipairs(extra.include_targets) do
+      if seen[id] then included = true break end
+    end
+    if not included then return false end
+  end
+  if extra.exclusive_targets then
+    for id in pairs(seen) do
+      if not contains(extra.exclusive_targets, id) then return false end
+    end
+  end
+  for _, id in ipairs(extra.fix_targets or {}) do
+    if not seen[id] then return false end
+  end
+  return true
+end
+
+local function resolveUse(room, seat, physical, command, protocol, audience, requestKey, reply, originalData)
   assert(type(reply) == "table", "card-use reply must be a table")
   local result = copy(reply)
   local refs = {}
@@ -884,7 +977,23 @@ local function resolveUse(protocol, audience, requestKey, reply)
     end
   end
   assert(result.card_objs == nil, "card-use reply card objects are not audited")
-  local resolved = protocol:resolveChoice(audience, requestKey, refs, function() return true end)
+  local yigui = type(result.card) == "table" and result.card.skill == "ld__yigui"
+  local templates = seat.getTableMark and seat:getTableMark("ld__yigui_cards") or {}
+  if yigui then
+    local souls = yiguiSouls(seat, physical)
+    assert((command == "PlayCard" or command == "AskForUseCard") and #refs == 1 and
+      souls and contains(souls, result.interaction_data), "Yigui reply requires a held soul and one template")
+  end
+  local resolved = protocol:resolveChoice(audience, requestKey, refs, function(id)
+    if yigui then
+      local card = room.printed_cards and room.printed_cards[id]
+      return contains(templates, id) and card and room:getCardArea(id) == Card.Void and
+        not contains(seat:getTableMark("ld__yigui_useds-turn"), card.trueName) and
+        card.trueName ~= "jink" and card.trueName ~= "nullification" and card.trueName ~= "heg__nullification" and
+        legalYiguiUse(room, seat, command, originalData, result, card)
+    end
+    return not contains(templates, id)
+  end)
   assert(resolved, "card-use request reply was rejected")
   for i, slot in ipairs(slots) do slot[1][slot[2]] = resolved[i] end
   return result
@@ -987,7 +1096,7 @@ function RequestWire.resolve(room, seat, physical, command, reply, requestKey, o
     error("move-board reply position is invalid")
   elseif command == "PlayCard" or command == "AskForUseActiveSkill" or command == "AskForUseCard" or
       command == "AskForResponseCard" then
-    return resolveUse(protocol, audience, requestKey, reply)
+    return resolveUse(room, seat, physical, command, protocol, audience, requestKey, reply, originalData)
   elseif command == "AskForChoices" then
     return allowedStringReply(originalData, reply, 1, 3, originalData[4] == true)
   elseif command == "AskForOptions" then

@@ -69,4 +69,50 @@ fanjian:addEffect("active", {
   end,
 })
 
+fanjian:addAI(Fk.Ltk.AI.newActiveStrategy {
+  think = function(_, ai)
+    local best, bestValue = nil, 0
+    for _, id in ipairs(ai:getEnabledCards()) do
+      local card = Fk:getCardById(id)
+      ai:selectCard(id, true)
+      for _, target in ipairs(ai:getEnabledTargets()) do
+        if ai:isEnemy(target) then
+          local suitCount = 0
+          for _, equip in ipairs(target:getCardIds("e")) do
+            if Fk:getCardById(equip).suit == card.suit then suitCount = suitCount + 1 end
+          end
+          local pressure = math.min(target.hp <= 1 and 220 or 110,
+            25 + 11 * target:getHandcardNum() + 55 * suitCount)
+          local value = pressure - 23 * ai:getCardValue(id) - 25
+          ai:selectTarget(target, true)
+          if value > bestValue and ai:okButtonEnabled() then
+            best, bestValue = { { id }, { target } }, value
+          end
+          ai:selectTarget(target, false)
+        end
+      end
+      ai:selectCard(id, false)
+    end
+    return best, bestValue
+  end,
+})
+
+fanjian:addAI(Fk.Ltk.AI.newChoiceStrategy {
+  think = function(_, ai)
+    local choices = ai.data[1]
+    local reveal = table.find(choices, function(choice) return choice:startsWith("ex__fanjian_show:::") end)
+    if not reveal or not table.contains(choices, "loseHp") then return choices[1] end
+    local suit = reveal:split(":")[4]
+    local cost = 25
+    for _, id in ipairs(ai.player:getCardIds("he")) do
+      local card = Fk:getCardById(id)
+      if card:getSuitString(true) == suit and not ai.player:prohibitDiscard(card) then
+        cost = cost + 21 * ai:getCardValue(card)
+      end
+    end
+    local hpValue = ai.player.hp <= 1 and math.huge or (ai.player.hp == 2 and 185 or 140)
+    return cost <= hpValue and reveal or "loseHp"
+  end,
+})
+
 return fanjian

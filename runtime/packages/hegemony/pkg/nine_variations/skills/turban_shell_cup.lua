@@ -27,4 +27,19 @@ skill:addEffect("viewas", {
   end,
 })
 
+skill:addAI(Fk.Ltk.AI.newActiveStrategy {
+  think = function(self, ai)
+    local value = 1
+    if ai.command == "PlayCard" then
+      ai:unSelectAll()
+      local wine = ai:findStrategyOfSkill(Fk.Ltk.AI.CardSkillStrategy, "analeptic_skill")
+      if not wine or not wine.followUpBenefit then return end
+      value = wine:followUpBenefit(ai)
+      if value <= 0 then return end
+      ai:selectSkill(self.skill_name, true)
+    end
+    if ai:okButtonEnabled() then return { {}, ai:getSelectedTargets() }, value end
+  end,
+})
+
 return skill

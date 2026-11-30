@@ -47,4 +47,41 @@ rende:addEffect("active", {
   end,
 })
 
+rende:addAI(Fk.Ltk.AI.newActiveStrategy {
+  think = function(_, ai)
+    local player = ai.player
+    if player.hp <= 1 then return end
+    local count = 2 - player:getMark("ex__rende_num-phase")
+    if count <= 0 then return end
+    local available = ai:getEnabledCards()
+    if #available < count then return end
+    ai:sortCards(available, "keep_value")
+    local cards, cost = {}, 0
+    for i = 1, count do
+      local id = available[i]
+      local card = Fk:getCardById(id)
+      if card.trueName == "peach" or card.trueName == "nullification" then
+        ai:unSelectAllCards()
+        return
+      end
+      ai:selectCard(id, true)
+      table.insert(cards, id)
+      cost = cost + 12 * ai:getCardValue(id)
+    end
+    local best, bestValue
+    for _, target in ipairs(ai:getEnabledTargets()) do
+      if ai:isFriend(target) then
+        ai:selectTarget(target, true)
+        local value = (player:isWounded() and 120 or 45) + 14 * count +
+          (target.hp <= 2 and 25 or 0) - 12 * target:getHandcardNum() - cost
+        if value > (bestValue or 0) and ai:okButtonEnabled() then
+          best, bestValue = target, value
+        end
+        ai:selectTarget(target, false)
+      end
+    end
+    if best then return { cards, { best } }, bestValue end
+  end,
+})
+
 return rende

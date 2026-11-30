@@ -505,4 +505,129 @@ rejects(function()
   project(owner, "AskForCardChosen", { target, "h", nil, "probe" })
 end, "dense array")
 
+-- Yigui's view-as picker uses public templates, with one-shot opaque tokens.
+Card.NoSuit, Card.TypeBasic, Card.TypeTrick, Card.SubtypeDelayedTrick = 0, 1, 2, 3
+room.printed_cards = {[-2] = {id = -2, name = "slash", trueName = "slash", type = Card.TypeBasic, suit = Card.NoSuit, number = 0}}
+areas[-2] = Card.Void
+local hasSoul, templateIds, usedNames = true, {-2}, {}
+local canUse, targetAllowed, fixedTargets = true, true, false
+local cardSkill = {}
+function cardSkill:targetFilter(_, p, selected) return p == target and #selected == 0 end
+function cardSkill:feasible(_, selected) return #selected == 1 end
+function Fk:cloneCard(name)
+  local card = {name = name}
+  function card:setMark(key, value) self[key] = value end
+  function card:getSkill() return cardSkill end
+  function card:getFixedTargets(_, extra) return (fixedTargets or extra.fix_targets) and {target} or nil end
+  function card:getAvailableTargets() return targetAllowed and {target} or {} end
+  return card
+end
+Exppattern = {Parse = function(_, pattern)
+  return {match = function(_, card) return pattern == "." or pattern == card.name end}
+end}
+function owner:canUse(card) return canUse and card.ld__yigui == "probe_soul" and card.skillName == "ld__yigui" end
+function owner:prohibitUse() return false end
+function owner:isProhibited(p) return p == target and not targetAllowed end
+function owner:hasSkill(name) return name == "ld__yigui" end
+function owner:getTableMark(name)
+  if name == "@[private]&ld__hun" then return {value = hasSoul and {"probe_soul"} or {}} end
+  if name == "ld__yigui_cards" then return templateIds end
+  if name == "ld__yigui_useds-turn" then return usedNames end
+  error("unexpected mark")
+end
+local yigui = project(owner, "PlayCard", nil)
+local template
+for _, choice in ipairs(yigui.choices) do if choice.standing == -2 then template = choice.token end end
+assert(type(template) == "string" and template:sub(1, 2) == "h:")
+local resolved = Projection.resolve(room, owner, physical, "PlayCard", {
+  card = {skill = "ld__yigui", subcards = {template}}, targets = {2}, interaction_data = "probe_soul",
+}, "req/" .. cases, nil)
+assert(resolved.card.subcards[1] == -2 and resolved.interaction_data == "probe_soul")
+local function projectYiguiToken(command, data, id)
+  local env = project(owner, command or "PlayCard", data)
+  for _, choice in ipairs(env.choices) do if choice.standing == (id or -2) then return choice.token end end
+  error("missing template token")
+end
+local ordinaryToken = projectYiguiToken()
+rejects(function()
+  Projection.resolve(room, owner, physical, "PlayCard", {card = ordinaryToken}, "req/" .. cases, nil)
+end, "rejected")
+local wrongSkillToken = projectYiguiToken()
+rejects(function()
+  Projection.resolve(room, owner, physical, "PlayCard", {card = {skill = "other", subcards = {wrongSkillToken}}}, "req/" .. cases, nil)
+end, "rejected")
+local fakeSoulToken = projectYiguiToken()
+rejects(function()
+  Projection.resolve(room, owner, physical, "PlayCard", {card = {skill = "ld__yigui", subcards = {fakeSoulToken}}, interaction_data = "fake_soul"}, "req/" .. cases, nil)
+end, "held soul")
+local usedToken = projectYiguiToken()
+usedNames = {"slash"}
+rejects(function()
+  Projection.resolve(room, owner, physical, "PlayCard", {card = {skill = "ld__yigui", subcards = {usedToken}}, interaction_data = "probe_soul"}, "req/" .. cases, nil)
+end, "rejected")
+-- Both elemental Slash templates share the ordinary Slash use history.
+for id, name in pairs({[-3] = "fire__slash", [-4] = "thunder__slash"}) do
+  room.printed_cards[id] = {id = id, name = name, trueName = "slash", type = Card.TypeBasic, suit = Card.NoSuit, number = 0}
+  areas[id] = Card.Void
+  templateIds = {-2, id}
+  local token = projectYiguiToken(nil, nil, id)
+  rejects(function()
+    Projection.resolve(room, owner, physical, "PlayCard", {
+      card = {skill = "ld__yigui", subcards = {token}}, targets = {2}, interaction_data = "probe_soul",
+    }, "req/" .. cases, nil)
+  end, "rejected")
+  usedNames = {}
+  token = projectYiguiToken(nil, nil, id)
+  assert(Projection.resolve(room, owner, physical, "PlayCard", {
+    card = {skill = "ld__yigui", subcards = {token}}, targets = {2}, interaction_data = "probe_soul",
+  }, "req/" .. cases, nil).card.subcards[1] == id)
+  usedNames = {"slash"}
+end
+templateIds = {-2}
+usedNames = {}
+local function useYigui(targets, command, data)
+  command = command or "PlayCard"
+  local token = projectYiguiToken(command, data)
+  return Projection.resolve(room, owner, physical, command, {
+    card = {skill = "ld__yigui", subcards = {token}}, targets = targets, interaction_data = "probe_soul",
+  }, "req/" .. cases, data)
+end
+targetAllowed = false
+rejects(function() useYigui({2}) end, "rejected")
+targetAllowed = true
+canUse = false
+rejects(function() useYigui({2}) end, "rejected")
+canUse = true
+rejects(function() useYigui({2, 2}) end, "rejected")
+rejects(function() useYigui({99}) end, "rejected")
+rejects(function() useYigui({}) end, "rejected")
+target.dead = true
+rejects(function() useYigui({2}) end, "rejected")
+target.dead = nil
+local function ask(pattern, extra, disabled)
+  return {"probe", pattern, "prompt", true, extra or {}, disabled or {}}
+end
+assert(useYigui({2}, "AskForUseCard", ask("slash")).card.subcards[1] == -2)
+rejects(function() useYigui({2}, "AskForUseCard", ask("peach")) end, "rejected")
+rejects(function() useYigui({2}, "AskForUseCard", ask("slash", {}, {"ld__yigui"})) end, "rejected")
+rejects(function() useYigui({2}, "AskForUseCard", ask("slash", {must_targets = {1}})) end, "rejected")
+rejects(function() useYigui({2}, "AskForUseCard", ask("slash", {include_targets = {1}})) end, "rejected")
+rejects(function() useYigui({2}, "AskForUseCard", ask("slash", {exclusive_targets = {1}})) end, "rejected")
+assert(useYigui({}, "AskForUseCard", ask("slash", {fix_targets = {2}})).card.subcards[1] == -2)
+rejects(function() useYigui({2}, "AskForUseCard", ask("slash", {fix_targets = {2}})) end, "rejected")
+fixedTargets = true
+assert(useYigui({}).card.subcards[1] == -2)
+targetAllowed = false
+rejects(function() useYigui({}) end, "rejected")
+targetAllowed = true
+fixedTargets = false
+local response = project(owner, "AskForResponseCard", ask("slash"))
+for _, choice in ipairs(response.choices) do assert(choice.standing ~= -2) end
+hasSoul = false
+local noSoul = project(owner, "PlayCard", nil)
+for _, choice in ipairs(noSoul.choices) do assert(choice.standing ~= -2) end
+hasSoul = true
+templateIds = {301}
+rejects(function() project(owner, "PlayCard", nil) end, "public universal card template")
+
 print(string.format("PASS candidate physical request projector: card-chosen opaque scope, Poxi/AG/PlayCard projection, active-skill reply resolution, CustomDialog exact schemas, scalar choices, malformed/unaudited fail-close; %d cases; synthetic-only; native/browser NOT RUN", cases))

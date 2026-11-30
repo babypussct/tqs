@@ -63,4 +63,19 @@ Fk:loadTranslationTable{
   ["$xiongyi2"] = "此时不战，更待何时！",
 }
 
+xiongyi:addAI(Fk.Ltk.AI.newActiveStrategy {
+  think = function(_, ai)
+    local player, allies = ai.player, 0
+    for _, target in ipairs(ai.room.alive_players) do
+      if target ~= player and target.kingdom ~= "unknown" and H.compareKingdomWith(player, target) then
+        allies = allies + 1
+      end
+    end
+    if ai:okButtonEnabled() and (allies >= 1 or player.hp <= 2 or
+        (player:getHandcardNum() <= 1 and #ai.room.alive_players <= 3)) then
+      return { {}, {} }, 135 + 90 * allies
+    end
+  end,
+})
+
 return xiongyi

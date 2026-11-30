@@ -1,12 +1,132 @@
 # CODEX_PLAN — đường đi đến Tam Quốc Sát mobile chơi được
 
+## 30/11/2026 — Đợt tiếp theo của SmartAI Quốc Chiến
+
+- [ ] P0. Mô phỏng sát thương theo thứ tự sự kiện Lua. So kết quả với handler ở các ca kết hợp chặn đòn, giới hạn sát thương, giáp và xích. Kiểm lại lựa chọn uống Tửu, trả phí Hưởng Lạc và kích hoạt vũ khí.
+- [ ] P0. Phát lại các lượt chọn phụ của chuyển hóa nhiều bước bằng handler. Kiểm ca dùng được, ca danh sách đổi giữa hai bước và ca phải chuyển sang một phương án hợp lệ khác.
+- [ ] P1. Tính lại tài nguyên sau mỗi lần đáp trả có rút bài, mất trang bị hoặc nhận kỹ năng. Mỗi lá vật lý chỉ được thanh toán một lần.
+- [ ] P1. So sánh thứ tự ra bài có giới hạn cho Tửu, Thiết Tỏa, gỡ giáp và đánh ngay. Dùng bài của bot và trạng thái công khai. Giữ các ca hồi quy 82 tên bài và 44 trang bị.
+- [ ] P1. Gắn ca hành vi với từng điểm gọi trong audit. Ghi ca dùng, ca từ chối và ca bắt buộc. Ưu tiên nhánh gọi gián tiếp, kỹ năng cấp trong hiệu ứng và nhiều nguồn chặn sát thương.
+
+## 30/11/2026 — Hoàn thiện quyết định dùng bài của SmartAI
+
+- [x] Gắn đường dùng bài, kỹ năng, lời gọi trong callback và yêu cầu chung với vị trí Lua trong audit registry 82/82.
+- [x] Phát lại chuyển hóa qua bộ chọn thật ở PlayCard và request đáp trả, phục hồi từ chiến thuật đơn bước bất hợp lệ, xác thực reply chọn bài rút gọn.
+- [x] Kiểm lượng nguyên liệu rời nhau khi cần nhiều Sát hoặc Thiểm. Chuỗi cục bộ phân biệt một lá trùng vai trò và hai cặp nguyên liệu đủ Trượng Bát Xà Mâu.
+- [x] Nâng cách chọn mục tiêu và xử lý cẩm nang chờ phán xét, Vô Giải, các kỹ năng công khai chặn bài, Hỏa Thiêu vào nhà kế đứng lẻ và di chuyển bài công khai.
+- [x] Giữ ma trận mặc/thay đồ 44/44. Kiểm quyết định ở các nhánh trả phí, chọn trang bị theo người nhận, chuyển Mộc Ngưu, bỏ đồ có lợi và gỡ giáp trước Sát.
+- [x] Kiểm SmartAI 15/15, Prompt 4 5/5, gameplay 16/16, QA server contract 69/69, audit, typecheck toàn repo, cú pháp Lua 5.4 và diff check.
+- [ ] Từ danh sách vị trí trong `audit:prompt4 -- --json`, gắn ca quyết định riêng cho những nhánh gọi gián tiếp hoặc tổ hợp động chưa có assertion. Đặc biệt cần ca hiệu ứng lồng nhau cấp kỹ năng giữa chuỗi đáp trả và các tổ hợp có nhiều nguồn chặn sát thương. Các phép so sánh vẫn dùng handler Lua cục bộ.
+
+## 30/11/2026 — Chuẩn bị Hỏa Sát và Lôi Sát
+
+- [x] SmartAI so điểm đánh ngay với Thiết Tỏa Liên Hoàn vào hai địch rồi đánh. Kiểm thêm tháo xích đồng minh, tái đúc, và Thiết Giáp của tiểu thế lực.
+- [x] Ma trận 82/82, SmartAI 15/15, Prompt 4 5/5, QA server contract 69/69, cú pháp Lua, typecheck và diff check PASS.
+
+## 30/11/2026 — Chuỗi đáp trả và sát thương nhiều bước
+
+- [x] Kiểm đủ/thiếu lá đáp trả trong chuỗi Sát và Thiểm, giới hạn pattern, Khuynh Quốc và Thiểm có thưởng lấy bảo vật.
+- [x] Kiểm giáp hấp thụ trước máu, Bạch Ngân Sư Tử kết hợp Đằng Giáp theo cả hai thứ tự ô, và sát thương xích không lan lặp trong cùng phép dự đoán.
+- [x] Kiểm bot giữ Hỏa Sát khi xích sẽ làm hại đồng minh và ra bài khi giáp đồng minh chặn được sát thương lan dù bot cầm Thanh Công Kiếm. Ma trận 82/82 và hồi quy địa phương PASS.
+
+## 30/11/2026 — Không Thành trong quyết định dùng bài
+
+- [x] Bot xét Không Thành đã công khai và số lá tay khi chấm Sát, Quyết Đấu và Sát từ Tá Đao. Kiểm Thanh Công Kiếm, bài nằm ở Cầm, mục tiêu khác, Quá Hà lấy trang bị khỏi bàn, và trạng thái có bài tay trở lại.
+- [x] Ma trận 82/82, SmartAI 15/15, Prompt 4 5/5, QA server contract 69/69, cú pháp Lua và typecheck PASS.
+
+## 30/11/2026 — Sát gặp Nhân Vương Thuẫn và Hưởng Lạc
+
+- [x] Kiểm Sát đen, Lôi Sát đen, Sát đỏ và Thanh Công Kiếm qua handler Lua.
+- [x] Tính phí Hưởng Lạc trước khi chọn mục tiêu và khi trả phí. Kiểm thiếu lá cơ bản, giữ Đào lúc ít máu, dùng Tửu làm phí, và giữ riêng phí dù Thanh Công Kiếm bỏ qua giáp.
+- [x] SmartAI 15/15, Prompt 4 5/5, QA server contract 69/69, audit/ma trận 82/82, cú pháp Lua và typecheck toàn repo PASS.
+
+## 30/11/2026 — Quyết định ngoài lượt của SmartAI Quốc Chiến
+
+- [x] Kiểm Tá Đao với mục tiêu bắt buộc, chọn biến thể Sát dựa trên giáp, ưu tiên Tửu khi tự cứu và chọn Đào cứu đồng minh.
+- [x] Kiểm lựa chọn Thiểm theo lợi ích từ bảo vật, giữ Sát hệ khi đáp trả, và chọn bài trong Ngũ Cốc theo bài của chính bot.
+- [x] Kiểm Vô Giải theo chuỗi hiệu ứng và mục tiêu cùng thế lực còn chờ, có ca giữ hiệu ứng hồi máu. Ma trận 82 tên và các bộ kiểm tra liên quan tiếp tục PASS.
+- [x] Kiểm các luồng nhiều lần đáp trả và tổ hợp sát thương/giáp/xích nêu ở mục Chuỗi đáp trả, qua từng request Lua.
+
+## 30/11/2026 — SmartAI sử dụng bộ bài Quốc Chiến
+
+- [x] Mỗi tên bài trong 82/82 bài của gói đang bật có ít nhất một ca Lua đánh, mặc hoặc đáp trả hợp lệ.
+- [x] 44/44 trang bị có định giá và ca mặc ô trống/giữ trang bị trùng. Kiểm thêm thay đúng ô, hồi máu khi bỏ Bạch Ngân Sư Tử và tránh hạ cấp bảo vật.
+- [x] Chiến thuật cho các lựa chọn cụ thể của bài và trang bị, gồm tái đúc, phần thưởng/chi phí của trang bị, chuỗi Tửu → Sát, Vô Giải Quốc, Hỏa Công và chọn bài úp. Kiểm thêm giáp chặn Sát và vũ khí bỏ qua giáp.
+- [x] Kiểm cục bộ SmartAI 15/15, Prompt 4 5/5, gameplay 16/16, QA server contract 69/69, audit, cú pháp Lua và typecheck.
+- [ ] Độ phủ mọi tương tác hoặc nhánh phụ của mỗi bài và chiến thuật kỹ năng tướng vẫn mở. Phạm vi này không yêu cầu chạy trận bot hay phát hành.
+
+## 29/11/2026 — Độ phủ mã nguồn SmartAI Quốc Chiến
+
+- [x] Mở rộng kiểm kê từ pool tướng sang 82 tên bài, 94 ứng viên kỹ năng liên quan hoặc được cấp, và 261 ứng viên quyết định trigger.
+- [x] Bổ sung bảy chiến thuật thẻ còn thiếu, đạt 82/82 tên bài có đăng ký trong snapshot kiểm kê. Kiểm lựa chọn, từ chối và mục tiêu cho nhóm mới bằng handler Lua cục bộ.
+- [x] Đường xử lý chuyển hóa cho PlayCard/AskForUseCard/AskForResponseCard và sử dụng bài ảo được gợi ý trên AskForUseActiveSkill. Bổ sung nhóm active, trang bị và invoke. Chạy SmartAI 15/15, Prompt 4 5/5, gameplay 16/16, audit và typecheck toàn repo.
+- [ ] Rà 71 kỹ năng quyết định trong pool còn dùng xử lý mặc định, đối chiếu 261 ứng viên trigger và truy vết cấp kỹ năng qua biểu thức, mở rộng ca cục bộ theo từng request chưa được chứng minh.
+- [ ] Xác nhận độ phủ hành vi toàn bộ bài và kỹ năng qua từng request cục bộ. Đợt này theo phạm vi mã nguồn, bỏ kiểm thử bot chơi cả ván.
+
+## 29/11/2026 — Nghiệm thu release Player Mark và Special Pile
+
+- [x] Popup ViewPile riêng theo mặt bài có quyền xem, count-only cho pile kín. Chrome/Wasmoon 75/75 và ca tập trung 2/2.
+- [x] Huyễn Hoặc gắn và bỏ đúng kỹ năng phụ theo thế lực, hai holder, chọn lá bỏ bằng token, reset cuối lượt và lật kỹ năng trùng. Native trực tiếp và source suite PASS.
+- [x] Cold boot Linux cho candidate/rollback, DB backup integrity, drain, native cutover và Pages smoke. Production manifest `1f392cc1a4ad56a7e3be44f6a47da40c`, web `62ecd104104c`.
+- [x] Chrome production dùng phiên OAuth QA, phòng bốn ghế, chốt tướng, reconnect, GameOver và Về sảnh. Native 0 worker errors.
+- [ ] Điện thoại thật, đang chờ mở khóa iPhone Mirroring. Candidate đã live để chạy.
+- [ ] `hegemony_nos` có điều kiện nếu được bật.
+
 ## 28/11/2026 — Dấu hiệu và bài đặt trên tướng Quốc Chiến
 
 - [x] Đối chiếu cơ chế mark danh sách và special pile với Lua pin và QML gốc.
 - [x] Chiếu dữ liệu công khai, badge và sheet xem lá; giữ chọn lá theo request native, đồng bộ reconnect/ChangeSelf.
 - [x] Store 51/51, Chrome/Wasmoon 75/75, kiểm privacy và reply chọn Ảo trên fixture; kiểm ảnh 390×844.
-- [ ] Build đúng snapshot, phát hành web và đối chiếu production.
-- [ ] Quan sát trực tiếp các kỹ năng trong ván production và trên thiết bị thật khi có điều kiện.
+- [x] Build đúng snapshot, phát hành web Pages 3b577497 theo log trước; smoke alias độc lập xác minh build/manifest/bundle.
+- [x] Rà soát tĩnh 346 khai báo tướng, 600 skill ID literal và 22 pile ứng viên từ ZIP production; ghi báo cáo và giới hạn coverage.
+- [ ] P0: schema native cho 8 public list mark (+1 nos nếu bật), private mark theo audience và renderer yingshis; xác minh packet thật, reset, reconnect, 0 worker errors.
+  - [x] Ưng Thị native/gateway 3 client: phân quyền owner/buddy/outsider, thứ tự draw, thu hồi buddy/phase/skill, 3/3 GameOver và cleanup, 0 worker errors.
+  - [x] Reconnect Ưng Thị qua packet thật: owner khôi phục đúng snapshot, outsider rỗng; evidence cuối `scratch/evidence/player-mark-p0-20261128/native-yingshis-reconnect-final.log`.
+  - [x] Native packet fixture: 8 public list, 2 private general mark và _hs__duanchang_anjiang. Owner/grantee/outsider/observer, 3 reconnect, Observe snapshot, live update và reset cả 4 client, 0 worker errors. Evidence `scratch/evidence/player-mark-p0-20261128/native-player-marks-observer.log`.
+  - [x] Ưng Thị native bốn client: observer rỗng, reconnect owner/buddy/outsider, ChangeSelf thu hồi/khôi phục theo physical audience, acquire/lose thật; evidence `native-yingshis-observer-control-controller-mark.log`.
+  - [x] Regression source 45/45, native chain và player-marks PASS trên manifest `99f4e5e0b7f73489b55b323da653d1dc`; evidence `scratch/evidence/player-mark-p0-control-20261128/`.
+  - [x] Producer Trinh Đặc (`zhente-mark`): physical PlayCard, invoke/choice thật, public mark, cấm bài đen, reconnect 2 ghế + Observe và clearHistory reset 4 client; `native-zhente-mark-expiry.log` exit 0.
+  - [x] Producer Thành Lược (`chenglue-mark`): phase trigger, cost và choice thật, hai lá vào discard, public suit mark, reconnect 2 ghế + Observe và clearHistory reset 4 client; `native-chenglue-mark.log` exit 0. Bounded ca tự chọn đủ 2 lá; chưa kiểm lựa chọn từ hơn 2 lá hoặc bypass khoảng cách/số lần.
+  - [x] Producer Thiết Kỵ (`tieqi-mark`): physical Slash, invoke, CustomDialog chọn tướng đã lật, vô hiệu kỹ năng thật, reconnect 2 ghế + Observe, clearHistory reset 4 client; `native-tieqi-mark.log` exit 0, 0 worker errors. Còn nhánh Shouyue/discard và placeholder `anjiang` do mismatch tham số Utility.
+  - [x] Regression runner chung sau khi thêm producer: `native-{zhente-mark,player-marks}-producer-regression.log` cả hai exit 0, 0 worker errors và cleanup PASS.
+  - [x] Producer Đoạn Trường (`duanchang-mark`): death thật, chọn chủ tướng ẩn, public/private mark đúng audience, reconnect 2 ghế + Observe, GeneralShown và mất kỹ năng vĩnh viễn; `native-duanchang-mark.log` exit 0, 0 worker errors. Bounded, chưa kiểm chọn phó/tướng đã lật hoặc Slash damage chain.
+  - [x] Regression sau Đoạn Trường: `native-{tieqi-mark,player-marks}-duanchang-regression.log` cả hai exit 0, 4/4 GameOver/lobby/write end, 0 worker errors và cleanup PASS.
+  - [x] Producer Kiến An (`jianan-mark`): phase trigger, discard token thật, CustomDialog chọn skill, gain skill, cấm lật phó, reconnect 2 ghế + Observe, TurnStart quân chủ thu hồi skill và reset mark cả 4 client; `native-jianan-mark-first.log` exit 0, 0 worker errors. Chưa kiểm nhánh cả hai tướng đã lật, lọc skill đang có người sở hữu hoặc quân chủ chết.
+  - [x] Regression sau Kiến An: `native-{duanchang-mark,player-marks}-jianan-regression.log` cả hai exit 0, 4/4 GameOver/lobby/write end, 0 worker errors, cleanup PASS.
+  - [x] Producer Huyễn Hoặc (`xuanhuo-mark`): acquire + đổi thế lực thực, active PlayCard bằng token, chuyển và bỏ bài, chọn và nhận skill, history 1 lần, reconnect 2 ghế + Observe, Finish thu hồi và reset 4 client; `native-xuanhuo-mark-rerun.log` exit 0, 0 worker errors.
+  - [x] Producer Thị Lục/Hung Ngược (`xiongnve-mark`): Death thật, thu và tiêu thụ tướng trong massacre, CustomDialog, đổi phó, rút 2, đúng bonus damage theo thế lực và expiry, reconnect 2 ghế + Observe, reset 4 client; `native-xiongnve-mark-first.log` exit 0, 0 worker errors. Còn nhánh killer/deputy, song thế lực, NOS.
+  - [x] Regression sau Hung Ngược: `native-{xuanhuo-mark,player-marks}-xiongnve-regression.log` đều exit 0, 0 worker errors, cleanup PASS.
+  - [x] Regression sau Huyễn Hoặc: `native-{jianan-mark,player-marks}-xuanhuo-regression.log` cả hai exit 0, 4/4 GameOver/lobby/write end, 0 worker errors, cleanup PASS.
+  - [x] Producer Tiến Tài (`jiancai-mark`): reveal/round trigger thật, 3 rồi 6 tướng Thục, lọc tướng rời pile, private dialog chỉ owner, 3 người chơi đúng visibility, reconnect 2 ghế + Observe, ngăn lethal damage, đổi phó, mất skill và reset 4 client; `native-jiancai-mark-first.log` exit 0, 0 worker errors. Bounded; nhánh ưu tiên tướng đã biết khi thế lực nhỏ/đồng hạng lớn còn mở.
+  - [x] Regression sau Tiến Tài: `native-{xiongnve-mark,player-marks}-jiancai-regression.log` cả hai exit 0, 4/4 GameOver/lobby/write end, 0 worker errors, cleanup PASS.
+  - [x] Producer Dịch Quỷ/Hồn (báo cáo lượt trước): reveal/damage, template token, dùng Slash thật, tiêu Hồn, public/private mark, hai reconnect + Observe, expiry và mất skill hoàn trả đúng Hồn; overlay addLoseEffect khóa hash. Evidence `native-yigui-mark-lose-effect.log`, candidate `150a1e057845c42568d0968af29be69b`.
+  - [x] Regression trực tiếp sau Dịch Quỷ: player-marks, jiancai-mark, chain exit 0, 0 worker errors, cleanup PASS; upstream-first-source 46/46. Evidence `scratch/evidence/player-mark-yigui-20261128/`.
+  - [x] Dịch Quỷ: resolver kiểm target/pattern/extra_data theo rule pin, source 46/46 và native PlayCard Slash hợp lệ PASS trên candidate `cb897f76af08453da79dcbb957e13932`; evidence `upstream-source-target-final.log` và `native-yigui-mark-target-first.log`.
+  - [x] Dịch Quỷ/Hồn: native AskForUseCard Đào cứu mục tiêu thật, AfterDying bổ sung Hồn, response không cấp template, expiry và skill loss; projection `analepticRecover` kiểu boolean; regression player-marks, jiancai-mark, chain PASS cùng manifest `0523dc8bf66edadcb779ac3354a90dfe`, 0 worker errors, cleanup PASS. Evidence `native-yigui-mark-peach-extra-data.log` và `native-{player-marks,jiancai-mark,chain}-peach-regression.log`.
+  - [x] Dịch Quỷ: native cardFilter thật chặn Sát/Hỏa Sát/Lôi Sát cùng lượt và mở lại sau clearHistory; source resolver token biến thể reject/accept đúng, 49 ca projector, source 46/46, native 4/4 GameOver/lobby/write end. Evidence `native-yigui-mark-slash-variants.log`, `upstream-source-slash-variants-final.log`. Bounded, chưa kiểm dùng Sát biến thể qua packet thật sau reset.
+  - [x] Huyễn Hoặc: tái hiện và sửa `GeneralRevealed` khi kỹ năng trùng. Native callback thu hồi đúng kỹ năng và reset live 4 client trên manifest `44da6e63238e7cf9b7621f40c8eb058b`; source 47/47. Log `scratch/evidence/player-mark-pile-release-qa-20261128/native-xuanhuo-reveal-final.log`.
+  - [ ] Huyễn Hoặc: acquire/loss khi thế lực đã rõ, nhiều holder và chọn discard. Các nhánh ngoài kịch bản native giới hạn tiếp tục theo danh sách bên trên.
+  - [x] Hồi quy native các lane mark bắt buộc trên manifest `44da6e63238e7cf9b7621f40c8eb058b`, gồm quyền private/observer/reconnect và reset. 12/12 lane mark/privacy exit 0, source 47/47. Evidence `scratch/evidence/player-mark-pile-release-qa-20261128/native-final-summary.log`.
+  - [ ] NOS có điều kiện khi package được bật.
+- [ ] P1: coverage list mark còn thiếu, popup @&/@$, nhãn @@, @!! và visibility/count pile theo QML; kiểm skill cấp động/helper và từng nhóm pile.
+  - [x] Count pile hỗn hợp: Lua/UI bridge, store và badge/sheet dùng tổng số lá, popup chỉ mặt bài được phép xem; Store 52/52, typecheck:all và Chrome/Wasmoon 2/2 gồm reconnect fixture. Evidence `scratch/evidence/player-mark-p0-20261128/{store-pile-count,typecheck-pile-count,browser-pile-count-reconnect}.log`.
+  - [x] Pile hoàn toàn ẩn: bridge/store nhận count-only cho pile khác `#`, không lộ ref; projector non-$ PlayerSpecial đích hiển thị theo pin bất kể moveVisible, giữ quyền pile `$`. Store 52/52, source 46/46 (47 ca projector), typecheck:all, Chrome/Wasmoon 2/2 PASS; manifest candidate `bce320bf52fbb10e70b846c8e7c554bf`. Evidence `scratch/evidence/player-mark-p0-20261128/{store-pile-count-only,upstream-source-pile-destination,typecheck-pile-count-only,browser-pile-count-only}.log`.
+  - [x] Native bounded producer Nghi Thành, Không Thành, Khiêm Tốn: 3 live audiences, 2 reconnect, Observe, 4 removal audiences, 2 PlayCard thật, canonical identity/opaque isolation/retirement PASS, 4/4 GameOver/lobby/write end, zero worker errors, cleanup PASS. Manifest `bce320bf52fbb10e70b846c8e7c554bf`, evidence `scratch/evidence/player-mark-p0-20261128/native-special-piles-identity.log`. Regression player-marks và chain cùng manifest, typecheck:all PASS.
+  - [x] Nghi Thành chọn 2/3 bài tay qua AskForPoxi v1, opaque refs/no faces/retirement, trả đúng 2 lá; Khiêm Tốn giữ Tiết qua TurnEnd. Native session 53838 exit 0, `scratch/evidence/player-mark-p0-20261128/native-special-piles-choice-rerun.log`.
+  - [x] Khiêm Tốn giới hạn 3 Tiết, lá Cẩm Nang thứ tư có hiệu lực; Độ Thế tiêu 3 Tiết từ snapshot sau reconnect qua PlayCard v1, Hỏa Sát gây sát thương, discard/retirement/history PASS. Native session 7635 exit 0, `scratch/evidence/player-mark-p0-20261128/native-special-piles-duoshi.log`; typecheck:all PASS.
+  - [x] Native bounded Điền/Huyễn: Đồn Điền phán xét thật (2 nonheart/1 heart), Thiên Huyễn thu 2 chất và hủy mục tiêu Sát/di chuyển trì hoãn, Kỳ Tập và Tư Lương tiêu Điền bằng token thật sau reconnect. 3 live, 2 reconnect, Observe, 4 removal audiences, identity/retirement PASS; session 82022 exit 0, 4/4 GameOver/lobby/write end, zero worker errors. Regression special-piles session 14744 và typecheck:all PASS. Evidence `scratch/evidence/player-mark-p0-20261128/{native-formation-piles-first,native-special-piles-formation-regression,typecheck-formation-piles}.log`. Bounded; chưa kiểm khoảng cách, giới hạn 4/trùng chất Thiên Huyễn.
+  - [x] Native bounded Quyền lord/online và Sẹo: damage dealt/received limit, maxcards, Bài Dị lord PlayCard token và draw, Bài Dị online ex__choose_skill gift/damage, Bất Khuất khác/trùng điểm và Đào vật lý cứu, skill-loss cleanup; 3 live/2 reconnect/Observe/4 removal audiences, identity/retirement PASS. Session 19905 exit 0, 4/4 GameOver/lobby/write end, zero worker errors, cleanup PASS. Regression formation-piles, special-piles, typecheck:all session 20382 exit 0. Evidence `scratch/evidence/player-mark-p0-20261128/{native-power-piles-duplicate,native-formation-piles-power-regression,native-special-piles-power-regression,typecheck-power-piles}.log`. Bounded; còn nhánh Bài Dị lord target khác/limit 7, online discard/Yaopan.
+  - [x] Native bounded Hàm/Dị: Cầu An Sát thật chặn damage, capacity 1; Hoài Dị chọn màu, 2 target và đúng đích equip/non-equip, Tứ Tuy draw bonus; Lượng Phản dùng token Hàm snapshot, damage/prey, skill-loss cleanup. 3 live/2 reconnect/Observe/4 removal audiences, canonical identity/retirement PASS, 4/4 GameOver/lobby/write end, zero worker errors, cleanup PASS. Session 58889 exit 0; regression power-piles và typecheck:all session 28195 exit 0. Evidence `scratch/evidence/player-mark-p0-20261128/{native-letter-infidelity-first,native-power-piles-letter-regression,typecheck-letter-infidelity}.log`. Còn Lượng Phản không damage, Tứ Tuy Finish lethal, NOS có điều kiện.
+  - [x] Native bounded Thiên Quân: Hoằng Pháp gắn skill theo thế lực, Start tạo đúng 2 lá và không refill khi còn, token snapshot ngăn mất HP, đồng minh PlayCard view-as Sát tiêu lá thứ hai, mất skill detach; 3 live/2 reconnect/Observe/4 removal, identity/retirement PASS, 4/4 GameOver/lobby/write end, zero worker errors, cleanup PASS. Session 42933 exit 0; regression letter-infidelity và typecheck:all session 84195 exit 0. Evidence `scratch/evidence/player-mark-p0-20261128/{native-heavenly-army-first,native-letter-infidelity-army-regression,typecheck-heavenly-army}.log`. Còn response, Wuxin, locale Việt, cleanup pile khi còn lá.
+  - [x] Native bounded Phong Hỏa/Lương: Gia Hòa gắn skill theo thế lực, 2 equip PlayCard, Đồn Trữ draw bonus/chọn 2/4/cấm Sát/hết turn; Sát và Quyết Đấu tiêu token Phong Hỏa snapshot, Thâu Lương đúng thế lực rút 2, skill-loss cleanup/detach. 3 live/2 reconnect/Observe/4 removal, identity/retirement PASS; 4/4 GameOver/lobby/write end, zero worker errors, cleanup PASS. Session 66289 exit 0; regression heavenly-army-pile và typecheck:all session 94611 exit 0. Evidence `scratch/evidence/player-mark-p0-20261128/{native-beacon-grain-first,native-heavenly-army-beacon-regression,typecheck-beacon-grain}.log`. Còn cấp skill Start/turn cleaner, ngưỡng 5, Hoàng Long, loss khi còn Phong Hỏa, Đồn Trữ decline/0/1 và khoảng cách.
+  - [x] Native bounded Mễ/Tuyệt: Yishe/Bushi/Midao và Tuyệt Dũng phát lại theo thứ tự; live/reconnect/Observe không chứa bản ghi server của mark nội bộ. Regression Player Mark/Phong Hỏa/Lương và source 46/46 PASS. Evidence `scratch/evidence/player-mark-p0-20261128/native-rice-desperation-piles-jueyong.log`.
+  - [x] Native bounded Hiệp Nghĩa: chọn Thiểm qua Thân Nghĩa, nhận snapshot, tiêu token qua Hưng Hán ngoài lượt, reset mark đúng; 3 live/2 reconnect/Observe/4 removal, 4/4 GameOver/lobby/write end, zero worker errors, cleanup PASS. Evidence `scratch/evidence/player-mark-pile-qa-20261128/native-chivalry-turn.log`.
+  - [x] Native bounded 22/22 producer, count, quyền nhìn, reconnect, Observe và thao tác theo từng pile. Sáu pile cuối là Dẫn Binh/Phá Quân, Thiết Phục/Mộc Ngưu, Khuông Bật/Vinh. Dẫn Binh kiểm SetPlayerPile/ChangeSelf thật. Log `scratch/evidence/player-mark-pile-qa-20261128/native-matrix-*.log`, gồm hai lane chạy lại sau lượt đỏ.
+  - [x] Web badge và panel sau Lua: tướng/bài có ảnh từ `@&`/`@$`, `@@` chỉ hiện nhãn, `@!!` có mô tả, Hồn/Tiến Tài chỉ hiện tên tướng theo đúng quyền. Store 52/52, Chrome/Wasmoon 75/75 và build local PASS.
+  - [x] Hồi quy native đủ 11 lane pile (22 producer), gồm Khuông Bật/Vinh chạy lại 2/2 sau sửa fixture TurnStart, trên manifest `44da6e63238e7cf9b7621f40c8eb058b`.
+  - [ ] Rà các nhánh kỹ năng chưa liệt kê trong ma trận giới hạn, hành vi ViewPile riêng và custom renderer ngoài phần đã kiểm.
+- [x] Chrome/Wasmoon → gateway → native cô lập, manifest `44da6e63238e7cf9b7621f40c8eb058b`: phòng 4 ghế, chốt tướng, 4 lá đầu, ngắt và nhận Reconnect v1 với đủ 4 ghế, Ủy thác đến GameOver. Exit 0, zero Lua/worker errors, cleanup PASS. Evidence `scratch/evidence/player-mark-pile-release-qa-20261128/browser-native-gameover-final.log`.
+- [ ] Nghiệm thu candidate trên production bằng Chrome đã đăng nhập và điện thoại thật. Smoke alias bản đang phục vụ PASS; candidate local đã có build và promotion byte khớp.
 
 ## 28/11/2026 — Mất kết nối sau chốt tướng
 

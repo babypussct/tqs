@@ -111,4 +111,46 @@ skill:addEffect("cardskill", {
   end,
 })
 
+skill:addAI(Fk.Ltk.AI.newCardSkillStrategy {
+  keep_value = 4,
+  on_use = function(_, logic, use)
+    local target = use.tos[1]
+    if not target or target == use.from then return end
+    for _, player in ipairs(logic.ai.room.alive_players) do
+      if player ~= target and (player == use.from or
+          (H.compareKingdomWith(player, target) and use.from:canUseTo(use.card, player))) then
+        if not use.from:isProhibited(player, use.card) then use:addTarget(player) end
+      end
+    end
+    use.extra_data = { feast_count = H.getSameKingdomPlayersNum(logic.ai.room, target) }
+  end,
+  on_effect = function(_, logic, effect)
+    local to = effect.to
+    if to == effect.from then
+      local count = effect.extra_data and effect.extra_data.feast_count or 0
+      local recover = math.min(to:getLostHp(), count) * (to.hp <= 2 and 130 or 85)
+      logic.benefit = logic.benefit + math.max(recover, 45 * count) * logic.ai:getFactionAttitude(to)
+    else
+      logic.benefit = logic.benefit + 52 * logic.ai:getFactionAttitude(to)
+      if to.chained then logic:setPlayerProperty(to, "chained", false) end
+    end
+    if to == effect.from then logic.benefit = logic.benefit - 35 end
+  end,
+})
+
+skill:addAI(Fk.Ltk.AI.newChoiceStrategy {
+  think = function(_, ai)
+    local draw
+    for _, choice in ipairs(ai.data[1]) do
+      local count = tonumber(choice:match("^alliance_feast_recover:::(%d+)$"))
+      if count and math.min(ai.player:getLostHp(), count) * (ai.player.hp <= 2 and 130 or 85) >= 45 * count
+          and ai.player:isWounded() then
+        return choice
+      end
+      if choice:startsWith("alliance_feast_draw:::") then draw = choice end
+    end
+    return draw
+  end,
+})
+
 return skill

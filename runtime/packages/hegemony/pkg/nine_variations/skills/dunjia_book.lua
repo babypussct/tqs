@@ -22,4 +22,14 @@ skill:addEffect("active", {
   end,
 })
 
+skill:addAI(Fk.Ltk.AI.newActiveStrategy {
+  think = function(_, ai)
+    local deputy = ai.player.deputyGeneral
+    if deputy == "anjiang" then deputy = ai.player:getMark("__heg_deputy") end
+    if type(deputy) == "string" and deputy:startsWith("blank_") and ai:okButtonEnabled() then
+      return { {}, {} }, 105
+    end
+  end,
+})
+
 return skill

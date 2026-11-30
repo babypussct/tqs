@@ -31,17 +31,9 @@ awaitExhaustedSkill:addAI(Fk.Ltk.AI.newCardSkillStrategy {
   use_priority = 2.8,
 
   on_effect = function(self, logic, effect)
-    logic:drawCards(effect.to, 2, awaitExhaustedSkill.name)
-    local ret, benefit = effect.to.ai:askToChooseCards({
-      cards = effect.to:getCardIds("hej"),
-      skill_name = awaitExhaustedSkill.name,
-      data = {
-        to_place = Card.DiscardPile,
-        reason = fk.ReasonDiscard,
-        proposer = effect.from,
-      },
-    })
-    logic:throwCard(ret[1], awaitExhaustedSkill.name, effect.to, effect.to)
+    -- Two draws followed by two discards improve card quality. Estimate that
+    -- improvement without consulting another seat's private card selector.
+    logic.benefit = logic.benefit + 30 * logic.ai:getFactionAttitude(effect.to)
   end,
 })
 

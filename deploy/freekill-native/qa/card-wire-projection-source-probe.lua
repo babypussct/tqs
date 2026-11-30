@@ -346,6 +346,20 @@ check("non-dollar pile is public and orders are checked", function()
   fails(seat, spectator, "SetPlayerPile", {11, "$private", {[-1] = 101}}, "invalid index")
 end)
 
+check("non-dollar destination stays visible with moveVisible false", function()
+  for _, physical in ipairs({owner, opponent, spectator, controller}) do
+    local card = 100
+    handles:forget(physical.key, card)
+    local data = {{{from = 11, to = 11, toArea = Card.PlayerSpecial,
+      specialName = "heg__yicheng", moveVisible = false,
+      moveInfo = {{cardId = card, fromArea = Card.PlayerHand}}}}, 74}
+    local result = emit(seat, physical, "MoveCards", data)[1][1].moveInfo[1]
+    assert(result.cardId == card)
+    assert(emit(seat, physical, "SetPlayerPile", {11, "heg__yicheng", {card}})[3][1] == card)
+    handles:forget(physical.key, card)
+  end
+end)
+
 check("deck order never travels with count summaries", function()
   for _, command in ipairs({"PrepareDrawPile", "ShuffleDrawPile", "SyncDrawPile"}) do
     local result = emit(seat, spectator, command, {102, 101, 103})
@@ -465,12 +479,14 @@ check("public marks fail closed on nested physical card identities", function()
   local luanji = {"spade", "heart"}
   local luanjiOut = emit(seat, spectator, "SetPlayerMark", {11, "@hs__luanji-turn", luanji})[3]
   assert(luanjiOut[1] == "spade" and luanjiOut[2] == "heart" and luanjiOut ~= luanji)
-  local yigui = {bypass_times = true, bypass_distances = false,
+  local yigui = {bypass_times = true, bypass_distances = false, analepticRecover = true,
     fix_targets = {11, 12}, include_targets = {12}, fix_user = 11}
   local yiguiOut = emit(seat, spectator, "SetPlayerMark",
     {11, "ld__yigui_extra_data", yigui})[3]
   assert(yiguiOut.fix_targets[1] == 11 and yiguiOut.include_targets[1] == 12 and
-    yiguiOut.fix_user == 11 and yiguiOut ~= yigui)
+    yiguiOut.fix_user == 11 and yiguiOut.analepticRecover == true and yiguiOut ~= yigui)
+  fails(seat, spectator, "SetPlayerMark",
+    {11, "ld__yigui_extra_data", {analepticRecover = 100}}, "must be boolean")
   local naxiangTargets = {12}
   local naxiangOut = emit(seat, spectator, "SetPlayerMark", {11, "naxiang", naxiangTargets})[3]
   assert(#naxiangOut == 1 and naxiangOut[1] == 12 and naxiangOut ~= naxiangTargets)
@@ -478,6 +494,9 @@ check("public marks fail closed on nested physical card identities", function()
   fails(seat, spectator, "SetPlayerMark", {11, "naxiang", {100}}, "must contain player IDs")
   fails(seat, spectator, "SetPlayerMark", {11, "naxiang", {{id = 12}}}, "must contain player IDs")
   assert(emit(seat, spectator, "SetPlayerMark", {11, "ld__zhidao-phase", otherSeat})[3] == otherSeat)
+  assert(emit(seat, spectator, "SetPlayerMark", {11, "@ControledBy", otherSeat})[3] == otherSeat)
+  assert(emit(seat, spectator, "SetPlayerMark", {11, "@ControledBy", 0})[3] == 0)
+  fails(seat, spectator, "SetPlayerMark", {11, "@ControledBy", {id = 12}}, "live player references")
   fails(seat, spectator, "SetPlayerMark", {11, "ld__zhidao-phase", {id = 12}}, "live player references")
   fails(seat, spectator, "SetPlayerMark",
     {11, "ld__yigui_extra_data", {cardIds = {100}}}, "unaudited field")
@@ -760,6 +779,24 @@ check("ShowVirtualCard uses public card descriptors and audited footnotes", func
   }, "unaudited mark")
 end)
 
+check("Yigui virtual card omits the audited server-only soul mark", function()
+  local previousFk = Fk
+  Fk = {generals = {guojia = {}}}
+  local virtual = cardObject({id = 0, name = "slash", suit = 1, number = 0,
+    color = 1, subcards = {}, skillNames = {"ld__yigui"}, virt_id = 1,
+    mark = {ld__yigui = "guojia", ["@probe"] = 1}})
+  local shown = emit(seat, spectator, "ShowVirtualCard", {virtual, 11, nil, 78})
+  assert(shown.payload[1][1].mark.ld__yigui == nil and shown.payload[1][1].mark["@probe"] == 1)
+  local log = emit(seat, spectator, "GameLog", {type = "#UseCard", from = 11, card = {virtual}})
+  assert(log.payload.card[1].mark.ld__yigui == nil)
+  virtual.skillNames = {"probe_skill"}
+  fails(seat, spectator, "ShowVirtualCard", {virtual, 11, nil, 78}, "invalid Yigui soul mark")
+  virtual.skillNames = {"ld__yigui"}
+  virtual.mark.ld__yigui = "unregistered_general"
+  fails(seat, spectator, "ShowVirtualCard", {virtual, 11, nil, 78}, "invalid Yigui soul mark")
+  Fk = previousFk
+end)
+
 check("GameLog preserves concealed mappings and projects only visible cards", function()
   local real = cardObject({id = 103})
   local spectatorState = handles.audiences[spectator.key]
@@ -797,6 +834,279 @@ check("explicit public GameLog announces a concealed card before movement", func
   assert(handles.audiences[spectator.key].byId[100] == before)
   local hidden = emit(seat, spectator, "GameLog", {type = "#PrivateProbe", card = {100}})
   assert(hidden.payload.card[1] == -1)
+end)
+
+check("Hegemony list marks enforce producer schemas for each physical viewer", function()
+  local previousFk = Fk
+  Fk = {generals = {guojia = {}, caocao = {}}, skills = {yiji = {}},
+    all_card_types = {slash = {trueName = "slash"}, fire_slash = {trueName = "slash"}}}
+  local cases = {
+    {"@hs__tieqi-turn", {"guojia"}, "mainGeneral"},
+    {"@hs__duanchang", {"caocao", "deputyGeneral"}, "anjiang"},
+    {"@jianan_skills", {"jianan__ld__jieyue"}, "yiji"},
+    {"@ld__xuanhuo_skills-turn", {"xuanhuo__hs__tieqi"}, "yiji"},
+    {"@ol_heg__chenglue-turn", {"log_spade", "log_heart"}, "log_nosuit"},
+    {"@ty_heg__zhente-turn", {"red", "black"}, "blue"},
+    {"@xiongnve-turn", {"wei", "shu"}, "unknown"},
+    {"@nos_heg__xiongnve_kingdom-phase", {"wu"}, "unknown"},
+    {"@$ld__yigui-turn", {"slash"}, "fire_slash"},
+    {"_hs__tieqi-turn", {"yiji"}, "guojia"},
+  }
+  for _, audience in ipairs({{seat, owner}, {otherSeat, opponent}, {seat, spectator}, {seat, controller}}) do
+    for _, case in ipairs(cases) do
+      local name, value, invalid = table.unpack(case)
+      local actual = emit(audience[1], audience[2], "SetPlayerMark", {11, name, value})[3]
+      assert(actual ~= value and table.concat(actual, ",") == table.concat(value, ","), name)
+      assert(emit(audience[1], audience[2], "SetPlayerMark", {11, name, 0})[3] == 0)
+      for _, bad in ipairs({{invalid}, {100}, {[2] = value[1]}, {extra = value[1]}, 1, "bad"}) do
+        fails(audience[1], audience[2], "SetPlayerMark", {11, name, bad}, name)
+      end
+    end
+  end
+  Fk = previousFk
+end)
+
+check("Yingshis view is ordered, display-only and limited to physical buddies in play", function()
+  local previousFk, previousPlayer = Fk, Player
+  Player = {Play = 5, NotActive = 8}
+  local faces = {
+    [104] = {id = 104, name = "slash", suit = 1, number = 7},
+    [105] = {id = 105, name = "jink", suit = 2, number = 8},
+    [106] = {id = 106, name = "peach", suit = 3, number = 9},
+  }
+  local reads, buddy, skill, mark = 0, false, true, 1
+  Fk = {getCardById = function(_, id) reads = reads + 1; return faces[id] end}
+  function seat:isBuddy(player) return player == seat end
+  function otherSeat:isBuddy(player) return buddy and player == seat end
+  function seat:hasSkill(name) return name == "yingshis" and skill end
+  function seat:getMark(name) return name == "@[yingshis]" and mark or 0 end
+  seat.phase, seat.maxHp = Player.Play, 2
+  room.draw_pile = {104, 105, 106}
+  local function view(watched, physical)
+    return emit(watched, physical, "YingshisView", 11)
+  end
+  local function concealed(watched, physical)
+    local before = reads
+    local result = view(watched, physical)
+    assert(result.player == 11 and result.visible == false and #result.cards == 0)
+    assert(reads == before, "unauthorized recipient must not read deck faces")
+  end
+  local function shown(watched, physical, expected)
+    local result = view(watched, physical)
+    assert(result.player == 11 and result.visible == true and #result.cards == #expected)
+    for i, name in ipairs(expected) do
+      local face = result.cards[i]
+      assert(face.name == name and type(face.suit) == "number" and type(face.number) == "number")
+      for key in pairs(face) do assert(key == "name" or key == "suit" or key == "number") end
+    end
+  end
+  shown(seat, owner, {"slash", "jink"})
+  concealed(otherSeat, opponent)
+  concealed(seat, spectator)
+  concealed(seat, controller)
+  buddy = true
+  shown(otherSeat, opponent, {"slash", "jink"})
+  concealed(otherSeat, spectator)
+  room.draw_pile = {106, 104, 105}
+  shown(otherSeat, opponent, {"peach", "slash"})
+  seat.maxHp = 4
+  shown(seat, owner, {"peach", "slash", "jink"})
+  room.draw_pile = {}
+  shown(seat, owner, {})
+  room.draw_pile = {106}
+  buddy = false
+  concealed(otherSeat, opponent)
+  seat.phase = Player.NotActive
+  concealed(seat, owner)
+  seat.phase, skill = Player.Play, false
+  concealed(seat, owner)
+  skill, mark = true, 0
+  concealed(seat, owner)
+  mark = 1
+  assert(emit(seat, owner, "SetPlayerMark", {11, "@[yingshis]", 1})[3] == 1)
+  assert(emit(otherSeat, opponent, "SetPlayerMark", {11, "@[yingshis]", 1})[3] == 0)
+  assert(emit(seat, spectator, "SetPlayerMark", {11, "@[yingshis]", 1})[3] == 0)
+  assert(emit(seat, owner, "SetPlayerMark", {11, "@[yingshis]", 0})[3] == 0)
+  fails(seat, owner, "SetPlayerMark", {11, "@[yingshis]", {104}}, "@[yingshis]")
+  local snapshot = {
+    card_manager = {draw_pile = {106}, discard_pile = {}, processing_area = {}, void = {},
+      printed_cards = {}, card_marks = cbor.encode({})},
+    players = {[11] = {player_cards = {}, special_cards = {}, mark = cbor.encode({["@[yingshis]"] = 1})}},
+  }
+  for _, audience in ipairs({{seat, owner, "Reconnect", 1}, {otherSeat, opponent, "Reconnect", 0},
+      {seat, spectator, "Observe", 0}, {seat, controller, "Observe", 0}}) do
+    local result = emit(audience[1], audience[2], audience[3], snapshot).payload
+    assert(result.card_manager.draw_pile.count == 1 and result.card_manager.draw_pile[1] == nil)
+    assert(cbor.decode(result.players[11].mark)["@[yingshis]"] == audience[4])
+  end
+  -- Exercise the replacement packet staging and per-physical cache.
+  local previousContains = table.contains
+  table.contains = function(list, value)
+    for _, item in ipairs(list) do if item == value then return true end end
+    return false
+  end
+  room.players, room.notify_count = {seat, otherSeat}, 0
+  seat._observers, otherSeat._observers = {owner, controller}, {opponent}
+  local packets = {}
+  for _, physical in ipairs({owner, opponent, spectator, controller}) do
+    function physical:doNotify(command, payload)
+      assert(command == "YingshisViews")
+      packets[self] = cbor.decode(payload)
+    end
+  end
+  local function refresh(watched, physical, force)
+    local staged = projector.stageYingshis(room, watched, physical, force)
+    if staged then projector.sendYingshis(room, physical, staged) end
+    return staged ~= nil
+  end
+  assert(refresh(seat, owner))
+  assert(packets[owner][1].cards[1].name == "peach")
+  assert(not refresh(seat, owner))
+  assert(not refresh(seat, spectator) and not refresh(seat, controller))
+  assert(not refresh(otherSeat, opponent))
+  buddy = true
+  assert(refresh(otherSeat, opponent))
+  assert(packets[opponent][1].cards[1].name == "peach")
+  room.draw_pile = {105, 104}
+  assert(refresh(seat, owner) and refresh(otherSeat, opponent))
+  assert(packets[owner][1].cards[1].name == "jink")
+  assert(packets[owner][1].cards[2].name == "slash")
+  for _, face in ipairs(packets[owner][1].cards) do
+    assert(face.id == nil and face.wireId == nil)
+  end
+  assert(refresh(seat, owner, true)) -- reconnect / view switch
+  buddy = false
+  assert(refresh(otherSeat, opponent) and #packets[opponent] == 0)
+  skill = false
+  assert(refresh(seat, owner) and #packets[owner] == 0)
+  skill = true
+  assert(refresh(seat, owner))
+  seat.phase = Player.NotActive
+  assert(refresh(seat, owner) and #packets[owner] == 0)
+  seat.phase = Player.Play
+  assert(refresh(seat, owner))
+  room.game_finished = true
+  assert(refresh(seat, owner) and #packets[owner] == 0)
+  room.game_finished, room.players, room.notify_count, room._yingshisWireViews = nil, nil, nil, nil
+  seat._observers, otherSeat._observers = nil, nil
+  for _, physical in ipairs({owner, opponent, spectator, controller}) do physical.doNotify = nil end
+  table.contains = previousContains
+  room.draw_pile = nil
+  seat.phase, seat.maxHp, seat.isBuddy, seat.hasSkill, seat.getMark = nil, nil, nil, nil, nil
+  otherSeat.isBuddy = nil
+  Fk, Player = previousFk, previousPlayer
+end)
+
+check("restricted general marks preserve count without disclosing names or ACL", function()
+  local previousFk = Fk
+  Fk = {generals = {guojia = {}, caocao = {}}}
+  for _, name in ipairs({"@[private]&ld__hun", "@[private]&m_heg__jiancai"}) do
+    local mark = {value = {"guojia", "caocao"}}
+    local function project(watched, physical, value)
+      return emit(watched, physical, "SetPlayerMark", {11, name, value})[3]
+    end
+    local actual = project(seat, owner, mark)
+    assert(actual.value[1] == "guojia" and actual.players[1] == 11)
+    for _, audience in ipairs({{otherSeat, opponent}, {seat, spectator}, {seat, controller}}) do
+      actual = project(audience[1], audience[2], mark)
+      assert(table.concat(actual.value, ",") == "anjiang,anjiang" and #actual.players == 0)
+    end
+    mark.players = {12}
+    actual = project(otherSeat, opponent, mark)
+    assert(actual.value[1] == "guojia" and #actual.players == 1 and actual.players[1] == 12)
+    assert(project(seat, owner, mark).value[1] == "anjiang")
+    assert(project(otherSeat, spectator, mark).value[1] == "anjiang")
+    assert(mark.value[1] == "guojia" and mark.players[1] == 12)
+    assert(project(seat, owner, 0) == 0)
+    for _, bad in ipairs({1, {value = {100}}, {value = {"unknown"}},
+      {value = {"guojia"}, players = {999}}, {value = {"guojia"}, players = {[2] = 12}},
+      {value = {"guojia"}, extra = 100}}) do
+      fails(seat, owner, "SetPlayerMark", {11, name, bad}, name)
+    end
+  end
+  local concealed = {11, "_hs__duanchang_anjiang", {"guojia"}}
+  assert(emit(seat, owner, "SetPlayerMark", concealed)[3][1] == "guojia")
+  assert(emit(otherSeat, opponent, "SetPlayerMark", concealed)[3] == 0)
+  assert(emit(seat, spectator, "SetPlayerMark", concealed)[3] == 0)
+  Fk = previousFk
+end)
+
+check("Hegemony mark snapshots share the notification visibility schemas", function()
+  local previousFk = Fk
+  Fk = {generals = {guojia = {}, caocao = {}}}
+  local marks = {
+    ["@hs__tieqi-turn"] = {"guojia"},
+    ["@hs__duanchang"] = {"deputyGeneral"},
+    ["_hs__duanchang_anjiang"] = {"caocao"},
+    ["@[private]&ld__hun"] = {value = {"caocao"}},
+    ["@[private]&m_heg__jiancai"] = {value = {"guojia"}, players = {12}},
+    jueyong = {{100, 12}},
+  }
+  local snapshot = {
+    card_manager = {draw_pile = {}, discard_pile = {}, processing_area = {}, void = {},
+      printed_cards = {}, card_marks = cbor.encode({})},
+    players = {[11] = {player_cards = {}, special_cards = {}, mark = cbor.encode(marks)}},
+  }
+  for _, audience in ipairs({{seat, owner, "Reconnect"}, {otherSeat, opponent, "Reconnect"},
+      {seat, spectator, "Observe"}, {otherSeat, spectator, "Observe"}}) do
+    local result = cbor.decode(emit(audience[1], audience[2], audience[3], snapshot).payload.players[11].mark)
+    assert(result.jueyong == 0)
+    assert(emit(audience[1], audience[2], "SetPlayerMark", {11, "jueyong", marks.jueyong})[3] == 0)
+    assert(emit(audience[1], audience[2], "SetPlayerMark", {11, "jueyong", 0})[3] == 0)
+    assert(result["@hs__tieqi-turn"][1] == "guojia")
+    assert(result["@hs__duanchang"][1] == "deputyGeneral")
+    assert(result["@[private]&ld__hun"].value[1] == (audience[2] == owner and "caocao" or "anjiang"))
+    assert(result["@[private]&m_heg__jiancai"].value[1] == (audience[2] == opponent and "guojia" or "anjiang"))
+    if audience[2] == owner then
+      assert(result["_hs__duanchang_anjiang"][1] == "caocao")
+    else
+      assert(result["_hs__duanchang_anjiang"] == 0)
+    end
+  end
+  assert(cbor.decode(snapshot.players[11].mark)["@[private]&ld__hun"].value[1] == "caocao")
+  assert(cbor.decode(snapshot.players[11].mark).jueyong[1][1] == 100)
+  marks["@hs__tieqi-turn"] = {100}
+  snapshot.players[11].mark = cbor.encode(marks)
+  fails(seat, spectator, "Observe", snapshot, "@hs__tieqi-turn")
+  Fk = previousFk
+end)
+
+check("Yigui exposes only public suitless universal templates in marks and banners", function()
+  local previousFk = Fk
+  Card.NoSuit, Card.TypeBasic, Card.TypeTrick, Card.SubtypeDelayedTrick = 0, 1, 2, 3
+  Fk = {all_card_types = {slash = {trueName = "slash"}}}
+  room.printed_cards = {
+    [-2] = {id = -2, type = Card.TypeBasic, suit = Card.NoSuit, number = 0},
+    [-3] = {id = -3, type = Card.TypeTrick, sub_type = Card.SubtypeDelayedTrick, suit = Card.NoSuit, number = 0},
+    [-4] = {id = -4, type = Card.TypeBasic, suit = Card.NoSuit, number = 0},
+  }
+  cardLocations[-2], cardLocations[-3], cardLocations[-4] =
+    {area = Card.Void}, {area = Card.Void}, {area = Card.PlayerHand, owner = 11}
+  local mark = "ld__yigui_cards"
+  for _, audience in ipairs({{seat, owner, "Reconnect"}, {otherSeat, opponent, "Reconnect"}, {seat, spectator, "Observe"}}) do
+    local s, p, command = table.unpack(audience)
+    assert(emit(s, p, "SetPlayerMark", {11, mark, {-2}})[3][1] == -2)
+    assert(emit(s, p, "SetPlayerMark", {11, "ld__yigui_useds-turn", {"slash"}})[3][1] == "slash")
+    assert(emit(s, p, "SetPlayerMark", {11, mark, 0})[3] == 0)
+    assert(emit(s, p, "SetBanner", {"universal_cards", {-2, -3}})[2][2] == -3)
+    for _, invalid in ipairs({{100}, {-3}, {-4}, {-5}, {-2, -2}}) do
+      fails(s, p, "SetPlayerMark", {11, mark, invalid}, mark)
+    end
+    fails(s, p, "SetBanner", {"universal_cards", {104}}, "universal_cards")
+    fails(s, p, "SetPlayerMark", {11, "ld__yigui_useds-turn", {100}}, "ld__yigui_useds-turn")
+    local snapshot = {card_manager = {draw_pile = {}, discard_pile = {}, processing_area = {},
+      void = {-2, -3}, printed_cards = {{"slash", 0, 0}, {"delay", 0, 0}}},
+      banners = cbor.encode({universal_cards = {-2, -3}}),
+      players = {[11] = {player_cards = {}, special_cards = {}, mark = cbor.encode({[mark] = {-2}})}}}
+    local projected = emit(s, p, command, snapshot).payload
+    assert(cbor.decode(projected.players[11].mark)[mark][1] == -2)
+    assert(cbor.decode(projected.banners).universal_cards[2] == -3)
+    snapshot.banners = cbor.encode({universal_cards = {-4}})
+    fails(s, p, command, snapshot, "snapshot universal_cards")
+  end
+  room.printed_cards = nil
+  cardLocations[-2], cardLocations[-3], cardLocations[-4] = nil, nil, nil
+  Fk = previousFk
 end)
 
 check("Reconnect and Observe snapshots use count-only deck and physical refs", function()

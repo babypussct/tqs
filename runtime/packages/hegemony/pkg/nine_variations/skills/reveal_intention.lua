@@ -48,6 +48,34 @@ skill:addAI(Fk.Ltk.AI.newCardSkillStrategy {
   use_priority = 6.0,
 
   on_effect = function(self, logic, effect)
+    if logic.ai:isHegemonyAI() then
+      local ai = logic.ai
+      local Equipment = require "ltk.server.ai.equipment"
+      local actor, target = effect.from, effect.to
+      if not actor then return end
+      local attack = 0
+      local own = actor == ai.player
+      local stance = ai:getFactionAttitude(target)
+      local sameFaction = require("packages.hegemony.util").compareKingdomWith(actor, target)
+      if own and ai:isEnemy(target) and not actor:inMyAttackRange(target) then
+        local extra = {bypass_distances = true}
+        for _, id in ipairs(actor:getCardIds("h")) do
+          local card = Fk:getCardById(id)
+          if card.trueName == "slash" and actor:canUse(card) and actor:canUseTo(card, target, extra) then
+            attack = math.max(attack, ai:getBenefitOfEvents(function(simulation)
+              simulation:useCard{from = actor, tos = {target}, card = card, extra_data = extra}
+            end))
+          end
+        end
+      elseif not own and not sameFaction and not actor:inMyAttackRange(target) then
+        attack = -18 * math.min(3, actor:getHandcardNum()) * stance
+      end
+      local direction = own and stance or (sameFaction and 1 or -1)
+      local _, gain = Equipment.chooseOffer(ai, Equipment.discardOffers(ai), target, direction, false)
+      local cost = own and ai.command == "PlayCard" and 30 or 0
+      logic.benefit = logic.benefit - cost + (gain or 0) * stance + math.min(150, attack)
+      return
+    end
     local cards = table.filter(Fk:currentRoom().discard_pile, function (id)
       local card = Fk:getCardById(id)
       return card.type == Card.TypeEquip and card.package.name == "nine_variations"

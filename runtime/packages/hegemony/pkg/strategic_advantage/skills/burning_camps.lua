@@ -35,4 +35,14 @@ Fk:loadTranslationTable{
   ["#burning_camps_skill"] = "对你的下家和其同队列的所有角色各造成1点火焰伤害",
 }
 
+burningCampsSkill:addAI(Fk.Ltk.AI.newCardSkillStrategy {
+  keep_value = 4,
+  on_effect = function(_, logic, effect)
+    logic:damage{
+      from = effect.from, to = effect.to, card = effect.card,
+      damage = 1, damageType = fk.FireDamage, skillName = burningCampsSkill.name,
+    }
+  end,
+})
+
 return burningCampsSkill

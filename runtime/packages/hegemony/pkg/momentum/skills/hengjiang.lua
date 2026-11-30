@@ -89,4 +89,16 @@ hengjiang:addEffect(fk.TurnEnd, {
   end,
 })
 
+hengjiang:addAI(Fk.Ltk.AI.newInvokeStrategy {
+  think = function(_, ai)
+    local current = ai.room:getCurrent()
+    if not current or current.dead then return false end
+    if ai:isEnemy(current) then return true end
+    if not ai:isFriend(current) then return false end
+    local penalty = math.max(1, #current:getCardIds("e"))
+    return current:getHandcardNum() <= current:getMaxCards() - penalty and
+      ai.player:getHandcardNum() < ai.player.maxHp
+  end,
+})
+
 return hengjiang

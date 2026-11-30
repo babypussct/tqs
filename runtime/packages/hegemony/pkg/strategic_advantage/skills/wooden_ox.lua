@@ -114,6 +114,38 @@ wooden_ox_skill:addEffect("filter", {
   end,
 })
 
+wooden_ox_skill:addAI(Fk.Ltk.AI.newActiveStrategy {
+  think = function(_, ai)
+    if ai.player:getHandcardNum() <= ai.player:getMaxCards() then return end
+    local cards = ai:getEnabledCards()
+    ai:sortCards(cards, "keep_value", true)
+    for _, id in ipairs(cards) do
+      local card = Fk:getCardById(id)
+      if card.trueName == "jink" or card.trueName == "nullification" or card.trueName == "peach" then
+        ai:selectCard(id, true)
+        local feasible = ai:okButtonEnabled()
+        ai:selectCard(id, false)
+        if feasible then return { { id }, {} }, 37 end
+      end
+    end
+  end,
+})
+
+wooden_ox_skill:addAI(Fk.Ltk.AI.newChoosePlayersStrategy {
+  choose_players = function(_, ai)
+    if ai.player.hp <= 2 then return {} end
+    local recipient
+    for _, target in ipairs(ai:getEnabledTargets()) do
+      if ai:isFriend(target) and target.hp <= 2 and target:getHandcardNum() < 2 and
+          (not recipient or target.hp < recipient.hp or
+            (target.hp == recipient.hp and target.id < recipient.id)) then
+        recipient = target
+      end
+    end
+    return recipient and { recipient } or {}, 60
+  end,
+})
+
 Fk:loadTranslationTable{
   ["wooden_ox"] = "木牛流马",
   [":wooden_ox"] = "装备牌·宝物<br/><b>宝物技能</b>：<br/>" ..

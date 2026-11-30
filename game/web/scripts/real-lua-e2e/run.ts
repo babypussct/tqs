@@ -1,15 +1,18 @@
 /** Isolated browser E2E: actual Wasmoon + FreeKill Lua and production skill
  * controls; server packets use a deterministic local socket fixture. */
 import assert from 'node:assert/strict';
-import { generateKeyPairSync } from 'node:crypto';
-import { existsSync, mkdirSync } from 'node:fs';
+import { createHash, generateKeyPairSync } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { zipSync } from 'fflate';
 import { chromium, type Page } from 'playwright-core';
 import { createServer } from 'vite';
 import { CLIENT_NOTIFY } from '../../src/engine/packet';
-import { loadUpstreamFiles, resolveUpstreamRoot } from '../upstream-packages';
+import {
+  loadUpstreamFiles, resolveUpstreamRoot, UPSTREAM_BASELINE_PATH,
+  UPSTREAM_RUNTIME_OVERLAY_ARCHIVE_PATH, UPSTREAM_RUNTIME_OVERLAY_SHA256,
+} from '../upstream-packages';
 import { QA_SCENARIOS, type QaScenarioId } from './qa-scenarios';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -28,6 +31,17 @@ const { publicKey } = generateKeyPairSync('rsa', {
   privateKeyEncoding: { type: 'pkcs1', format: 'pem' },
 });
 console.log(`Real Lua fixture: ${Object.keys(files).length} files, ${zipped.byteLength} compressed bytes`);
+const PLAYER_PILES_SCENARIO = 'Native player piles and list marks are inspectable and follow visible card-wire state';
+
+function cardWireBundle() {
+  const override = process.env.TQS_REAL_LUA_V1_BUNDLE;
+  const bundle = readFileSync(override ??
+    path.resolve(path.dirname(UPSTREAM_BASELINE_PATH), UPSTREAM_RUNTIME_OVERLAY_ARCHIVE_PATH));
+  if (!override) {
+    assert.equal(createHash('sha256').update(bundle).digest('hex'), UPSTREAM_RUNTIME_OVERLAY_SHA256);
+  }
+  return bundle;
+}
 
 type Snapshot = {
   status: string;
@@ -69,21 +83,25 @@ try {
   const baseURL = vite.resolvedUrls?.local[0];
   if (!baseURL) throw new Error('Vite did not expose a local URL');
   browser = await chromium.launch({ executablePath, headless: true });
-  const page = await browser.newPage({ baseURL, viewport: { width: 390, height: 844 } });
-  page.setDefaultTimeout(12_000);
   const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  await page.route('**/__tqs_fixture_lua.zip', (route) => route.fulfill({
-    status: 200, contentType: 'application/zip', body: zipped,
-  }));
-  await page.route('**/__tqs_fixture_key.txt', (route) => route.fulfill({
-    status: 200, contentType: 'text/plain', body: publicKey,
-  }));
-  await page.goto('/real-lua-e2e.html');
-  await page.waitForFunction(() => window.__tqsRealLuaE2e.ready || !!window.__tqsRealLuaE2e.bootError,
-    undefined, { timeout: 90_000 });
-  const bootError = await page.evaluate(() => window.__tqsRealLuaE2e.bootError);
-  assert.equal(bootError, null, `Real Lua WASM boot failed: ${bootError}`);
+  async function openFixture(bytes: Buffer): Promise<Page> {
+    const page = await browser!.newPage({ baseURL, viewport: { width: 390, height: 844 } });
+    page.setDefaultTimeout(12_000);
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.route('**/__tqs_fixture_lua.zip', (route) => route.fulfill({
+      status: 200, contentType: 'application/zip', body: bytes,
+    }));
+    await page.route('**/__tqs_fixture_key.txt', (route) => route.fulfill({
+      status: 200, contentType: 'text/plain', body: publicKey,
+    }));
+    await page.goto('/real-lua-e2e.html');
+    await page.waitForFunction(() => window.__tqsRealLuaE2e.ready || !!window.__tqsRealLuaE2e.bootError,
+      undefined, { timeout: 90_000 });
+    const bootError = await page.evaluate(() => window.__tqsRealLuaE2e.bootError);
+    assert.equal(bootError, null, `Real Lua WASM boot failed: ${bootError}`);
+    return page;
+  }
+  const page = await openFixture(zipped);
 
   const tests: [string, (page: Page) => Promise<void>][] = [
     ['Liêu Dã shows the selected group and sends either damage choice', async (p) => {
@@ -190,7 +208,7 @@ try {
       assert.equal(boardReply.replies.at(-1)?.requestId, board.id);
       assert.deepEqual(boardReply.luaErrors, []);
     }],
-    ['Native player piles and list marks are inspectable and follow visible card-wire state', async (p) => {
+    [PLAYER_PILES_SCENARIO, async (p) => {
       const cards = await p.evaluate(() => window.__tqsRealLuaE2e.beginPlayerPiles());
       const own = p.getByRole('article', { name: 'browser-test (bạn)' });
       const opponent = p.getByRole('article', { name: 'Bot fixture' });
@@ -202,25 +220,70 @@ try {
       await dialog.getByRole('heading', { name: 'Ảo (1)' }).waitFor();
       assert.equal(await dialog.locator('[aria-label="Bích"]').count(), 1);
       assert.equal(await dialog.locator('[aria-label="Cơ"]').count(), 1);
-      await dialog.locator('summary').click();
-      assert.equal(await dialog.locator('details[open]').count(), 1);
+      await dialog.getByText('Hồn: 1', { exact: true }).waitFor();
+      await dialog.getByRole('img', { name: 'Tào Tháo' }).waitFor();
+      await dialog.getByText('Đồn Trữ', { exact: true }).waitFor();
+      await dialog.getByText(/bỏ 1 dấu.*rút 2 lá hoặc hồi 1 máu/).waitFor();
+      await dialog.getByRole('button', { name: 'Xem Ảo' }).click();
+      const sorcery = p.getByRole('dialog', { name: 'Ảo của browser-test' });
+      await sorcery.locator('summary').click();
+      assert.equal(await sorcery.locator('details[open]').count(), 1);
       await p.keyboard.press('Escape');
       await dialog.waitFor({ state: 'hidden' });
       await opponent.getByRole('button', { name: 'Xem dấu và bài đặt của Bot fixture' }).click();
       const opponentDialog = p.getByRole('dialog', { name: 'Dấu và bài đặt của Bot fixture' });
+      const field = opponentDialog.locator('.sg-skill-info-group').filter({ has: p.getByRole('heading', { name: /^Điền \(/ }) });
       await opponentDialog.getByRole('heading', { name: 'Điền (1)' }).waitFor();
-      assert.equal(await opponentDialog.locator('summary').count(), 1);
+      await opponentDialog.getByText('Thân Nghĩa: 2', { exact: true }).waitFor();
+      await opponentDialog.getByText('Hồn: 2', { exact: true }).waitFor();
+      assert.equal(await opponentDialog.getByRole('img', { name: 'Tào Tháo' }).count(), 0);
+      assert.deepEqual((await p.evaluate(() => window.__tqsRealLuaE2e.boardState())).player[-1].marks['@$os__shenyi'],
+        ['jink', 'fire__slash']);
+      await field.getByRole('button', { name: 'Xem Điền' }).waitFor();
+      assert.equal(await opponentDialog.getByRole('button', { name: 'Xem Tiết' }).count(), 0);
+      const yingshis = "{{player=-1,visible=true,cards={{name='slash',suit=1,number=7},{name='jink',suit=2,number=8}}}}";
+      await p.evaluate((source) => window.__tqsRealLuaE2e.boardNotify('YingshisViews', source), yingshis);
+      await opponentDialog.getByRole('heading', { name: 'Ưng Thị (2)' }).waitFor();
+      const view = await p.evaluate(() => window.__tqsRealLuaE2e.boardState());
+      assert.deepEqual(view.player[-1].yingshisCards, [{ name: 'slash', suit: 1, number: 7 }, { name: 'jink', suit: 2, number: 8 }]);
+      await opponentDialog.getByRole('button', { name: 'Xem Ưng Thị' }).click();
+      const eagle = p.getByRole('dialog', { name: 'Ưng Thị của Bot fixture' });
+      assert.equal(await eagle.locator('[data-card-id]').count(), 0);
+      assert.equal(await eagle.locator('summary').count(), 2);
+      await p.evaluate(() => window.__tqsRealLuaE2e.boardNotify('YingshisViews', "{{player=-1,visible=true,cards={{name='slash',suit=1,number=7,id=42}}}}"));
+      await opponentDialog.getByRole('heading', { name: 'Ưng Thị (2)' }).waitFor({ state: 'hidden' });
+      assert.equal((await p.evaluate(() => window.__tqsRealLuaE2e.boardState())).player[-1].yingshisCards, null);
+      await p.evaluate((source) => window.__tqsRealLuaE2e.boardNotify('YingshisViews', source), yingshis);
+      await opponentDialog.getByRole('heading', { name: 'Ưng Thị (2)' }).waitFor();
+      await p.evaluate(() => window.__tqsRealLuaE2e.boardNotify('YingshisViews', '{}'));
+      await opponentDialog.getByRole('heading', { name: 'Ưng Thị (2)' }).waitFor({ state: 'hidden' });
       const before = await p.evaluate(() => window.__tqsRealLuaE2e.boardState());
-      assert.deepEqual(before.player[-1].specialPiles.map(pile => pile.name), ['ld__dengai_field']);
-      assert.equal('id' in before.player[-1].specialPiles[0].cards[0], false);
-      assert.equal(before.player[17].marks['@[private]&ld__hun'], undefined);
+      assert.deepEqual(before.player[-1].specialPiles.map(pile => pile.name), ['$m_heg__qianxun', 'ld__dengai_field']);
+      assert.deepEqual(before.player[-1].specialPiles[0], { name: '$m_heg__qianxun', cards: [], count: 1 });
+      assert.equal('id' in before.player[-1].specialPiles[1].cards[0], false);
+      assert.deepEqual(before.player[17].marks['@[private]&ld__hun'], ['hs__caocao']);
+      assert.equal(before.player[-1].marks['@[private]&ld__hun'], 2);
       await p.evaluate((card) => window.__tqsRealLuaE2e.replacePlayerPile(card), cards[3]);
       const replacement = await p.evaluate(() => window.__tqsRealLuaE2e.boardState());
-      assert.equal(replacement.player[-1].specialPiles[0].cards.length, 1);
-      assert.equal(await opponentDialog.locator('summary').count(), 1);
+      assert.equal(replacement.player[-1].specialPiles[1].cards.length, 1);
+      assert.equal(replacement.player[-1].specialPiles[1].count, 2);
+      await opponent.getByText('Điền: 2', { exact: true }).waitFor();
+      await field.getByRole('button', { name: 'Xem Điền' }).click();
+      const fields = p.getByRole('dialog', { name: 'Điền của Bot fixture' });
+      await fields.getByRole('heading', { name: 'Điền (2)' }).waitFor();
+      assert.equal(await fields.locator('summary').count(), 1);
       if (process.env.TQS_PLAYER_PILE_EVIDENCE_DIR) {
         await p.screenshot({ path: path.join(process.env.TQS_PLAYER_PILE_EVIDENCE_DIR, 'player-pile-390x844.png') });
       }
+      await p.evaluate((card) => window.__tqsRealLuaE2e.boardNotify('SetPlayerPile', `{-1,'ld__dengai_field',{${card}}}`), cards[3]);
+      await fields.getByRole('heading', { name: 'Điền (1)' }).waitFor();
+      assert.equal(await fields.locator('summary').count(), 1);
+      await p.evaluate(() => window.__tqsRealLuaE2e.boardNotify('SetPlayerPile', "{-1,'ld__dengai_field',{'h:fixture_field_all_opaque'}}"));
+      assert.deepEqual((await p.evaluate(() => window.__tqsRealLuaE2e.boardState())).player[-1].specialPiles,
+        [{ name: '$m_heg__qianxun', cards: [], count: 1 }, { name: 'ld__dengai_field', cards: [], count: 1 }]);
+      await fields.waitFor({ state: 'hidden' });
+      await opponentDialog.getByRole('heading', { name: 'Điền (1)' }).waitFor();
+      assert.equal(await field.getByRole('button', { name: 'Xem Điền' }).count(), 0);
       await p.keyboard.press('Escape');
       assert.equal((await snapshot(p)).replies.length, 0);
       const requestId = await p.evaluate(() => window.__tqsRealLuaE2e.chooseSorcery());
@@ -2437,8 +2500,10 @@ try {
       assert.equal(result.players[-1].general, null);
       assert.equal(result.players[17].handcardNum, 1);
       assert.deepEqual(result.players[-1].marks['@hs__luanji-turn'], ['log_club']);
+      assert.equal(result.players[-1].marks['@[private]&m_heg__jiancai'], 1);
       assert.equal(result.players[-1].specialPiles[0]?.name, 'ld__dengai_field');
       assert.equal(result.players[-1].specialPiles[0]?.cards.length, 1);
+      assert.equal(result.players[-1].specialPiles[0]?.count, 1);
       assert.equal('id' in result.players[-1].specialPiles[0].cards[0], false);
       assert.deepEqual(result.fakeSkills, [{ name: 'hs__yiji', prelighted: true, enabled: true }]);
       assert.deepEqual(result.regularSkills, [{ name: 'hs__zhiheng' }]);
@@ -3010,7 +3075,7 @@ try {
     }],
   );
   const testsToRun = process.argv.includes('--player-piles')
-    ? tests.filter(([name]) => name.startsWith('Native player piles'))
+    ? tests.filter(([name]) => name.startsWith('Native player piles') || name.startsWith('Native Reconnect rebuilds'))
     : process.argv.includes('--liaoye')
     ? tests.filter(([name]) => name.startsWith('Liêu Dã '))
     : process.argv.includes('--jilix')
@@ -3037,14 +3102,18 @@ try {
   let passed = 0;
   const failures: string[] = [];
   for (const [name, test] of testsToRun) {
+    let scenarioPage = page;
     try {
-      await test(page);
+      if (name === PLAYER_PILES_SCENARIO) scenarioPage = await openFixture(cardWireBundle());
+      await test(scenarioPage);
       console.log(`PASS ${name}`);
       passed++;
     } catch (err) {
       failures.push(name);
       console.error(`FAIL ${name}:`, err);
-      console.error('Snapshot:', JSON.stringify(await snapshot(page)).slice(0, 1300));
+      console.error('Snapshot:', JSON.stringify(await snapshot(scenarioPage)).slice(0, 1300));
+    } finally {
+      if (scenarioPage !== page) await scenarioPage.close();
     }
   }
   console.log(`Real Lua Browser E2E${testsToRun.length === 1 ? ' QA Scenario Mode' : ''}: ${passed}/${testsToRun.length} PASS`);

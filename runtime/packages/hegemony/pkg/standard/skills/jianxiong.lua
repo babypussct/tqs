@@ -34,4 +34,8 @@ jianxiong:addEffect(fk.Damaged, {
   end,
 })
 
+jianxiong:addAI(Fk.Ltk.AI.newInvokeStrategy {
+  think = function() return true end,
+})
+
 return jianxiong

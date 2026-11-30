@@ -16,7 +16,7 @@ tribladeSkill:addEffect(fk.Damage, {
     local cards = table.filter(player:getCardIds("h"), function (id)
       return not player:prohibitDiscard(id)
     end)
-    local to, card = room:askToChooseCardsAndPlayers(player, {targets = targets, min_num = 1, max_num = 1, skill_name = "triblade",
+    local to, card = room:askToChooseCardsAndPlayers(player, {targets = targets, min_num = 1, max_num = 1, skill_name = tribladeSkill.name,
       pattern = tostring(Exppattern{ id = cards }), min_card_num = 1, max_card_num = 1, prompt = "#triblade-invoke::"..data.to.id, cancelable = true})
     if #to > 0 then
       event:setCostData(self, { tos = to, cards = card })
@@ -80,5 +80,21 @@ Fk:loadTranslationTable{
   "对其距离1的一名其他角色造成1点伤害。",
   ["#triblade-invoke"] = "三尖两刃刀：你可以弃置一张手牌，对 %dest 距离1的一名其他角色造成1点伤害",
 }
+
+tribladeSkill:addAI(Fk.Ltk.AI.newChooseCardsAndPlayersStrategy {
+  choose_cards = function(_, ai)
+    local cards = ai:getEnabledCards()
+    ai:sortCards(cards, "keep_value")
+    if cards[1] and ai:getCardValue(cards[1]) <= 5 then return { cards[1] }, 1 end
+  end,
+  choose_players = function(_, ai)
+    local best
+    for _, target in ipairs(ai:getEnabledTargets()) do
+      if ai:isEnemy(target) and (not best or target.hp < best.hp or
+          (target.hp == best.hp and target.id < best.id)) then best = target end
+    end
+    if best then return { best }, 85 end
+  end,
+})
 
 return tribladeSkill

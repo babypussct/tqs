@@ -294,11 +294,16 @@ local public_list_marks = {
   ['@&ld__xing'] = 'general',
   ['@&massacre'] = 'general',
   ['@$ld__yigui-turn'] = 'card',
+  ['@$os__shenyi'] = 'card',
 }
 local public_suits = {log_spade = true, log_club = true, log_heart = true, log_diamond = true}
+local restricted_general_marks = {
+  ['@[private]&ld__hun'] = true,
+  ['@[private]&m_heg__jiancai'] = true,
+}
 local function project_list_mark(name, value)
   local kind = public_list_marks[name]
-  if not kind or #value > 32 then return nil end
+  if not kind or #value > (name == '@$os__shenyi' and 128 or 32) then return nil end
   local result = {}
   for i, item in ipairs(value) do
     if type(item) ~= 'string' or #item > 120 then return nil end
@@ -317,6 +322,23 @@ local function project_list_mark(name, value)
   return #result > 0 and result or 0
 end
 
+local function project_restricted_general_mark(value)
+  if value == 0 then return 0 end
+  if type(value) ~= 'table' or type(value.value) ~= 'table' or #value.value > 32 then return nil end
+  local count = #value.value
+  for key, name in pairs(value.value) do
+    if math.type(key) ~= 'integer' or key < 1 or key > count or type(name) ~= 'string' or
+        not (name == 'anjiang' or Fk.generals[name]) then return nil end
+  end
+  if count == 0 or not ClientInstance or ClientInstance.card_wire_version ~= 1 or
+      ClientInstance.observing or not Self or type(value.players) ~= 'table' or
+      #value.players ~= 1 or value.players[1] ~= Self.id or
+      table.contains(value.value, 'anjiang') then
+    return count
+  end
+  return table.simpleClone(value.value)
+end
+
 local function project_public_mark(data, banner)
   if type(data) ~= 'table' then return nil end
   local name, value = data[1], data[2]
@@ -324,6 +346,7 @@ local function project_public_mark(data, banner)
   if not banner then id, name, value = data[1], data[2], data[3] end
   if (not banner and math.type(id) ~= 'integer') or type(name) ~= 'string' or
       #name > 120 or not name:startsWith('@') then return nil end
+  if not banner and restricted_general_marks[name] then return nil end
   if not banner and type(value) == 'table' then
     value = project_list_mark(name, value)
   else
@@ -504,9 +527,8 @@ local function project_public_card(card, owner)
   return result
 end
 
--- Match Photo.qml/LtkLuaUtil: a special pile exists on the portrait only
--- when Self can see at least one of its cards. Never publish opaque aliases,
--- physical IDs, hidden pile names/counts or unfiltered special_cards tables.
+-- QML displays the pile's total count but lists only visible faces in ViewPile.
+-- Never publish opaque aliases, physical IDs or unfiltered special_cards.
 local function emit_player_piles()
   if not Self or not ClientInstance or not table.contains(ClientInstance.players, Self) then return end
   local refs = ClientInstance.card_wire_refs
@@ -524,7 +546,7 @@ local function emit_player_piles()
             end
           end
         end
-        if #cards > 0 then piles[#piles + 1] = {name, cards} end
+        if #ids > 0 then piles[#piles + 1] = {name, cards, #ids} end
       end
     end
     table.sort(piles, function(a, b) return a[1] < b[1] end)
@@ -718,6 +740,13 @@ function FClient:notifyUI(command, data)
       data = {data[1], data[2], data[3]}
     end
   elseif command == 'SetPlayerMark' then
+    if type(data) == 'table' and restricted_general_marks[data[2]] then
+      local id, name, value = data[1], data[2], project_restricted_general_mark(data[3])
+      if math.type(id) == 'integer' and value ~= nil then
+        J.ui('PlayerRestrictedGeneralMark', to_json({id, name, value}))
+      end
+      return
+    end
     data = project_public_mark(data, false)
     if not data then return end
   elseif command == 'SetBanner' then
@@ -804,6 +833,51 @@ local function emit_web_request_snapshot()
 end
 
 function __host_recv(command, hex, is_request)
+  if command == 'YingshisViews' then
+    assert(not is_request and ClientInstance and ClientInstance.card_wire_version == 1,
+      'invalid YingshisViews transport')
+    -- Only the display-only face schema crosses the Lua/React boundary.
+    -- Invalid snapshots revoke any previously rendered faces.
+    local valid, sanitized = pcall(function()
+      local views = cbor.decode(hex2bin(hex))
+      assert(type(views) == 'table')
+      local result, seen = {}, {}
+      for index, view in pairs(views) do
+        assert(type(index) == 'number' and index % 1 == 0 and index >= 1 and index <= #views)
+        assert(type(view) == 'table' and view.visible == true and
+          type(view.player) == 'number' and view.player % 1 == 0 and not seen[view.player])
+        local fields = 0
+        for key in pairs(view) do
+          assert(key == 'player' or key == 'visible' or key == 'cards')
+          fields = fields + 1
+        end
+        assert(fields == 3 and type(view.cards) == 'table')
+        seen[view.player] = true
+        local cards = {}
+        for i, face in pairs(view.cards) do
+          assert(type(i) == 'number' and i % 1 == 0 and i >= 1 and i <= #view.cards)
+          assert(type(face) == 'table' and type(face.name) == 'string' and
+            #face.name > 0 and #face.name <= 120 and type(face.suit) == 'number' and
+            face.suit % 1 == 0 and face.suit >= 0 and face.suit <= 5 and
+            type(face.number) == 'number' and face.number % 1 == 0 and
+            face.number >= 0 and face.number <= 13)
+          local count = 0
+          for key in pairs(face) do
+            assert(key == 'name' or key == 'suit' or key == 'number')
+            count = count + 1
+          end
+          assert(count == 3)
+          cards[i] = {name = face.name, suit = face.suit, number = face.number}
+        end
+        for i = 1, #view.cards do assert(cards[i] ~= nil) end
+        result[index] = {player = view.player, visible = true, cards = cards}
+      end
+      for i = 1, #views do assert(result[i] ~= nil) end
+      return result
+    end)
+    J.ui('YingshisViews', to_json(valid and sanitized or {}))
+    return
+  end
   if command == 'CancelRequest' and ClientInstance then ClientInstance.card_wire_request = nil end
   local ok, err = xpcall(ClientCallback, report, nil, command, hex2bin(hex), is_request)
   if not ok then error(tostring(err), 0) end
@@ -879,6 +953,14 @@ function __host_recv(command, hex, is_request)
       command == 'ChangeCardArea' or command == 'SetPlayerMark' or command == 'SetCardMark' or command == 'PropertyUpdate' or
       command == 'AddSkill' or command == 'LoseSkill' or command == 'AddStatusSkill' then
     emit_player_piles()
+  end
+  if (command == 'ChangeSelf' or command == 'Reconnect' or command == 'Observe') and ClientInstance then
+    for _, player in ipairs(ClientInstance.players) do
+      for name in pairs(restricted_general_marks) do
+        local value = project_restricted_general_mark(player:getMark(name))
+        J.ui('PlayerRestrictedGeneralMark', to_json({player.id, name, value or 0}))
+      end
+    end
   end
   -- Hegemony uses anjiang publicly and private marks for the actual pair.
   -- Read only Self's two marks, never enumerate another player's marks.

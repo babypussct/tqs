@@ -72,6 +72,1015 @@ function setupScript(): string {
   `;
 }
 
+test('Quốc Chiến SmartAI plays or responds with every enabled card through Lua handlers', async () => {
+  const runtime = new LuaRuntime({
+    files: mountRuntimePackages(),
+    callbacks: { send() {}, setup() {}, ui() {}, log() {} },
+  });
+  await runtime.start();
+  try {
+    const results = runtime.eval<Record<string, boolean>>(String.raw`
+      FileIO.cd('packages/freekill-core')
+      dofile('ltk/server/ai/init.lua')
+      local Response = require 'ltk.core.request_type.response_card'
+      local Use = require 'ltk.core.request_type.use_card'
+      local Play = require 'ltk.core.request_type.play_card'
+      local Active = require 'ltk.core.request_type.active_skill'
+      FileIO.cd('../..')
+      ClientInstance = nil
+
+      local me, enemy, ally = Player:new(), Player:new(), Player:new()
+      local players = {me, enemy, ally}
+      local room = {
+        players = players, alive_players = players, status_skills = {},
+        request_handlers = {
+          AskForResponseCard = Response, AskForUseCard = Use, PlayCard = Play, AskForUseActiveSkill = Active,
+        },
+        logic = { skill_table = {}, getCurrentSkillName = function() end },
+        owner_map = {}, card_place = {}, card_marks = {}, current = me,
+        deadPlayerFilter = function(_, ids) return ids end,
+        getCurrent = function(self) return self.current end,
+        getSettings = function(_, key) if key == 'gameMode' then return 'new_heg_mode' end end,
+        getPlayerById = function(_, id) return players[id] end,
+        getOtherPlayers = function(_, player)
+          return table.filter(players, function(p) return p ~= player end)
+        end,
+        getCardOwner = function(self, id) return self.owner_map[id] end,
+        getCardArea = function(self, card)
+          local areas = {}
+          for _, id in ipairs(Card:getIdList(card)) do
+            table.insertIfNeed(areas, self.card_place[id] or Card.Unknown)
+          end
+          return #areas == 1 and areas[1] or Card.Unknown
+        end,
+        getTag = function() end, setTag = function() end,
+      }
+      RoomInstance = room
+      Fk.currentRoom = function() return room end
+      Fk.filtered_cards = {}
+      Fk.printed_cards = {}
+      for id, player in ipairs(players) do
+        player.room, player.id, player.seat = room, id, id
+        player.hp, player.maxHp, player.phase = 3, 3, Player.Play
+        player.next = players[id % #players + 1]
+      end
+      me.kingdom, enemy.kingdom, ally.kingdom = 'wei', 'shu', 'wei'
+      local ai = SmartAI:new(me)
+      local allyIsEnemy = false
+      function ai:getFactionRelation(player)
+        if player ~= me and player.kingdom == 'unknown' then
+          return { state = 'unknown', confidence = 0, attitude = 0 }
+        end
+        local friend = player ~= enemy and (player ~= ally or not allyIsEnemy)
+        return { state = friend and 'friend' or 'enemy', confidence = 1, attitude = friend and 1 or -1 }
+      end
+
+      local function cardId(name, color)
+        return assert(table.find(Fk.cards, function(card)
+          return card.name == name and (not color or card.color == color)
+        end)).id
+      end
+      local black, red = cardId('slash', Card.Black), cardId('slash', Card.Red)
+      local function put(player, area, ids)
+        player.player_cards[area] = ids
+        for _, id in ipairs(ids) do
+          room.owner_map[id], room.card_place[id] = player, area
+        end
+      end
+      local function ask(command, data)
+        ai.command, ai.data = command, data
+        Fk.currentResponsePattern = (command == 'AskForResponseCard' or command == 'AskForUseCard') and data[2] or nil
+        local answer = ai:makeReply()
+        if ai._ai_last_metric_reason == 'handler_error' then
+          ai.handler = room.request_handlers[command]:new(me, data)
+          ai.handler:setup()
+          ai['handle' .. command](ai, data)
+        end
+        Fk.currentResponsePattern = nil
+        assert(ai._ai_last_metric_reason ~= 'handler_error', command .. ' raised a handler error')
+        return answer
+      end
+
+      me.player_skills = {Fk.skills.qingguo}
+      put(me, Player.Hand, {red, black})
+      local response = ask('AskForResponseCard', {'', 'jink', '', true, {}})
+      local defense = ask('AskForUseCard', {'', 'jink', '', true, {}})
+      put(me, Player.Hand, {red})
+      local noMaterial = ask('AskForUseCard', {'', 'jink', '', true, {}})
+
+      me.player_skills = {Fk.skills.weijing}
+      put(me, Player.Hand, {})
+      local freeJink = ask('AskForUseCard', {'', 'jink', '', true, {}})
+
+      local convertedMaterial = assert(table.find(Fk.cards, function(card)
+        return card.name == 'jink' and card.suit == Card.Diamond
+      end)).id
+      me.player_skills = {Fk.skills.guose}
+      put(me, Player.Hand, {convertedMaterial})
+      put(enemy, Player.Hand, {cardId('peach'), cardId('analeptic'), cardId('duel')})
+      local convertedTrick = ask('PlayCard', {})
+      put(enemy, Player.Hand, {})
+
+      me.player_skills = {}
+      put(me, Player.Hand, {black})
+      local forcedSlash = ask('AskForUseActiveSkill', {'virtual_viewas', '', true, {
+        choices = {'slash'}, all_choices = {'slash'}, subcards = {},
+        skillName = 'heg__pozhu', bypass_times = true,
+        card_filter = { n = {1, 1}, cards = {black}, pattern = '.' },
+      }})
+      put(me, Player.Hand, {})
+      me.hp = 1
+      local offeredHeal = ask('AskForUseActiveSkill', {'virtual_viewas', '', true, {
+        choices = {'slash', 'peach'}, all_choices = {'slash', 'peach'}, subcards = {},
+        skillName = 'ex__rende', namebox = true,
+        card_filter = { n = {0, 0}, cards = {}, pattern = '.' },
+        exclusive_targets = {me.id},
+      }})
+      me.hp = 3
+
+      local drowning = cardId('sa__drowning')
+      put(me, Player.Hand, {drowning})
+      put(enemy, Player.Equip, {cardId('vine')})
+      put(ally, Player.Equip, {cardId('silver_lion')})
+      local attack = ask('PlayCard', {})
+      put(enemy, Player.Equip, {})
+      local decline = ask('PlayCard', {})
+
+      local function play(name, otherCards)
+        local id = cardId(name)
+        put(me, Player.Hand, table.connect({id}, otherCards or {}))
+        local answer = ask('PlayCard', {})
+        return type(answer) == 'table' and answer.card == id and answer
+      end
+      local burning = play('burning_camps')
+      local burnsUnformedEnemy = (function()
+        local H = require 'packages.hegemony.util'
+        local card = Fk:getCardById(cardId('burning_camps'))
+        local targets = card:getFixedTargets(me)
+        local armor = cardId('amiantus_robe')
+        put(enemy, Player.Equip, {armor})
+        enemy.player_skills = {Fk.skills['#amiantus_robe_skill']}
+        local ignoresImmuneEnemy = not play('burning_camps')
+        put(enemy, Player.Equip, {})
+        enemy.player_skills = {}
+        return type(burning) == 'table' and #H.getFormationRelation(enemy) == 0
+          and #targets == 1 and targets[1] == enemy and ignoresImmuneEnemy
+      end)()
+      enemy.kingdom = 'unknown'
+      local imperial = play('imperial_order')
+      enemy.kingdom = 'shu'
+      local fight = play('fight_together')
+      local emperor = play('threaten_emperor', {convertedMaterial})
+      local emperorWithoutSpare = play('threaten_emperor')
+      local worthlessLure = play('lure_tiger')
+      local usefulLure = play('lure_tiger', {cardId('archery_attack')})
+      local fullHpFeast = play('alliance_feast')
+      me.hp = 1
+      local woundedFeast = play('alliance_feast')
+
+      put(me, Player.Hand, {convertedMaterial, cardId('jink')})
+      local extraTurnCost = ask('AskForUseActiveSkill', {'discard_skill', '#TE-ask', true, {
+        num = 1, min_num = 1, include_equip = false, pattern = '.',
+        skillName = '#threaten_emperor_skill_2_trig',
+      }})
+      me.hp, ally.hp = 2, 2
+      me.player_skills = {Fk.skills.ex__rende}
+      local gift = ask('PlayCard', {})
+      me.player_skills = {Fk.skills.ld__sanyao}
+      local strike = ask('PlayCard', {})
+
+      room.current = enemy
+      local invokeAgainstEnemy = ask('AskForSkillInvoke', {'hengjiang', ''})
+      room.current = ally
+      put(ally, Player.Hand, {black, red})
+      local skipAgainstAlly = ask('AskForSkillInvoke', {'hengjiang', ''})
+      local grantInvoke = ask('AskForSkillInvoke', {'yongjue', ''})
+      room.current = me
+
+      local Equipment = require 'ltk.server.ai.equipment'
+      local equipment, seen = {}, {}
+      for _, card in ipairs(Fk.cards) do
+        if card.type == Card.TypeEquip and card.package and not seen[card.name] and
+            not table.contains(Fk.game_mode_disabled.new_heg_mode, card.package.name) then
+          seen[card.name] = true
+          table.insert(equipment, card)
+        end
+      end
+      assert(#equipment == 44, 'unexpected equipment inventory')
+      me.player_skills = {}
+      me.hp = 3
+      for index, card in ipairs(equipment) do
+        assert(Equipment.hasProfile(card.name), 'missing rating for ' .. card.name)
+        put(me, Player.Equip, {})
+        assert(play(card.name), 'empty slot rejected ' .. card.name)
+        local incumbent = card:clone()
+        incumbent.id = -1000 - index
+        Fk.printed_cards[incumbent.id] = incumbent
+        put(me, Player.Equip, {incumbent.id})
+        assert(not play(card.name), 'unnecessary duplicate replacement for ' .. card.name)
+      end
+      put(me, Player.Equip, {cardId('silver_lion')})
+      me.hp = 1
+      local removesLionToHeal = play('sa__breastplate')
+      put(me, Player.Equip, {cardId('jade_seal')})
+      local keepsSeal = not play('wooden_ox')
+      put(me, Player.Equip, {cardId('wooden_ox')})
+      me.special_cards['$sa_carriage'] = {black, red, convertedMaterial}
+      local keepsCarriage = not play('jade_seal')
+      me.special_cards['$sa_carriage'] = nil
+      me.equipSlots = table.connect(me.equipSlots, {Player.ArmorSlot})
+      put(me, Player.Equip, {cardId('eight_diagram'), cardId('silver_lion')})
+      room.logic.getCurrentEvent = function()
+        return { data = { card = Fk:getCardById(cardId('sa__breastplate')) } }
+      end
+      local replacementChoices = {'#EquipmentChoice:1::first', '#EquipmentChoice:2::second'}
+      local equipmentChoice = ask('AskForChoice', {replacementChoices, replacementChoices, 'replace_equip'})
+      room.logic.getCurrentEvent = nil
+      put(me, Player.Equip, {})
+
+      local played = {}
+      local function verify(name, otherCards)
+        if play(name, otherCards) then played[name] = true end
+      end
+      me.hp, me.maxHp, ally.hp = 2, 4, 2
+      enemy.hp, enemy.general, enemy.deputyGeneral = 3, 'anjiang', 'anjiang'
+      enemy.kingdom = 'shu'
+      room.draw_pile, room.discard_pile = {}, {}
+      put(enemy, Player.Equip, {cardId('vine'), cardId('spear')})
+      put(enemy, Player.Hand, {cardId('jink')})
+      put(ally, Player.Hand, {})
+      put(ally, Player.Equip, {})
+      for _, name in ipairs({
+        'amazing_grace', 'await_exhausted', 'befriend_attacking', 'collateral', 'dismantlement', 'duel',
+        'ex_nihilo', 'fire__slash', 'fight_together', 'god_salvation', 'indulgence',
+        'iron_chain', 'overbearing', 'peach', 'sa__drowning', 'slash', 'snatch',
+        'supply_shortage', 'thunder__slash', 'unworthy_continuation',
+      }) do verify(name) end
+      verify('fire_attack', {cardId('nullification'), convertedMaterial})
+      verify('tricky_heist')
+      verify('analeptic', {red})
+      verify('threaten_emperor', {convertedMaterial})
+      verify('alliance_feast')
+      verify('lure_tiger', {cardId('archery_attack')})
+      verify('burning_camps')
+      room.discard_pile = {cardId('dunjia_book')}
+      verify('reveal_intention')
+      room.discard_pile = {}
+      me.hp = 1
+      verify('part_ways')
+      allyIsEnemy, ally.kingdom = true, 'qun'
+      verify('archery_attack')
+      verify('savage_assault')
+      me.hp = 3
+      local recycledPartWays = play('part_ways')
+      me.hp, me.maxHp = 4, 4
+      verify('lightning')
+      allyIsEnemy, ally.kingdom = false, 'wei'
+      enemy.kingdom = 'unknown'
+      verify('known_both')
+      enemy.kingdom = 'shu'
+
+      -- Physical defense and each nullification variant through the actual
+      -- use-card handler, with only the tested response available.
+      for _, name in ipairs({'jink', 'rob__jink', 'nullification', 'heg__nullification'}) do
+        local id = cardId(name)
+        local pattern = Fk:getCardById(id).trueName
+        put(me, Player.Hand, {id})
+        local reply = ask('AskForUseCard', {'', pattern, '', true, {effectTo = me.id}})
+        played[name] = type(reply) == 'table' and reply.card == id
+      end
+      -- Record the card names already exercised in more specific board setups.
+      played.imperial_order = type(imperial) == 'table'
+      played.lure_tiger = type(usefulLure) == 'table'
+      played.sa__drowning = type(attack) == 'table'
+      played.alliance_feast = type(woundedFeast) == 'table'
+      local missing = {}
+      local ordinary = 0
+      for _, card in ipairs(Fk.cards) do
+        if card.type ~= Card.TypeEquip and card.package and not seen[card.name] and
+            not table.contains(Fk.game_mode_disabled.new_heg_mode, card.package.name) then
+          seen[card.name], ordinary = true, ordinary + 1
+          if not played[card.name] then table.insert(missing, card.name) end
+        end
+      end
+      assert(ordinary == 38 and #missing == 0, 'unexercised cards: ' .. table.concat(missing, ', '))
+
+      local blindEnemyHand = enemy:getHandcardNum()
+      local originalEnemyCardIds = enemy.getCardIds
+      enemy.getHandcardNum = function() return blindEnemyHand end
+      enemy.getCardIds = function(self, area, ...)
+        assert(area ~= 'h' and area ~= Player.Hand, 'SmartAI read an opponent hand')
+        return originalEnemyCardIds(self, area, ...)
+      end
+      put(enemy, Player.Equip, {})
+      local blind = ask('AskForCardChosen', {enemy, 'h', '', 'snatch_skill'})
+      local illegalBlind = ask('AskForCardChosen', {enemy, 'e', '', 'snatch_skill'})
+      enemy.getHandcardNum = nil
+      enemy.getCardIds = nil
+
+      me.hp, me.shield = 2, 0
+      local lethal = ask('AskForSkillInvoke', {'#sa__breastplate_skill', '#sa__breastplate-ask:::2:normal'})
+      me.shield = 1
+      local nonlethal = ask('AskForSkillInvoke', {'#sa__breastplate_skill', '#sa__breastplate-ask:::2:normal'})
+      me.shield = 0
+      local dragonEnemy = ask('AskForSkillInvoke', {'#dragon_phoenix_skill', '#dragon_phoenix-slash::' .. enemy.id})
+      local dragonAlly = ask('AskForSkillInvoke', {'#dragon_phoenix_skill', '#dragon_phoenix-slash::' .. ally.id})
+      put(me, Player.Hand, {cardId('lightning'), cardId('nullification')})
+      enemy.hp = 1
+      local function axeCost(target)
+        return ask('AskForUseActiveSkill', {'discard_skill', '#axe-invoke::' .. target.id, true, {
+          num = 2, min_num = 2, include_equip = true, pattern = '.', skillName = '#axe_skill',
+        }})
+      end
+      local paysAxe = axeCost(enemy)
+      local declinesAxe = axeCost(ally)
+
+      put(enemy, Player.Equip, {cardId('vine')})
+      enemy.player_skills = {Fk.skills['#vine_skill']}
+      local avoidsVine = not play('slash')
+      local burnsVine = play('fire__slash')
+      put(me, Player.Equip, {cardId('qinggang_sword')})
+      me.player_skills = {Fk.skills['#qinggang_sword_skill']}
+      local bypassesVine = play('slash')
+      me.player_skills, enemy.player_skills = {}, {}
+      put(enemy, Player.Equip, {})
+      put(me, Player.Equip, {})
+      put(me, Player.Equip, {cardId('turban_shell_cup')})
+      me.player_skills = {Fk.skills['turban_shell_cup_skill&']}
+      room.draw_pile = {red}
+      put(me, Player.Hand, {black})
+      local cup = ask('PlayCard', {})
+      me.drank = 1
+      local slashAfterCup = ask('PlayCard', {})
+      me.drank = 0
+      put(me, Player.Hand, {})
+      local noSlashForCup = ask('PlayCard', {})
+      me.player_skills = {}
+      room.draw_pile = {}
+      put(me, Player.Equip, {})
+      local noFireAttackFuel = not play('fire_attack')
+
+      local hegChoices = {'hegN-single::1', 'hegN-all:::wei'}
+      local protectedSeats = {me, ally}
+      room.logic.getCurrentEvent = function()
+        return { data = { responseToEvent = {
+          card = Fk:getCardById(cardId('burning_camps')), from = enemy, to = me, tos = protectedSeats,
+        } } }
+      end
+      local coversFaction = ask('AskForChoice', {hegChoices, hegChoices, 'heg__nullification'})
+      protectedSeats = {me, enemy}
+      local coversOne = ask('AskForChoice', {hegChoices, hegChoices, 'heg__nullification'})
+      room.logic.getCurrentEvent = nil
+
+      local peach, wine = cardId('peach'), cardId('analeptic')
+      local function rescue(target, pattern, prompt)
+        return ask('AskForUseCard', {'peach', pattern, prompt, true, {
+          analepticRecover = true, fix_targets = {target.id}, must_targets = {target.id},
+        }})
+      end
+      me.hp = 0
+      put(me, Player.Hand, {peach, wine})
+      local selfRescue = rescue(me, 'peach,analeptic', '#AskForPeachesSelf:::1')
+      put(me, Player.Hand, {wine})
+      local wineOnly = rescue(me, 'analeptic', '#AskForPeachesSelf:::1')
+      me.hp, ally.hp, enemy.hp = 2, 0, 0
+      put(me, Player.Hand, {peach})
+      local friendRescue = rescue(ally, 'peach', '#AskForPeaches:3::1')
+      local enemyRescue = rescue(enemy, 'peach', '#AskForPeaches:2::1')
+      ally.hp, enemy.hp = 3, 3
+
+      local normalJink, robJink = cardId('jink'), cardId('rob__jink')
+      put(me, Player.Hand, {normalJink, robJink})
+      put(enemy, Player.Equip, {cardId('dunjia_book')})
+      local rewardedJink = ask('AskForUseCard', {'', 'jink', '#slash-jink:2', true, {}})
+      put(enemy, Player.Equip, {})
+      local plainJink = ask('AskForUseCard', {'', 'jink', '#slash-jink:2', true, {}})
+      local barrageJink = ask('AskForResponseCard', {'jink', 'jink', '', true, {}})
+
+      local normalSlash, fireSlash = cardId('slash'), cardId('fire__slash')
+      put(me, Player.Hand, {fireSlash, normalSlash})
+      local duelSlash = ask('AskForResponseCard', {'duel', 'slash', '', true, {}})
+      put(enemy, Player.Equip, {cardId('vine')})
+      enemy.player_skills = {Fk.skills['#vine_skill']}
+      local function borrowedSlash(target)
+        return ask('AskForUseCard', {'slash', 'slash', '#collateral-slash:2:' .. target.id, true, {
+          must_targets = {target.id}, bypass_times = true,
+        }})
+      end
+      local collateralEnemy = borrowedSlash(enemy)
+      local collateralAlly = borrowedSlash(ally)
+      enemy.player_skills = {}
+      put(enemy, Player.Equip, {})
+
+      put(enemy, Player.Equip, {cardId('nioh_shield')})
+      enemy.player_skills = {Fk.skills['#nioh_shield_skill']}
+      put(me, Player.Hand, {black})
+      local avoidsBlackSlash = ask('PlayCard', {})
+      put(me, Player.Hand, {cardId('thunder__slash', Card.Black)})
+      local avoidsBlackThunderSlash = ask('PlayCard', {})
+      put(me, Player.Hand, {black, red})
+      local prefersRedSlash = ask('PlayCard', {})
+      put(me, Player.Equip, {cardId('qinggang_sword')})
+      me.player_skills = {Fk.skills['#qinggang_sword_skill']}
+      put(me, Player.Hand, {black})
+      local blackIgnoresShield = ask('PlayCard', {})
+      me.player_skills = {}
+      put(me, Player.Equip, {})
+      put(enemy, Player.Equip, {})
+
+      local xiangle = Fk.skills.xiangle
+      enemy.player_skills = {xiangle}
+      local cantPayXiangle = ask('PlayCard', {})
+      put(me, Player.Hand, {black, wine})
+      local plansToPayXiangle = ask('PlayCard', {})
+      put(me, Player.Hand, {black, peach})
+      local preservesOnlyPeach = ask('PlayCard', {})
+      put(me, Player.Hand, {black})
+      allyIsEnemy = true
+      local avoidsCostlyTarget = ask('PlayCard', {})
+      allyIsEnemy = false
+      enemy.isFakeSkill = function(_, name) return name == 'xiangle' end
+      local ignoresConcealedSkill = ask('PlayCard', {})
+      enemy.isFakeSkill = nil
+
+      local xiangleEffect = xiangle:getSkeleton().effect_spec_list[1][3].on_use
+      local function applyXiangle(target, slash, hand)
+        put(me, Player.Hand, hand)
+        local targetData = {from = me, to = target, card = Fk:getCardById(slash)}
+        room.logic.getCurrentEvent = function()
+          return {event = GameEvent.UseCard, findParent = GameEvent.findParent, data = targetData}
+        end
+        local payment
+        room.askToDiscard = function(_, owner, params)
+          assert(owner == me)
+          local reply = ask('AskForUseActiveSkill', {'discard_skill', params.prompt, params.cancelable, {
+            num = params.max_num, min_num = params.min_num, include_equip = params.include_equip,
+            pattern = params.pattern, skillName = params.skill_name,
+          }})
+          payment = type(reply) == 'table' and reply.card.subcards[1] or nil
+          return payment and {payment} or {}
+        end
+        xiangleEffect(nil, nil, target, target, targetData)
+        room.logic.getCurrentEvent, room.askToDiscard = nil, nil
+        return payment, targetData.nullified == true
+      end
+      local paidWithWine, wineNullified = applyXiangle(enemy, black, {peach, wine})
+      local keptPeach, peachNullified = applyXiangle(enemy, black, {peach})
+      local noBasic, noBasicNullified = applyXiangle(enemy, black, {cardId('duel')})
+      put(enemy, Player.Equip, {cardId('nioh_shield')})
+      enemy.player_skills = {xiangle, Fk.skills['#nioh_shield_skill']}
+      local avoidedUselessCost, blockedNullified = applyXiangle(enemy, black, {wine})
+      put(me, Player.Equip, {cardId('qinggang_sword')})
+      me.player_skills = {Fk.skills['#qinggang_sword_skill']}
+      local paidPastShield, nullifiedPastShield = applyXiangle(enemy, black, {wine})
+      local noWaivedPayment, nullifiedWithoutPayment = applyXiangle(enemy, black, {cardId('duel')})
+      me.player_skills = {}
+      put(me, Player.Equip, {})
+      enemy.player_skills = {}
+      put(enemy, Player.Equip, {})
+
+      local kongcheng = Fk.skills.hs__kongcheng
+      enemy.player_skills = {kongcheng}
+      put(enemy, Player.Hand, {})
+      enemy.special_cards.zither = {cardId('threaten_emperor')}
+      local noSlashIntoKongcheng = not play('slash')
+      local noFireSlashIntoKongcheng = not play('fire__slash')
+      local noDuelIntoKongcheng = not play('duel')
+      local noBorrowedSlashIntoKongcheng = borrowedSlash(enemy) == '__cancel'
+      put(me, Player.Equip, {cardId('qinggang_sword')})
+      me.player_skills = {Fk.skills['#qinggang_sword_skill']}
+      local swordDoesNotBypass = not play('slash')
+      me.player_skills = {}
+      put(me, Player.Equip, {})
+      allyIsEnemy = true
+      local alternativeSlash = play('slash')
+      allyIsEnemy = false
+      put(enemy, Player.Equip, {cardId('dilu')})
+      local canDismantle = play('dismantlement')
+      put(enemy, Player.Equip, {})
+      put(enemy, Player.Hand, {normalJink})
+      local reenabledSlash = play('slash')
+      local reenabledDuel = play('duel')
+      put(enemy, Player.Hand, {})
+      enemy.isFakeSkill = function(_, name) return name == 'hs__kongcheng' end
+      local doesNotReadHiddenSkill = play('slash')
+      enemy.isFakeSkill = nil
+      enemy.special_cards.zither = nil
+      enemy.player_skills = {}
+
+      local function multiDodge(index, count)
+        return ask('AskForUseCard', {'jink', 'jink', '#slash-jink-multi:2::' .. index .. ':' .. count, true, {}})
+      end
+      put(me, Player.Hand, {normalJink})
+      local insufficientDodges = multiDodge(1, 2)
+      local insufficientAtSecond = multiDodge(2, 3)
+      local lastDodge = multiDodge(2, 2)
+      put(me, Player.Hand, {normalJink, robJink})
+      local firstOfTwoDodges = multiDodge(1, 2)
+      local restrictedDodge = tostring(Exppattern{ id = {normalJink} })
+      local restrictedFirstDodge = ask('AskForUseCard',
+        {'jink', restrictedDodge, '#slash-jink-multi:2::1:2', true, {}})
+      local restrictedLastDodge = ask('AskForUseCard',
+        {'jink', restrictedDodge, '#slash-jink-multi:2::2:2', true, {}})
+      put(me, Player.Hand, {robJink})
+      put(enemy, Player.Equip, {cardId('dunjia_book')})
+      local rewardDespiteIncompleteSet = multiDodge(1, 2)
+      put(enemy, Player.Equip, {})
+      me.player_skills = {Fk.skills.qingguo}
+      put(me, Player.Hand, {normalJink, black})
+      local physicalBeforeConversion = multiDodge(1, 2)
+      put(me, Player.Hand, {black})
+      local conversionCompletesSet = multiDodge(2, 2)
+      me.player_skills = {}
+
+      local function multiResponse(pattern, index, count)
+        return ask('AskForResponseCard', {pattern, pattern,
+          '#AskForResponseMultiCard:::' .. pattern .. ':' .. index .. ':' .. count, true, {}})
+      end
+      local insufficientSlashes = multiResponse('slash', 1, 2)
+      local lastSlash = multiResponse('slash', 2, 2)
+      put(me, Player.Hand, {black, fireSlash})
+      local enoughSlashes = multiResponse('slash', 1, 2)
+      put(me, Player.Hand, {normalJink})
+      local insufficientBarrageDodges = multiResponse('jink', 1, 2)
+
+      enemy.hp, ally.hp = 3, 3
+      enemy.chained, ally.chained = true, true
+      local avoidsFriendlyChain = not play('fire__slash')
+      enemy.chained = false
+      local firesAtUnchainedEnemy = play('fire__slash')
+      enemy.chained = true
+      ally.player_skills = {Fk.skills['#peace_spell_skill']}
+      put(ally, Player.Equip, {cardId('peace_spell')})
+      me.player_skills = {Fk.skills['#qinggang_sword_skill']}
+      put(me, Player.Equip, {cardId('qinggang_sword')})
+      local firesWithAllyProtected = play('fire__slash')
+      me.player_skills = {}
+      put(me, Player.Equip, {})
+      ally.player_skills = {}
+      put(ally, Player.Equip, {})
+
+      local AIGameLogic = require 'ltk.server.ai.logic'
+      local chain = AIGameLogic:new(ai)
+      chain:damage{from = me, to = enemy, damage = 1, damageType = fk.FireDamage}
+      chain:damage{from = me, to = ally, damage = 1, damageType = fk.FireDamage}
+      local singlePropagation = chain:getProjectedProperty(enemy, 'hp') == 2
+        and chain:getProjectedProperty(ally, 'hp') == 1 and enemy.hp == 3 and ally.hp == 3
+        and enemy.chained and ally.chained
+      enemy.chained, ally.chained = false, false
+
+      local lion, vine = cardId('silver_lion'), cardId('vine')
+      enemy.player_skills = {Fk.skills['#silver_lion_skill'], Fk.skills['#vine_skill']}
+      enemy.shield = 1
+      local function shieldThenHp(armor)
+        put(enemy, Player.Equip, armor)
+        local prediction = AIGameLogic:new(ai)
+        local hit = {from = me, to = enemy, card = Fk:getCardById(fireSlash), damage = 2, damageType = fk.FireDamage}
+        prediction:damage(hit)
+        local absorbed = prediction:getProjectedProperty(enemy, 'hp') == 3
+          and prediction:getProjectedProperty(enemy, 'shield') == 0
+        prediction:damage(hit)
+        return absorbed and prediction:getProjectedProperty(enemy, 'hp') == 2
+          and enemy.hp == 3 and enemy.shield == 1
+      end
+      local armorOrderStable = shieldThenHp({lion, vine}) and shieldThenHp({vine, lion})
+      enemy.shield = 0
+      enemy.player_skills = {}
+      put(enemy, Player.Equip, {})
+
+      local chainId = cardId('iron_chain')
+      local recastsIdleChain = play('iron_chain')
+      ally.chained = true
+      local unchainsAlly = play('iron_chain')
+      ally.chained = false
+      allyIsEnemy = true
+      local preparesFire = play('iron_chain', {fireSlash})
+      local preparesThunder = play('iron_chain', {cardId('thunder__slash')})
+      enemy.chained, ally.chained = true, true
+      local followsWithFire = play('fire__slash')
+      enemy.chained, ally.chained = false, false
+      allyIsEnemy = false
+      put(me, Player.Hand, {chainId, fireSlash})
+      local attacksWithoutSetup = ask('PlayCard', {})
+      put(enemy, Player.Equip, {cardId('iron_armor')})
+      enemy.player_skills = {Fk.skills['#iron_armor_skill']}
+      local ironArmorStopsChain = AIGameLogic:new(ai)
+      ironArmorStopsChain:setPlayerProperty(enemy, 'chained', true)
+      local staysUnchained = not ironArmorStopsChain:getProjectedProperty(enemy, 'chained')
+      enemy.player_skills = {}
+      put(enemy, Player.Equip, {})
+
+      local normalNull = cardId('nullification')
+      put(me, Player.Hand, {normalNull, cardId('heg__nullification')})
+      local counter = Fk:getCardById(normalNull)
+      local originalEffect = {card = Fk:getCardById(cardId('burning_camps')), from = enemy, to = ally}
+      local firstCounter = {card = counter, from = me, responseToEvent = originalEffect}
+      local secondCounter = {card = counter, from = enemy, responseToEvent = firstCounter}
+      local activeEffect = originalEffect
+      room.logic.getCurrentEvent = function()
+        return {
+          event = GameEvent.UseCard, findParent = GameEvent.findParent,
+          parent = {event = GameEvent.CardEffect, data = activeEffect},
+        }
+      end
+      local directNull = ask('AskForUseCard', {'nullification', 'nullification', '#AskForNullification::3:burning_camps', true, {}})
+      local groupRequest = {'nullification', 'nullification', '#AskForNullification::3:burning_camps', true, {}}
+      originalEffect.tos = {ally, me}
+      local groupNull = ask('AskForUseCard', groupRequest)
+      originalEffect.tos = {me, ally}
+      local lastSeatNull = ask('AskForUseCard', groupRequest)
+      local counterRequest = {'nullification', 'nullification', '#AskForNullificationWithoutTo:1::nullification', true, {}}
+      activeEffect = firstCounter
+      local leavesFriendlyCounter = ask('AskForUseCard', counterRequest)
+      activeEffect = secondCounter
+      local recountersHarm = ask('AskForUseCard', counterRequest)
+      ally.hp = 2
+      originalEffect.card = Fk:getCardById(cardId('god_salvation'))
+      activeEffect = originalEffect
+      local leavesHealing = ask('AskForUseCard', groupRequest)
+      activeEffect = firstCounter
+      local restoresHealing = ask('AskForUseCard', counterRequest)
+      ally.hp = 3
+      room.logic.getCurrentEvent = nil
+      local jadeSeal = cardId('jade_seal')
+      put(me, Player.Hand, {})
+      local takesFirstDodge = ask('AskForAG', {{jadeSeal, normalJink}, false, 'amazing_grace_skill'})
+      put(me, Player.Hand, {robJink})
+      local takesUpgrade = ask('AskForAG', {{jadeSeal, normalJink}, false, 'amazing_grace_skill'})
+
+      local choices = {{'sa__drowning_damage:2', 'sa__drowning_throw'}, {}, 'sa__drowning', ''}
+      me.hp = 1
+      local preserveHp = ask('AskForChoice', choices)
+      me.hp = 3
+      put(me, Player.Equip, {cardId('vine'), cardId('axe'), cardId('chitu')})
+      local preserveGear = ask('AskForChoice', choices)
+      local function remainingCardDecisions()
+        local checks = {}
+        put(me, Player.Equip, {})
+        local indulgence, supply = cardId('indulgence'), cardId('supply_shortage')
+        local dismantlement, vine = cardId('dismantlement'), cardId('vine')
+        allyIsEnemy = true
+        put(enemy, Player.Hand, {})
+        put(ally, Player.Hand, {cardId('peach'), cardId('duel'), cardId('analeptic')})
+        local skipPlay = play('indulgence')
+        local skipDraw = play('supply_shortage')
+        checks.delayedTricksChooseByVisiblePressure = type(skipPlay) == 'table' and skipPlay.targets[1] == ally.id
+          and type(skipDraw) == 'table' and skipDraw.targets[1] == enemy.id
+        allyIsEnemy = false
+
+        local nioh, seal = cardId('nioh_shield'), cardId('jade_seal')
+        enemy.player_skills = {Fk.skills['#nioh_shield_skill']}
+        put(enemy, Player.Equip, {nioh, seal})
+        put(me, Player.Hand, {black, dismantlement})
+        local opensAttack = ask('PlayCard', {})
+        local picksBlocker = ask('AskForCardChosen', {enemy, 'ej', '', 'dismantlement_skill'})
+        put(enemy, Player.Equip, {seal})
+        enemy.player_skills = {}
+        put(me, Player.Hand, {black})
+        local followsAttack = ask('PlayCard', {})
+        checks.removesBlockingArmorBeforeSlash = type(opensAttack) == 'table' and opensAttack.card == dismantlement
+          and picksBlocker == nioh and type(followsAttack) == 'table' and followsAttack.card == black
+          and followsAttack.targets[1] == enemy.id
+
+        put(ally, Player.Equip, {vine})
+        put(ally, Player.Judge, {indulgence})
+        put(enemy, Player.Judge, {supply})
+        local move = ask('AskForMoveCardInBoard',
+          {playerIds = {ally.id, enemy.id}, cards = {vine, supply, indulgence}, cardsPosition = {0, 1, 0}})
+        checks.movesHarmfulJudgeFromAllyToEnemy = type(move) == 'table' and move.cardId == indulgence and move.pos == 0
+        do
+          local effect = {card = Fk:getCardById(indulgence), to = ally}
+          room.logic.getCurrentEvent = function()
+            return {event = GameEvent.CardEffect, findParent = GameEvent.findParent, data = effect}
+          end
+          put(me, Player.Hand, {normalNull})
+          local allyJudge = ask('AskForUseCard', {'nullification', 'nullification',
+            '#AskForNullification::3:indulgence', true, {}})
+          effect.to, effect.card = enemy, Fk:getCardById(supply)
+          local enemyJudge = ask('AskForUseCard', {'nullification', 'nullification',
+            '#AskForNullification::2:supply_shortage', true, {}})
+          checks.nullifiesPendingJudgementOnAlly = type(allyJudge) == 'table' and allyJudge.card == normalNull
+            and enemyJudge == '__cancel'
+          room.logic.getCurrentEvent = nil
+        end
+        put(ally, Player.Equip, {})
+        put(ally, Player.Judge, {})
+        put(enemy, Player.Judge, {})
+        put(enemy, Player.Equip, {})
+
+        local legal, sealed = cardId('dunjia_book'), cardId('amiantus_robe')
+        me.sealedSlots = {Player.ArmorSlot}
+        local gear = ask('AskForCardChosen', {me, {card_data = {{'unworthy_continuation_skill', {sealed, legal}}}},
+          '#unworthy_continuation-ask', 'unworthy_continuation_skill'})
+        checks.publicEquipOfferRespectsLockedSlot = gear == legal
+        me.sealedSlots = {}
+        enemy.sealedSlots = {Player.ArmorSlot}
+        local givesEnemyNoUpgrade = ask('AskForCardChosen', {me,
+          {card_data = {{'reveal_intention_skill', {legal, sealed}}}}, '#reveal_intention-ask::' .. enemy.id,
+          'reveal_intention_skill'})
+        enemy.sealedSlots = {}
+        room.discard_pile = {legal}
+        local offersEffect = {card = Fk:getCardById(cardId('unworthy_continuation')), from = enemy}
+        checks.equipmentTricksUsePublicDiscard = givesEnemyNoUpgrade == sealed
+          and ai:estimatePublicCardEffect(offersEffect, ally) > 0
+          and ai:estimatePublicCardEffect(offersEffect, enemy) < 0
+        room.discard_pile = {}
+
+        local syntheticJink = Fk:cloneCard('jink', Card.Spade, 2)
+        syntheticJink.id = -2001
+        Fk.printed_cards[syntheticJink.id] = syntheticJink
+        local blackJink = syntheticJink.id
+        me.player_skills = {Fk.skills.qingguo}
+        put(me, Player.Hand, {blackJink})
+        local overlap = multiDodge(1, 2)
+        put(me, Player.Hand, {blackJink, black})
+        local separate = multiDodge(1, 2)
+        checks.countsPhysicalAndConvertedCardOnce = overlap == '__cancel'
+          and type(separate) == 'table' and separate.card == blackJink
+
+        do
+          me.player_skills = {Fk.skills['spear_skill&']}
+          put(me, Player.Equip, {cardId('spear')})
+          local peach, duel, drought, wine = cardId('peach'), cardId('duel'), supply, cardId('analeptic')
+          put(me, Player.Hand, {peach, duel, drought})
+          local short = multiResponse('slash', 1, 2)
+          put(me, Player.Hand, {peach, duel, drought, wine})
+          local first = multiResponse('slash', 1, 2)
+          local second
+          if type(first) == 'table' then
+            put(me, Player.Hand, table.filter(me:getCardIds('h'), function(id)
+              return not table.contains(first.card.subcards, id)
+            end))
+            second = multiResponse('slash', 2, 2)
+          end
+          checks.spearNeedsTwoSeparatePairs = short == '__cancel' and type(first) == 'table'
+            and first.card.skill == 'spear_skill&' and #first.card.subcards == 2 and type(second) == 'table'
+            and second.card.skill == 'spear_skill&' and #second.card.subcards == 2
+          put(me, Player.Equip, {})
+          me.player_skills = {Fk.skills.qingguo}
+        end
+
+        local makeStrategy = ai.findStrategyOfSkill
+        function ai:findStrategyOfSkill(strategyType, name)
+          if strategyType == Fk.Ltk.AI.ActiveStrategy and name == 'qingguo' then
+            return {makeReply = function()
+              return {card = {skill = 'qingguo', subcards = {red}}, targets = {}}, 100
+            end}
+          end
+          return makeStrategy(self, strategyType, name)
+        end
+        put(me, Player.Hand, {black, red})
+        local rejectsInvalidStrategy = ask('AskForResponseCard', {'jink', 'jink', '', true, {}})
+        ai.findStrategyOfSkill = nil
+        checks.replaysInvalidStrategyBeforeFallback = type(rejectsInvalidStrategy) == 'table'
+          and rejectsInvalidStrategy.card.skill == 'qingguo' and rejectsInvalidStrategy.card.subcards[1] == black
+
+        local discardArgs = {num = 1, min_num = 1, include_equip = false, pattern = '.'}
+        discardArgs.skillName = '#double_swords_skill'
+        put(me, Player.Hand, {normalJink})
+        local preservesDodge = ask('AskForUseActiveSkill',
+          {'discard_skill', '#double_swords-invoke:' .. enemy.id, true, discardArgs})
+        put(me, Player.Hand, {supply, normalJink})
+        local deniesDraw = ask('AskForUseActiveSkill',
+          {'discard_skill', '#double_swords-invoke:' .. enemy.id, true, discardArgs})
+        checks.doubleSwordsDiscardsOnlyExpendableCard = preservesDodge == '__cancel'
+          and type(deniesDraw) == 'table' and deniesDraw.card.subcards[1] == supply
+
+        do
+          local lion = cardId('silver_lion')
+          put(me, Player.Equip, {lion, seal})
+          put(me, Player.Hand, {supply, cardId('peach')})
+          me.hp = 2
+          local awaitCost = ask('AskForUseActiveSkill', {'discard_skill', '', false, {
+            num = 2, min_num = 2, include_equip = true, pattern = '.', skillName = 'await_exhausted_skill',
+          }})
+          checks.mandatoryDiscardUsesEquipmentValue = type(awaitCost) == 'table'
+            and table.contains(awaitCost.card.subcards, lion) and table.contains(awaitCost.card.subcards, supply)
+          put(me, Player.Equip, {})
+          put(me, Player.Hand, {supply, normalJink})
+          me.hp = 3
+        end
+
+        discardArgs.skillName = '#yan_blood_armor_skill'
+        local paysArmor = ask('AskForUseActiveSkill',
+          {'discard_skill', '#yan_blood_armor-discard', false, discardArgs})
+        me.player_skills = {}
+        enemy.player_skills = {Fk.skills['#yan_blood_armor_skill']}
+        put(enemy, Player.Equip, {cardId('yan_blood_armor')})
+        put(enemy, Player.Hand, {cardId('peach')})
+        local protectsWithHand = not play('slash')
+        put(enemy, Player.Hand, {})
+        local exposesWithoutHand = play('slash')
+        checks.yanBloodArmorUsesCompulsoryCost = type(paysArmor) == 'table' and paysArmor.card.subcards[1] == supply
+          and protectsWithHand and type(exposesWithoutHand) == 'table'
+
+        do
+          put(enemy, Player.Equip, {seal})
+          enemy.player_skills = {Fk.skills.hs__qianxun}
+          local declinesSnatch, declinesIndulgence = not play('snatch'), not play('indulgence')
+          allyIsEnemy = true
+          local alternative = play('indulgence')
+          allyIsEnemy = false
+          enemy.player_skills = {Fk.skills.hs__weimu}
+          local blackDuel = cardId('duel', Card.Black)
+          local redDuel = cardId('duel', Card.Red)
+          put(me, Player.Hand, {blackDuel})
+          local avoidsBlackTrick = ask('PlayCard', {})
+          put(me, Player.Hand, {redDuel})
+          local permitsRedTrick = ask('PlayCard', {})
+          enemy.isFakeSkill = function(_, name) return name == 'hs__weimu' end
+          put(me, Player.Hand, {blackDuel})
+          local hidesWeimu = ask('PlayCard', {})
+          enemy.isFakeSkill = nil
+          checks.respectsPublicTrickProtections = declinesSnatch and declinesIndulgence
+            and type(alternative) == 'table' and alternative.targets[1] == ally.id
+            and avoidsBlackTrick == '__cancel' and type(permitsRedTrick) == 'table'
+            and permitsRedTrick.card == redDuel and type(hidesWeimu) == 'table'
+        end
+        do
+          put(me, Player.Hand, {supply, normalJink})
+          local robe = {'discard_skill', '#amiantus_robe-invoke::' .. enemy.id, true, {
+            num = 1, min_num = 1, include_equip = false, pattern = '.', skillName = '#amiantus_robe_skill',
+          }}
+          enemy.player_skills = {Fk.skills['#peace_spell_skill']}
+          put(enemy, Player.Equip, {cardId('peace_spell')})
+          local declinesWhenFireBlocked = ask('AskForUseActiveSkill', robe)
+          enemy.player_skills = {}
+          put(enemy, Player.Equip, {})
+          local paysForFire = ask('AskForUseActiveSkill', robe)
+          checks.robePaysOnlyForEffectiveRetaliation = declinesWhenFireBlocked == '__cancel'
+            and type(paysForFire) == 'table' and paysForFire.card.subcards[1] == supply
+
+          local triblade = ask('AskForUseActiveSkill', {'ex__choose_skill', '#triblade-invoke::3', true, {
+            targets = {ally.id, enemy.id}, max_t_num = 1, min_t_num = 1, max_c_num = 1, min_c_num = 1,
+            pattern = tostring(Exppattern{id = {supply, normalJink}}), skillName = '#triblade_skill',
+          }})
+          checks.tribladeChoosesAnEnemyAndAnExpendableCard = type(triblade) == 'table'
+            and triblade.card.subcards[1] == supply and triblade.targets[1] == enemy.id
+
+          local scoutEnemy = ask('AskForSkillInvoke', {'#blood_seal_skill', '#blood_seal-invoke:' .. enemy.id})
+          local scoutAlly = ask('AskForSkillInvoke', {'#blood_seal_skill', '#blood_seal-invoke:' .. ally.id})
+          checks.bloodSealScoutsEnemy = scoutEnemy == '1' and scoutAlly == '__cancel'
+
+          ally.hp = 1
+          put(ally, Player.Hand, {})
+          local function offerOx()
+            return ask('AskForUseActiveSkill', {'choose_players_skill', '#wooden_ox-move', true, {
+              targets = {enemy.id, ally.id}, num = 1, min_num = 1, pattern = '', skillName = 'wooden_ox_skill',
+            }})
+          end
+          local transfersOx = offerOx()
+          me.hp = 2
+          local retainsOx = offerOx()
+          checks.tradesOxOnlyToHelpAlly = type(transfersOx) == 'table' and transfersOx.targets[1] == ally.id
+            and retainsOx == '__cancel'
+        end
+        do
+          local find = ai.findStrategyOfSkill
+          function ai:findStrategyOfSkill(strategyType, name)
+            if strategyType == Fk.Ltk.AI.ActiveStrategy and name == 'choose_cards_skill' then
+              return {makeReply = function() return {card = {subcards = {supply}}, targets = {}}, 1 end}
+            end
+            return find(self, strategyType, name)
+          end
+          local args = {'choose_cards_skill', '', false, {num = 1, min_num = 1, pattern = '.'}}
+          local rawReply = ask('AskForUseActiveSkill', args)
+          ai.findStrategyOfSkill = nil
+          checks.rawChooserKeepsActiveSkill = type(rawReply) == 'table' and rawReply.card.subcards[1] == supply
+        end
+        return checks
+      end
+      local remaining = remainingCardDecisions()
+      return {
+        remainingDelayedTricks = remaining.delayedTricksChooseByVisiblePressure,
+        remainingArmorAndSlash = remaining.removesBlockingArmorBeforeSlash,
+        remainingBoardTransfer = remaining.movesHarmfulJudgeFromAllyToEnemy,
+        remainingDelayedNullification = remaining.nullifiesPendingJudgementOnAlly,
+        remainingLegalGearOffer = remaining.publicEquipOfferRespectsLockedSlot,
+        remainingEquipTrickBenefits = remaining.equipmentTricksUsePublicDiscard,
+        remainingDisjointResponse = remaining.countsPhysicalAndConvertedCardOnce,
+        remainingSpearPairs = remaining.spearNeedsTwoSeparatePairs,
+        remainingInvalidStrategyFallback = remaining.replaysInvalidStrategyBeforeFallback,
+        remainingDoubleSwords = remaining.doubleSwordsDiscardsOnlyExpendableCard,
+        remainingAwaitExhausted = remaining.mandatoryDiscardUsesEquipmentValue,
+        remainingYanBloodArmor = remaining.yanBloodArmorUsesCompulsoryCost,
+        remainingVisibleTrickProtections = remaining.respectsPublicTrickProtections,
+        remainingAmiantusRobe = remaining.robePaysOnlyForEffectiveRetaliation,
+        remainingTriblade = remaining.tribladeChoosesAnEnemyAndAnExpendableCard,
+        remainingBloodSeal = remaining.bloodSealScoutsEnemy,
+        remainingWoodenOx = remaining.tradesOxOnlyToHelpAlly,
+        remainingRawChooser = remaining.rawChooserKeepsActiveSkill,
+        convertedResponse = type(response) == 'table' and response.card.skill == 'qingguo'
+          and response.card.subcards[1] == black and #response.card.subcards == 1,
+        convertedUse = type(defense) == 'table' and defense.card.skill == 'qingguo'
+          and defense.card.subcards[1] == black and #defense.card.subcards == 1,
+        wrongColorDeclined = noMaterial == '__cancel',
+        interactiveResponse = type(freeJink) == 'table' and freeJink.card.skill == 'weijing'
+          and freeJink.interaction_data == 'jink' and #freeJink.card.subcards == 0,
+        convertedDuringPlay = type(convertedTrick) == 'table' and convertedTrick.card.skill == 'guose'
+          and convertedTrick.card.subcards[1] == convertedMaterial and convertedTrick.targets[1] == enemy.id,
+        virtualWithMaterials = type(forcedSlash) == 'table' and forcedSlash.card.skill == 'virtual_viewas'
+          and forcedSlash.card.subcards[1] == black and forcedSlash.targets[1] == enemy.id,
+        virtualChoice = type(offeredHeal) == 'table' and offeredHeal.card.skill == 'virtual_viewas'
+          and offeredHeal.interaction_data == 'peach' and #offeredHeal.card.subcards == 0,
+        enemySelected = type(attack) == 'table' and attack.card == drowning and attack.targets[1] == enemy.id,
+        allyOnlyDeclined = decline == '__cancel',
+        burnsEnemyFormation = type(burning) == 'table',
+        burnsAdjacentEnemyEvenWithoutFormation = burnsUnformedEnemy,
+        imperialOrdersHiddenSeat = type(imperial) == 'table',
+        chainsEnemyKingdom = type(fight) == 'table' and fight.targets[1] == enemy.id,
+        buysExtraTurn = type(emperor) == 'table' and not emperorWithoutSpare,
+        paysExtraTurn = type(extraTurnCost) == 'table' and #extraTurnCost.card.subcards == 1,
+        protectsAllyFromFollowup = type(usefulLure) == 'table' and usefulLure.targets[1] == ally.id and not worthlessLure,
+        feastBalancesRecovery = not fullHpFeast and type(woundedFeast) == 'table'
+          and #woundedFeast.targets == 1 and woundedFeast.targets[1] == enemy.id,
+        giftReachesBasicCardThreshold = type(gift) == 'table' and gift.card.skill == 'ex__rende'
+          and #gift.card.subcards == 2 and gift.targets[1] == ally.id,
+        strikeUsesHighestHpEnemy = type(strike) == 'table' and strike.card.skill == 'ld__sanyao'
+          and #strike.card.subcards == 1 and strike.targets[1] == enemy.id,
+        invokeDependsOnRecipient = invokeAgainstEnemy == '1' and skipAgainstAlly == '__cancel',
+        grantedSkillInvokes = grantInvoke == '1',
+        tradesLionToHeal = type(removesLionToHeal) == 'table',
+        valuesTreasureAndStoredCards = keepsSeal and keepsCarriage,
+        choosesCorrectEquipmentSlot = equipmentChoice == replacementChoices[2],
+        recastsRatherThanChangingFaction = type(recycledPartWays) == 'table'
+          and recycledPartWays.special_skill == 'recast',
+        selectsHiddenHandWithoutFace = blind == -1 and illegalBlind == '__cancel',
+        armorSpentOnlyForLethalDamage = lethal == '1' and nonlethal == '__cancel',
+        dragonPhoenixUsesFaction = dragonEnemy == '1' and dragonAlly == '__cancel',
+        paysAxeToFinishEnemy = type(paysAxe) == 'table' and #paysAxe.card.subcards == 2
+          and declinesAxe == '__cancel',
+        respectsArmorWhenChoosingSlash = avoidsVine and type(burnsVine) == 'table'
+          and type(bypassesVine) == 'table',
+        cupCombinesWineAndSlash = type(cup) == 'table' and cup.card.skill == 'turban_shell_cup_skill&'
+          and type(slashAfterCup) == 'table' and slashAfterCup.card == black and noSlashForCup == '__cancel',
+        reservesFireAttackWithoutFuel = noFireAttackFuel,
+        choosesScopeOfFactionNullification = coversFaction == hegChoices[2] and coversOne == hegChoices[1],
+        prioritizesWineForSelfRescue = type(selfRescue) == 'table' and selfRescue.card == wine
+          and type(wineOnly) == 'table' and wineOnly.card == wine,
+        healsAllyAndDeclinesEnemy = type(friendRescue) == 'table' and friendRescue.card == peach
+          and enemyRescue == '__cancel',
+        dodgeChoiceAccountsForTreasure = type(rewardedJink) == 'table' and rewardedJink.card == robJink
+          and type(plainJink) == 'table' and plainJink.card == normalJink
+          and type(barrageJink) == 'table' and barrageJink.card == normalJink,
+        duelReservesElementalSlash = type(duelSlash) == 'table' and duelSlash.card == normalSlash,
+        collateralRespectsTargets = type(collateralEnemy) == 'table' and collateralEnemy.card == fireSlash
+          and collateralEnemy.targets[1] == enemy.id and collateralAlly == '__cancel',
+        niohShieldDistinguishesSlashColor = avoidsBlackSlash == '__cancel' and avoidsBlackThunderSlash == '__cancel' and
+          type(prefersRedSlash) == 'table' and prefersRedSlash.card == red and
+          type(blackIgnoresShield) == 'table' and blackIgnoresShield.card == black,
+        xiangleRequiresSpareBasic = cantPayXiangle == '__cancel',
+        xianglePlansPaymentBeforeSlash = type(plansToPayXiangle) == 'table' and plansToPayXiangle.card == black,
+        xianglePreservesOnlyPeach = type(preservesOnlyPeach) ~= 'table' or preservesOnlyPeach.card ~= black,
+        xiangleAvoidsCostlyTarget = type(avoidsCostlyTarget) == 'table' and avoidsCostlyTarget.targets[1] == ally.id,
+        xiangleIgnoresConcealedSkill = type(ignoresConcealedSkill) == 'table',
+        xianglePaysOnlyWhenWorthIt = paidWithWine == wine and not wineNullified and
+          not keptPeach and peachNullified and not noBasic and noBasicNullified and
+          not avoidedUselessCost and blockedNullified,
+        qinggangBypassesShieldButNotXiangle = paidPastShield == wine and not nullifiedPastShield and
+          not noWaivedPayment and nullifiedWithoutPayment,
+        respectsEmptyKongcheng = noSlashIntoKongcheng and noFireSlashIntoKongcheng and noDuelIntoKongcheng
+          and noBorrowedSlashIntoKongcheng and swordDoesNotBypass,
+        choosesOtherTargetOrCardAgainstKongcheng = type(alternativeSlash) == 'table' and
+          alternativeSlash.targets[1] == ally.id and type(canDismantle) == 'table' and canDismantle.targets[1] == enemy.id,
+        rechecksKongchengAfterHandChanges = type(reenabledSlash) == 'table' and
+          type(reenabledDuel) == 'table' and type(doesNotReadHiddenSkill) == 'table',
+        conservesIncompleteDodgeSet = insufficientDodges == '__cancel' and insufficientAtSecond == '__cancel'
+          and type(lastDodge) == 'table' and lastDodge.card == normalJink and restrictedFirstDodge == '__cancel'
+          and type(restrictedLastDodge) == 'table' and restrictedLastDodge.card == normalJink,
+        multiDodgePlansResourceAlternatives = type(firstOfTwoDodges) == 'table' and firstOfTwoDodges.card == normalJink
+          and type(rewardDespiteIncompleteSet) == 'table' and rewardDespiteIncompleteSet.card == robJink
+          and type(physicalBeforeConversion) == 'table' and physicalBeforeConversion.card == normalJink
+          and type(conversionCompletesSet) == 'table' and conversionCompletesSet.card.skill == 'qingguo',
+        multiResponseConservesInsufficientCards = insufficientSlashes == '__cancel'
+          and insufficientBarrageDodges == '__cancel' and type(lastSlash) == 'table' and lastSlash.card == black
+          and type(enoughSlashes) == 'table' and enoughSlashes.card == black,
+        elementalChoiceRespectsChainAndArmor = avoidsFriendlyChain and type(firesAtUnchainedEnemy) == 'table'
+          and type(firesWithAllyProtected) == 'table' and singlePropagation and armorOrderStable,
+        recastsIdleIronChain = type(recastsIdleChain) == 'table' and recastsIdleChain.special_skill == 'recast',
+        unchainsAllyOnly = type(unchainsAlly) == 'table' and unchainsAlly.targets[1] == ally.id and #unchainsAlly.targets == 1,
+        setsUpElementalAttacksOnEnemies = type(preparesFire) == 'table' and #preparesFire.targets == 2
+          and type(preparesThunder) == 'table' and #preparesThunder.targets == 2 and staysUnchained,
+        followsOrSkipsSetup = type(followsWithFire) == 'table' and type(attacksWithoutSetup) == 'table'
+          and attacksWithoutSetup.card == fireSlash,
+        nullificationFollowsEffectChain = type(directNull) == 'table' and directNull.card == normalNull
+          and leavesFriendlyCounter == '__cancel' and type(recountersHarm) == 'table' and recountersHarm.card == normalNull,
+        preservesHelpfulTricks = leavesHealing == '__cancel' and type(restoresHealing) == 'table'
+          and restoresHealing.card == normalNull,
+        factionNullificationNeedsPendingTargets = type(groupNull) == 'table'
+          and groupNull.card == cardId('heg__nullification')
+          and type(lastSeatNull) == 'table' and lastSeatNull.card == normalNull,
+        draftAccountsForMissingDefense = takesFirstDodge == normalJink and takesUpgrade == jadeSeal,
+        lowHpDiscards = preserveHp == 'sa__drowning_throw',
+        equippedTakesDamage = preserveGear == 'sa__drowning_damage:2',
+      }
+    `);
+    for (const [name, value] of Object.entries(results)) assert.equal(value, true, name);
+  } finally {
+    runtime.close();
+  }
+});
+
 test('SmartAI response guard handles malformed prompts, invalid replies, and metrics', async () => {
   const logs: string[] = [];
   const runtime = new LuaRuntime({
@@ -913,7 +1922,7 @@ test('hegemony SmartAI keeps hidden seats uncertain, updates from public actions
       local attacked = { state = attackRelation.state, attitude = attackRelation.attitude,
         confidence = attackRelation.confidence, wei = attackRelation.probabilities.wei,
         protection = bot:shouldProtect(hidden) }
-      calculation.benefit = 0
+      calculation = Logic:new(bot)
       calculation:setPlayerProperty(hidden, 'hp', 2)
       local damageAfter = calculation.benefit
       local privateHandCount = bot:needHelp(hidden, 'h')
@@ -939,7 +1948,7 @@ test('hegemony SmartAI keeps hidden seats uncertain, updates from public actions
       -- A private change is inert. Even a new AI seat with the same public
       -- observation history must make the same seeded choice/estimate.
       local secretA = bot:getFactionRelation(hidden2)
-      calculation.benefit = 0
+      calculation = Logic:new(bot)
       calculation:setPlayerProperty(hidden2, 'hp', 2)
       local secretDecisionBefore = calculation.benefit
       hidden2.privateGeneral, hidden2.privateHand = 'another_kingdom', { 5, 6, 7, 8 }
@@ -948,7 +1957,7 @@ test('hegemony SmartAI keeps hidden seats uncertain, updates from public actions
       local privateB = { attitude = secretB.attitude, probabilities = secretB.probabilities }
 
       -- A private mutation must not influence a fixed simulated tactical action.
-      calculation.benefit = 0
+      calculation = Logic:new(bot)
       calculation:setPlayerProperty(hidden2, 'hp', 2)
       local secretDecisionAfter = calculation.benefit
       local secretDecisionsEqual = secretDecisionBefore == secretDecisionAfter
@@ -960,7 +1969,7 @@ test('hegemony SmartAI keeps hidden seats uncertain, updates from public actions
         assert(id ~= 999, 'simulator read a secret opponent hand card')
         return 2
       end
-      calculation.benefit = 0
+      calculation = Logic:new(bot)
       calculation:applyMoveInfo({ from = hidden }, { fromArea = Player.Hand, cardId = 999 })
       local privateMoveEstimated = calculation.benefit ~= 0
       bot.getCardValue = originalGetCardValue
@@ -985,7 +1994,7 @@ test('hegemony SmartAI keeps hidden seats uncertain, updates from public actions
       local revealedRelation = bot:getFactionRelation(hidden)
       local revealed = { friend = bot:isFriend(hidden), enemy = bot:isEnemy(hidden),
         confidence = revealedRelation.confidence }
-      calculation.benefit = 0
+      calculation = Logic:new(bot)
       calculation:setPlayerProperty(hidden, 'hp', 2)
       local damageConfirmed = calculation.benefit
       room.getSettings = function() return 'aaa_role_mode' end

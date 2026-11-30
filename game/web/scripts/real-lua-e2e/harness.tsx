@@ -198,7 +198,11 @@ const api = {
     serverNotify('CardWireNegotiated', serverCbor("{protocol='TQS_HEG_CARD_WIRE',cardWireVersion=1,mode='new_heg_mode'}"));
     serverNotify('PrepareDrawPile', serverCbor('{count=4}'));
     serverNotify('SetPlayerMark', serverCbor("{17, '@hs__luanji-turn', {'log_spade','log_heart'}}"));
-    serverNotify('SetPlayerMark', serverCbor("{17, '@[private]&ld__hun', {value={'hs__caocao'}}}"));
+    serverNotify('SetPlayerMark', serverCbor("{-1, '@$os__shenyi', {'jink','fire__slash'}}"));
+    serverNotify('SetPlayerMark', serverCbor("{17, '@[private]&ld__hun', {value={'hs__caocao'}, players={17}}}"));
+    serverNotify('SetPlayerMark', serverCbor("{-1, '@[private]&ld__hun', {value={'anjiang','anjiang'}, players={}}}"));
+    serverNotify('SetPlayerMark', serverCbor("{17, '@@ofl_heg__tunchu_prohibit-turn', 1}"));
+    serverNotify('SetPlayerMark', serverCbor("{17, '@!!m_role_wild', 1}"));
     serverNotify('MoveCards', serverCbor(`{{{to=-1,toArea=Card.PlayerSpecial,specialName='ld__dengai_field',
       moveReason=fk.ReasonPut,moveVisible=true,moveInfo={{cardId=${cards[0]},fromArea=Card.DrawPile}}},
       {to=17,toArea=Card.PlayerSpecial,specialName='yuji_sorcery',moveReason=fk.ReasonPut,moveVisible=true,
@@ -217,9 +221,13 @@ const api = {
   },
   clearPlayerPiles: (card: number) => {
     serverNotify('SetPlayerPile', serverCbor("{-1,'ld__dengai_field',{}}"));
+    serverNotify('SetPlayerPile', serverCbor("{-1,'$m_heg__qianxun',{}}"));
     serverNotify('MoveCards', serverCbor(`{{{from=17,toArea=Card.DiscardPile,moveReason=fk.ReasonDiscard,
       moveInfo={{cardId=${card},fromArea=Card.PlayerSpecial,fromSpecialName='yuji_sorcery'}},moveVisible=true}},2}`));
     serverNotify('SetPlayerMark', serverCbor("{17,'@hs__luanji-turn',0}"));
+    serverNotify('SetPlayerMark', serverCbor("{17,'@[private]&ld__hun',0}"));
+    serverNotify('SetPlayerMark', serverCbor("{17,'@@ofl_heg__tunchu_prohibit-turn',0}"));
+    serverNotify('SetPlayerMark', serverCbor("{17,'@!!m_role_wild',0}"));
   },
   beginTablePile: (count = 3) => {
     api.beginPlay(false, { initialCards: [], playCardRequest: false });
@@ -1055,6 +1063,7 @@ const api = {
     serverNotify('MoveCards', serverCbor(`{{{to=-1,toArea=Card.PlayerSpecial,specialName='ld__dengai_field',
       moveReason=fk.ReasonPut,moveVisible=true,moveInfo={{cardId=${pileCard},fromArea=Card.DrawPile}}}},1}`));
     serverNotify('SetPlayerMark', serverCbor("{-1,'@hs__luanji-turn',{'log_club'}}"));
+    serverNotify('SetPlayerMark', serverCbor("{-1,'@[private]&m_heg__jiancai',{value={'hs__caocao'}}}"));
     serverNotify('SetPlayerMark', serverCbor("{17, '__heg_general', 'ld__bianfuren'}"));
     serverNotify('SetPlayerMark', serverCbor("{17, '__heg_deputy', 'm_heg__dianwei'}"));
     serverNotify('PropertyUpdate', serverCbor("{17, 'general', 'anjiang'}"));

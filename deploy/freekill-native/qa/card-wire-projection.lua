@@ -39,6 +39,24 @@ local function cardId(id)
     "invalid canonical card ID")
 end
 
+-- Universal cards are publicly printed, suitless templates in Void. Their
+-- negative identities are recreated in PrintCard order on every client.
+local function universalCardList(room, value, label, allowDelayed)
+  denseCount(value, label)
+  local result, seen = {}, {}
+  for i, id in ipairs(value) do
+    cardId(id)
+    local card = room.printed_cards and room.printed_cards[id]
+    assert(id <= -2 and card and card.id == id and not seen[id] and
+      room:getCardArea(id) == Card.Void and card.suit == Card.NoSuit and card.number == 0 and
+      not card.is_derived and (card.type == Card.TypeBasic or
+        (card.type == Card.TypeTrick and (allowDelayed or card.sub_type ~= Card.SubtypeDelayedTrick))),
+      label .. " requires distinct public universal card templates")
+    result[i], seen[id] = id, true
+  end
+  return result
+end
+
 local function isOwner(seat, physical, id)
   return type(id) == "number" and id == seat.id and
     seat._splayer == physical
@@ -56,6 +74,78 @@ local function isNamedViewer(seat, physical, players)
     if playerId == seat.id then listed = true end
   end
   return listed and seat._splayer == physical
+end
+
+local function isYingshisBuddy(seat, physical, player)
+  return player ~= nil and seat._splayer == physical and
+    type(seat.isBuddy) == "function" and seat:isBuddy(player)
+end
+
+-- Display-only projection for the QML ViewPile contract. The caller must
+-- refresh the entire view after deck or visibility changes. No deck handles
+-- are allocated, including for the physical owner.
+local function projectYingshisView(room, seat, physical, id)
+  assert(type(id) == "number" and id % 1 == 0, "YingshisView player ID required")
+  local player = assert(room:getPlayerById(id), "YingshisView player missing")
+  local result = {player = id, visible = false, cards = {}}
+  if not isYingshisBuddy(seat, physical, player) or
+      not Player or player.phase ~= Player.Play or
+      type(player.getMark) ~= "function" or player:getMark("@[yingshis]") ~= 1 or
+      type(player.hasSkill) ~= "function" or not player:hasSkill("yingshis") then
+    return result
+  end
+  local maximum = player.maxHp
+  assert(type(maximum) == "number" and maximum % 1 == 0 and maximum >= 0,
+    "YingshisView invalid max HP")
+  local draw = room.draw_pile
+  assert(type(draw) == "table", "YingshisView draw pile missing")
+  result.visible = true
+  for i = 1, math.min(maximum, #draw) do
+    local idAtTop = draw[i]
+    cardId(idAtTop)
+    local card = assert(Fk:getCardById(idAtTop), "YingshisView card missing")
+    assert(type(card.name) == "string" and card.name ~= "" and
+      type(card.suit) == "number" and card.suit % 1 == 0 and
+      type(card.number) == "number" and card.number % 1 == 0,
+      "YingshisView invalid card face")
+    result.cards[i] = {name = card.name, suit = card.suit, number = card.number}
+  end
+  return result
+end
+
+-- An independent, replacement-only display snapshot. Keep the signature per
+-- physical connection, never per seat or shared spectator audience.
+function Projection.stageYingshis(room, seat, physical, force)
+  local views, signature = {}, {}
+  local isOwnerView = seat._splayer == physical and
+    table.contains(seat._observers, physical)
+  if isOwnerView and not room.game_finished then
+    for _, player in ipairs(room.players) do
+      if Player and player.phase == Player.Play then
+        local view = projectYingshisView(room, seat, physical, player.id)
+        if view.visible then
+          views[#views + 1] = view
+          signature[#signature + 1] = tostring(view.player) .. ":"
+          for _, card in ipairs(view.cards) do
+            signature[#signature + 1] = string.format("%d:%s:%d:%d;", #card.name, card.name, card.suit, card.number)
+          end
+          signature[#signature + 1] = "|"
+        end
+      end
+    end
+  end
+  local key = table.concat(signature)
+  local cache = room._yingshisWireViews
+  if not force and key == (cache and cache[physical] or "") then return nil end
+  return { payload = cbor.encode(views), signature = key }
+end
+
+function Projection.sendYingshis(room, physical, staged)
+  if not staged then return end
+  physical:doNotify("YingshisViews", staged.payload)
+  room._yingshisWireViews = room._yingshisWireViews or setmetatable({}, {__mode = "k"})
+  room._yingshisWireViews[physical] = staged.signature
+  room.notify_count = room.notify_count + 1
 end
 
 local moveKeys = {
@@ -137,6 +227,8 @@ local function projectExtraTurnReasons(value, owner)
   return result
 end
 
+local projectHegemonyMark
+
 local function snapshotPlayer(room, seat, physical, batch, audience, id, record)
   assert(type(record) == "table", "snapshot player record must be a table")
   local result = copy(record)
@@ -144,11 +236,15 @@ local function snapshotPlayer(room, seat, physical, batch, audience, id, record)
     assert(type(record.mark) == "string", "snapshot player marks must be CBOR")
     local marks = cbor.decode(record.mark)
     assert(type(marks) == "table", "snapshot player marks must decode to a table")
-    if marks._extra_turn_count ~= nil then
-      marks._extra_turn_count = projectExtraTurnReasons(marks._extra_turn_count,
-        isOwnerId(room, seat, physical, id))
-      result.mark = cbor.encode(marks)
+    for name, value in pairs(marks) do
+      if name == "_extra_turn_count" then
+        marks[name] = projectExtraTurnReasons(value, isOwnerId(room, seat, physical, id))
+      else
+        local projected, audited = projectHegemonyMark(room, seat, physical, id, name, value)
+        if audited then marks[name] = projected end
+      end
     end
+    result.mark = cbor.encode(marks)
   end
   assert(type(record.player_cards) == "table", "snapshot player cards missing")
   result.player_cards = {}
@@ -258,6 +354,17 @@ local function projectSnapshot(room, seat, physical, command, data, batch, audie
   end
   result.card_manager = projectedManager
 
+  if data.banners ~= nil then
+    assert(type(data.banners) == "string", "snapshot banners must be CBOR")
+    local banners = cbor.decode(data.banners)
+    assert(type(banners) == "table", "snapshot banners must decode to a table")
+    if banners.universal_cards ~= nil then
+      banners.universal_cards = universalCardList(room, banners.universal_cards,
+        "snapshot universal_cards", true)
+      result.banners = cbor.encode(banners)
+    end
+  end
+
   result.players = {}
   for id, record in pairs(data.players) do
     assert(type(id) == "number" and id % 1 == 0,
@@ -331,8 +438,13 @@ local function projectMoves(seat, physical, data, batch, audience)
         (move.specialVisible == true and isPublicArea(move.toArea))
       -- A private $ pile is never a public destination, even after a
       -- previously revealed move. Retire its old public handle on rehide.
-      if move.toArea == Card.PlayerSpecial and type(move.specialName) == "string"
-          and move.specialName:sub(1, 1) == "$" then shown = false end
+      if move.toArea == Card.PlayerSpecial then
+        assert(type(move.specialName) == "string" and move.specialName ~= "",
+          "MoveCards special destination requires pile name")
+        -- Player:cardVisible treats a non-dollar destination pile as public
+        -- even when moveVisible is false. Match snapshot/SetPlayerPile.
+        shown = move.specialName:sub(1, 1) ~= "$"
+      end
       local outInfo = {}
       for key, value in pairs(info) do
         if key ~= "cardId" and key ~= "beforeCard" and key ~= "virtualEquip" then
@@ -630,6 +742,7 @@ local useExtraDataPlayerArrays = {
   fix_targets = true,
 }
 local useExtraDataBooleans = {
+  analepticRecover = true,
   bypass_distances = true,
   bypass_times = true,
   extraUse = true,
@@ -642,6 +755,7 @@ local function projectYiguiExtraData(room, value)
     must_targets = true, include_targets = true, exclusive_targets = true,
     fix_targets = true, fix_user = true, bypass_distances = true,
     bypass_times = true, extraUse = true, not_passive = true, playing = true,
+    analepticRecover = true,
   }, "ld__yigui_extra_data")
   local result = {}
   for key, item in pairs(value) do
@@ -652,11 +766,121 @@ local function projectYiguiExtraData(room, value)
         "fix_user must contain a live player ID")
       result[key] = item
     else
-      assert(useExtraDataBooleans[key], "ld__yigui_extra_data field is not scalar")
-      result[key] = scalar(item, key)
+      assert(useExtraDataBooleans[key] and type(item) == "boolean",
+        "ld__yigui_extra_data field must be boolean")
+      result[key] = item
     end
   end
   return result
+end
+
+-- These schemas follow the pinned producers. Tieqi and Duanchang record
+-- previously revealed generals; a concealed Duanchang slot is represented
+-- by a slot label, with the actual name stored in a separate private mark.
+local suits = {log_spade = true, log_heart = true, log_club = true, log_diamond = true}
+local colors = {red = true, black = true}
+local kingdoms = {wei = true, shu = true, wu = true, qun = true, jin = true, god = true, wild = true}
+local jiananSkills = {
+  jianan__ld__jieyue = true, jianan__ex__tuxi = true, jianan__qiaobian = true,
+  jianan__hs__duanliang = true, jianan__hs__xiaoguo = true,
+}
+local xuanhuoSkills = {
+  xuanhuo__hs__wusheng = true, xuanhuo__hs__paoxiao = true,
+  xuanhuo__hs__longdan = true, xuanhuo__hs__tieqi = true,
+  xuanhuo__hs__liegong = true, xuanhuo__hs__kuanggu = true,
+}
+local function registeredGeneral(name)
+  return name ~= "anjiang" and Fk and Fk.generals and Fk.generals[name] ~= nil
+end
+local function registeredCardName(name)
+  if not Fk or not Fk.all_card_types then return false end
+  for _, card in pairs(Fk.all_card_types) do
+    if card.trueName == name then return true end
+  end
+  return false
+end
+local publicHegemonyLists = {
+  ["@hs__tieqi-turn"] = registeredGeneral,
+  ["@hs__duanchang"] = function(name)
+    return name == "mainGeneral" or name == "deputyGeneral" or registeredGeneral(name)
+  end,
+  ["@jianan_skills"] = function(name) return jiananSkills[name] end,
+  ["@ld__xuanhuo_skills-turn"] = function(name) return xuanhuoSkills[name] end,
+  ["@ol_heg__chenglue-turn"] = function(name) return suits[name] end,
+  ["@ty_heg__zhente-turn"] = function(name) return colors[name] end,
+  ["@xiongnve-turn"] = function(name) return kingdoms[name] end,
+  ["@nos_heg__xiongnve_kingdom-phase"] = function(name) return kingdoms[name] end,
+  ["@$ld__yigui-turn"] = registeredCardName,
+  ["@$os__shenyi"] = function(name)
+    local card = Fk and Fk.all_card_types and Fk.all_card_types[name]
+    return card and (card.type == Card.TypeBasic or card.type == Card.TypeTrick) and not card.is_derived
+  end,
+  ["_hs__tieqi-turn"] = function(name) return Fk and Fk.skills and Fk.skills[name] ~= nil end,
+  ["_hs__duanchang_anjiang"] = registeredGeneral,
+}
+local restrictedGeneralMarks = {
+  ["@[private]&ld__hun"] = true,
+  ["@[private]&m_heg__jiancai"] = true,
+}
+local function validatedMarkNames(value, mark, validate)
+  local result = stringArray(value, mark)
+  for _, name in ipairs(result) do
+    assert(validate(name), mark .. " contains an invalid name")
+  end
+  return result
+end
+
+projectHegemonyMark = function(room, seat, physical, id, mark, value)
+  -- Jueyong's server trigger records physical card IDs and their original
+  -- users. Clients display the pile from projected card moves and snapshots.
+  if mark == "jueyong" then return 0, true end
+  if mark == "ld__yigui_cards" then
+    if value == 0 then return 0, true end
+    return universalCardList(room, value, mark, false), true
+  end
+  if mark == "ld__yigui_useds-turn" then
+    if value == 0 then return 0, true end
+    return validatedMarkNames(value, mark, registeredCardName), true
+  end
+  -- The pinned control API publishes the controlling Player object. Preserve
+  -- its native CBOR reference type, with no arbitrary table fields admitted.
+  if mark == "@ControledBy" then
+    if value == 0 then return 0, true end
+    return playerReference(room, value, mark), true
+  end
+  if mark == "@[yingshis]" then
+    assert(value == 0 or value == 1, mark .. " expects an acquire/lose flag")
+    return value == 1 and isYingshisBuddy(seat, physical, room:getPlayerById(id))
+      and 1 or 0, true
+  end
+  local validate = publicHegemonyLists[mark]
+  if validate then
+    if value == 0 then return 0, true end
+    local result = validatedMarkNames(value, mark, validate)
+    if mark == "_hs__duanchang_anjiang" and not isOwner(seat, physical, id) then
+      return 0, true
+    end
+    return result, true
+  end
+  if restrictedGeneralMarks[mark] then
+    if value == 0 then return 0, true end
+    fields(value, {value = true, players = true}, mark)
+    local names = validatedMarkNames(value.value, mark, registeredGeneral)
+    local allowed
+    if value.players == nil then
+      allowed = isOwner(seat, physical, id)
+    else
+      local viewers = playerIdArray(room, value.players, mark .. " viewers")
+      allowed = isNamedViewer(seat, physical, viewers)
+    end
+    if allowed then
+      return {value = names, players = {seat.id}}, true
+    end
+    local concealed = {}
+    for i = 1, #names do concealed[i] = "anjiang" end
+    return {value = concealed, players = {}}, true
+  end
+  return nil, false
 end
 
 local function projectNamedTableMark(room, mark, value)
@@ -696,7 +920,10 @@ local function projectPlayerMark(room, seat, physical, data)
   assert(type(id) == "number" and id % 1 == 0 and
     type(mark) == "string" and mark ~= "" and room:getPlayerById(id),
     "SetPlayerMark player/mark invalid")
-  if privateMarks[mark] then
+  local projected, audited = projectHegemonyMark(room, seat, physical, id, mark, value)
+  if audited then
+    value = projected
+  elseif privateMarks[mark] then
     assert(isOwner(seat, physical, id), "private mark requires physical owner")
     if mark == "InitialGeneral" and type(value) == "table" then
       value = stringArray(value, "InitialGeneral", 2)
@@ -839,9 +1066,20 @@ local function projectCardWireCard(card, batch, audience, label, announced)
   assert(type(marks) == "table", label .. " marks must be a table")
   local projectedMarks = {}
   for mark, value in pairs(marks) do
-    assert(type(mark) == "string" and mark:sub(1, 1) == "@",
-      label .. " contains an unaudited mark")
-    projectedMarks[mark] = scalar(value, label .. " mark")
+    if mark == "ld__yigui" then
+      -- The virtual card carries the consumed soul for server target checks.
+      -- Card:__toqml excludes this mark; the actual use log announces the soul.
+      local yigui = false
+      for _, skill in ipairs(descriptor.skillNames) do
+        if skill == "ld__yigui" then yigui = true end
+      end
+      assert(yigui and type(value) == "string" and registeredGeneral(value),
+        label .. " contains an invalid Yigui soul mark")
+    else
+      assert(type(mark) == "string" and mark:sub(1, 1) == "@",
+        label .. " contains an unaudited mark")
+      projectedMarks[mark] = scalar(value, label .. " mark")
+    end
   end
   if next(projectedMarks) ~= nil then descriptor.mark = projectedMarks end
   return descriptor
@@ -1286,6 +1524,8 @@ local function projectBanner(room, data)
     value = projectInitialGeneralBanner(room, value)
   elseif name == "GameSummary" then
     value = projectGameSummaryBanner(room, value)
+  elseif name == "universal_cards" then
+    value = universalCardList(room, value, name, true)
   elseif name == "all_kingdoms" or name == "new_battle_royal_event_used" or
       name == "@[:]battle_royal_used_event" then
     value = stringArray(value, "SetBanner " .. name)
@@ -1681,6 +1921,8 @@ function Projection.project(room, seat, physical, command, data, batch)
     return projectProperty(room, seat, physical, data)
   elseif command == "SetPlayerMark" then
     return projectPlayerMark(room, seat, physical, data)
+  elseif command == "YingshisView" then
+    return projectYingshisView(room, seat, physical, data)
   elseif command == "FillAG" then
     return projectFillAG(data, batch, audience)
   elseif command == "TakeAG" then

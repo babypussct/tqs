@@ -1011,18 +1011,56 @@ test('player status projects audited mark lists and replaces visible special pil
   }
   state = reduceUiEvent(state, 'SetPlayerMark', [17, '@hs__luanji-turn', 0]);
   assert.equal(state.board.player[17].marks['@hs__luanji-turn'], 0);
+  state = reduceUiEvent(state, 'PlayerRestrictedGeneralMark', [17, '@[private]&ld__hun', ['hs__caocao']]);
+  assert.deepEqual(state.board.player[17].marks['@[private]&ld__hun'], ['hs__caocao']);
+  assert.equal(reduceUiEvent(state, 'PlayerRestrictedGeneralMark', [17, '@[private]&ld__hun', ['anjiang']]).board, state.board);
   const face = { name: 'slash', suit: 1, number: 7, id: 42, wireId: 'hidden-ref' };
   state = reduceUiEvent(state, 'PlayerPilesUpdate', [-1, [
-    ['ld__dengai_field', [face, { ...face, known: false }]],
-    ['#internal', [face]], ['$private', [{ ...face, known: false }]],
+    ['ld__dengai_field', [face, { ...face, known: false }], 2],
+    ['#internal', [face], 1], ['$private', [{ ...face, known: false }], 1],
+    ['invalid-small', [face], 0], ['invalid-fraction', [face], 1.5],
+    ['invalid-type', [face], '2'], ['invalid-infinite', [face], Infinity],
+    ['invalid-overflow', [face], Number.MAX_SAFE_INTEGER + 1],
   ]]);
-  assert.deepEqual(state.board.player[-1].specialPiles, [{ name: 'ld__dengai_field', cards: [{ name: 'slash', suit: 1, number: 7 }] }]);
+  assert.deepEqual(state.board.player[-1].specialPiles, [
+    { name: 'ld__dengai_field', cards: [{ name: 'slash', suit: 1, number: 7 }], count: 2 },
+    { name: '$private', cards: [], count: 1 },
+  ]);
   assert.equal(reduceUiEvent(state, 'PlayerPilesUpdate', [99, []]).board, state.board);
   state = reduceUiEvent(state, 'PlayerPilesUpdate', [-1, []]);
   assert.deepEqual(state.board.player[-1].specialPiles, []);
   state = reduceUiEvent(state, 'PlayerPilesUpdate', [17, [['$m_heg__qianxun', [face]]]]);
+  assert.equal(state.board.player[17].specialPiles[0].count, 1);
   const switched = reduceUiEvent(state, 'SelfIdentity', 21);
   assert.deepEqual(switched.board.player[17].specialPiles, []);
+  assert.equal(switched.board.player[17].marks['@[private]&ld__hun'], 1);
   state = reduceUiEvent(state, 'ChangeSelf', 21);
   assert.deepEqual(state.board.player[17].specialPiles, []);
+});
+
+test('Yingshis snapshots preserve order, revoke views and reject private card references', () => {
+  let state: GameSnapshot = { ...initialSnapshot, ownId: 17 };
+  for (const id of [17, -1]) state = reduceUiEvent(state, 'AddPlayer', [id, 'Player', '', false, 0]);
+  state = reduceUiEvent(state, 'StartGame', null);
+  const cards = [{ name: 'slash', suit: 1, number: 7 }, { name: 'jink', suit: 2, number: 8 }];
+  const views = [{ player: -1, visible: true, cards }];
+  const show = (s: GameSnapshot) => reduceUiEvent(s, 'YingshisViews', views);
+  state = show(state);
+  assert.deepEqual(state.board.player[-1].yingshisCards, cards);
+  assert.equal(state.board.player[17]?.yingshisCards ?? null, null);
+  assert.equal(reduceUiEvent(state, 'YingshisViews', []).board.player[-1].yingshisCards, null);
+  assert.deepEqual(reduceUiEvent(state, 'YingshisViews', [{ ...views[0], cards: [] }]).board.player[-1].yingshisCards, []);
+  for (const invalid of [[{ ...views[0], cards: [{ ...cards[0], id: 42 }] }],
+    [views[0], views[0]], [{ ...views[0], player: 99 }], null]) {
+    assert.equal(reduceUiEvent(state, 'YingshisViews', invalid).board.player[-1].yingshisCards, null);
+  }
+  assert.equal(reduceUiEvent(state, 'ChangeSelf', 21).board.player[-1].yingshisCards, null);
+  assert.equal(reduceUiEvent(state, 'SelfIdentity', 21).board.player[-1].yingshisCards, null);
+  for (const command of ['AddObserver', 'SwitchToObserver']) {
+    const switched = reduceUiEvent(state, command, [17, 'Player', '']);
+    assert.equal(switched.roomIsObserver, true);
+    assert.equal(switched.board.player[-1].yingshisCards, null);
+  }
+  const observing = { ...state, roomIsObserver: true };
+  assert.equal(show(observing).board, observing.board);
 });

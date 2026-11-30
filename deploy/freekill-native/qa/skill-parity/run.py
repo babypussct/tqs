@@ -2,12 +2,25 @@ import hashlib, json, os, re, secrets, shutil, socket, subprocess, tempfile, tim
 from pathlib import Path
 import argparse
 
+base_lanes = ('playcard', 'chain', 'hidden-main-effect', 'hidden-deputy-remove',
+              'hidden-black', 'hidden-unlit', 'hidden-trick', 'hidden-delayed',
+              'hidden-multi', 'hidden-main-remove', 'hidden-deputy-effect',
+              'hidden-decline', 'tl-physical', 'tl-success', 'tl-cancel', 'tl-prevent', 'liaoye')
+observer_lanes = (
+    'yingshis', 'player-marks', 'zhente-mark', 'chenglue-mark', 'tieqi-mark',
+    'duanchang-mark', 'jianan-mark', 'xuanhuo-mark', 'xuanhuo-reveal-mark',
+    'xiongnve-mark', 'jiancai-mark', 'yigui-mark', 'special-piles',
+    'formation-piles', 'power-piles', 'letter-infidelity-piles', 'heavenly-army-pile',
+    'beacon-grain-piles', 'rice-desperation-piles', 'chivalry-pile', 'troop-piles',
+    'ambush-carriage-piles', 'aid-glory-piles',
+)
+
 parser = argparse.ArgumentParser(description="Run isolated native skill parity QA")
 parser.add_argument('--runtime', required=True, type=Path)
 parser.add_argument('--source', required=True, type=Path, help='Native source containing SQL bootstrap files')
 parser.add_argument('--binary', required=True, type=Path)
 parser.add_argument('--rocks', required=True, type=Path, help='Lua 5.4 rocks root')
-parser.add_argument('--lane', choices=('playcard', 'chain', 'hidden-main-effect', 'hidden-deputy-remove', 'hidden-black', 'hidden-unlit', 'hidden-trick', 'hidden-delayed', 'hidden-multi', 'hidden-main-remove', 'hidden-deputy-effect', 'hidden-decline', 'tl-physical', 'tl-success', 'tl-cancel', 'tl-prevent', 'liaoye'), default='playcard')
+parser.add_argument('--lane', choices=base_lanes + observer_lanes, default='playcard')
 parser.add_argument('--manifest-md5', required=True)
 parser.add_argument('--binary-sha256', required=True)
 parser.add_argument('--gateway', action='store_true', help='Send QA clients through the loopback WebSocket gateway')
@@ -15,7 +28,8 @@ parser.add_argument('--browser-preflight', action='store_true', help='Verify Chr
 args = parser.parse_args()
 if args.browser_preflight and not args.gateway:
     parser.error('--browser-preflight requires --gateway')
-players = 3 if args.lane in ('chain', 'hidden-multi', 'liaoye') else 2
+three_player_lanes = ('chain', 'hidden-multi', 'liaoye') + observer_lanes
+players = 3 if args.lane in three_player_lanes else 2
 root = Path(__file__).resolve().parent
 reference = args.runtime.resolve()
 source = args.source.resolve()
@@ -43,6 +57,8 @@ def lane():
         assert config['tqsQa']['enabled'] is False and config['tqsCardWire']['version']==1
         config['tqsAuthSecret']=''
         config['tqsQa']=dict(enabled=True,allowedUsers=[f'tqs_cup_qa_{i}' for i in range(30,30+players)],maxPlayers=players,maxActiveRooms=1,maxRunsPerProcess=1,maxDurationSeconds=90,cardWireVersion=1)
+        if args.lane in observer_lanes:
+            config['tqsQa']['allowedUsers'].append('tqs_cup_qa_33')
         if args.browser_preflight:
             config['tqsQa']['allowedUsers'].append('tqs_cup_qa_39')
         (work/'freekill.server.config.json').write_text(json.dumps(config))
@@ -58,10 +74,11 @@ def lane():
         env['LUA_PATH']=str(work/'rocks54/share/lua/5.4/?.lua')+';'+str(work/'rocks54/share/lua/5.4/?/init.lua')+';;'
         env['LUA_CPATH']=str(work/'rocks54/lib/lua/5.4/?.so')+';;'
         subprocess.run(['lua5.4','-e','require("socket"); require("lfs")'],env=env,cwd=work,check=True)
-        relative='packages/freekill-core/lua/server/card_wire_projection.lua'
         expected=(reference/'flist.txt').read_bytes()
-        expected,n=re.subn(re.escape(relative.encode())+b'=[a-f0-9]{32}',relative.encode()+b'='+hashlib.md5((work/relative).read_bytes()).hexdigest().encode(),expected)
-        assert n==1
+        for module in ('card_wire_projection.lua', 'card_wire_request.lua'):
+            relative='packages/freekill-core/lua/server/'+module
+            expected,n=re.subn(re.escape(relative.encode())+b'=[a-f0-9]{32}',relative.encode()+b'='+hashlib.md5((work/relative).read_bytes()).hexdigest().encode(),expected)
+            assert n==1
         env['TQS_QA_MANIFEST_MD5']=hashlib.md5(expected).hexdigest()
         assert env['TQS_QA_MANIFEST_MD5'] == args.manifest_md5, 'runtime manifest hash mismatch'
         print('Manifest expected',env['TQS_QA_MANIFEST_MD5'],flush=True)
@@ -163,6 +180,8 @@ def lane():
                 for line in log.splitlines():
                     if any(x in line for x in ('stack traceback','attempt to index','nil value','bad argument','assertion failed','Execution time exceed.','card_wire_projection.lua:')):
                         print('Worker diagnostic category:', next(x for x in ('stack traceback','attempt to index','nil value','bad argument','assertion failed','Execution time exceed.','card_wire_projection.lua:') if x in line), flush=True)
+                        location=re.search(r'\b([a-zA-Z0-9_-]+\.lua):(\d+)', line)
+                        if location: print('Lua diagnostic source:', location.group(1), location.group(2), flush=True)
                 errors={x:log.lower().count(x.lower()) for x in ('stack traceback','Broken pipe','Lua initialization transport failed')}
                 print('Worker errors',errors,'native exit',native.returncode if native else None,flush=True)
         assert native.returncode==0 and not any(errors.values())

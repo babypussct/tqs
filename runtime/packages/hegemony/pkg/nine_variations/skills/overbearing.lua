@@ -49,4 +49,15 @@ skill:addAI(Fk.Ltk.AI.newCardSkillStrategy {
   end,
 })
 
+skill:addAI(Fk.Ltk.AI.newChoiceStrategy {
+  think = function(_, ai)
+    local choices = ai.data[1]
+    local deputy = ai.player.deputyGeneral
+    if deputy == "anjiang" then deputy = ai.player:getMark("__heg_deputy") end
+    if type(deputy) == "string" and deputy:startsWith("blank_") and
+        table.contains(choices, "transformDeputy") then return "transformDeputy" end
+    return table.contains(choices, "Cancel") and "Cancel" or choices[1]
+  end,
+})
+
 return skill

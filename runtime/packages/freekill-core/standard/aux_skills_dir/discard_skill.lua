@@ -65,6 +65,10 @@ _skill:addAI(Fk.Ltk.AI.newActiveStrategy {
     local data = ai.data[4]
     local skill = Fk.skills[data.skillName] or _skill
     local strategy = ai:findStrategyOfSkill(Fk.Ltk.AI.DiscardStrategy, skill.name)
+    local skeleton = skill.getSkeleton and skill:getSkeleton()
+    if not strategy and skeleton and skeleton.name ~= skill.name then
+      strategy = ai:findStrategyOfSkill(Fk.Ltk.AI.DiscardStrategy, skeleton.name)
+    end
     if not strategy then
       strategy = ai:findStrategyOfSkill(Fk.Ltk.AI.DiscardStrategy, _skill.name)
       ---@cast strategy -nil
@@ -105,7 +109,23 @@ _skill:addAI(Fk.Ltk.AI.newDiscardStrategy {
     local num = data.num
     local min_num = ai.data[3] and 0 or data.min_num
 
-    ai:sortCards(available_cards, "keep_value")
+    if ai:isHegemonyAI() and data.include_equip and min_num > 0 then
+      local Equipment = require "ltk.server.ai.equipment"
+      local equipped = ai.player:getCardIds("e")
+      local values = {}
+      for _, id in ipairs(available_cards) do
+        values[id] = ai:getCardValue(id)
+        if table.contains(equipped, id) then
+          local card = ai.player:getVirtualEquip(id) or Fk:getCardById(id)
+          values[id] = Equipment.replacementCost(ai, card) / 22
+        end
+      end
+      table.sort(available_cards, function(a, b)
+        return values[a] < values[b] or (values[a] == values[b] and a < b)
+      end)
+    else
+      ai:sortCards(available_cards, "keep_value")
+    end
     if ai._debug then
       verbose(0, "[默认弃牌AI] 已完成卡牌的排序，排序后的卡牌为%s", table.concat(
         table.map(available_cards, function(id)

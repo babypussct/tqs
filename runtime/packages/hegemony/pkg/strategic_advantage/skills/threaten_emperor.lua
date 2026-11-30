@@ -44,6 +44,38 @@ threatenEmperorSkill:addEffect(fk.EventPhaseEnd, {
   end,
 })
 
+threatenEmperorSkill:addAI(Fk.Ltk.AI.newCardSkillStrategy {
+  keep_value = 5,
+  on_effect = function(_, logic, effect)
+    local player = effect.from
+    if player ~= logic.ai.player then
+      local value = player:getHandcardNum() >= 2 and 80 or 0
+      logic.benefit = logic.benefit + value * logic.ai:getFactionAttitude(player)
+      return
+    end
+    if player:getHandcardNum() < 2 then
+      logic.benefit = logic.benefit - 120
+      return
+    end
+    local opportunity = 0
+    for _, id in ipairs(player:getCardIds("h")) do
+      local card = Fk:getCardById(id)
+      if card.name ~= "threaten_emperor" and player:canUse(card) and not card.is_passive then
+        opportunity = opportunity + 85
+      end
+    end
+    logic.benefit = logic.benefit + 155 - opportunity
+  end,
+})
+
+threatenEmperorSkill:addAI(Fk.Ltk.AI.newDiscardStrategy {
+  choose_cards = function(_, ai)
+    local cards = ai:getEnabledCards()
+    ai:sortCards(cards, "keep_value")
+    if cards[1] then return { cards[1] }, 100 end
+  end,
+})
+
 threatenEmperorSkill:addTest(function (room, me)
   local card = room:printCard("threaten_emperor")
   local comp = table.find(room.alive_players, function(p) return not H.isBigKingdomPlayer(p) end)

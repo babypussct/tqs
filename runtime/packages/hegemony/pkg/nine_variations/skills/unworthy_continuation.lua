@@ -42,6 +42,19 @@ skill:addAI(Fk.Ltk.AI.newCardSkillStrategy {
   use_priority = 1.2,
 
   on_effect = function(self, logic, effect)
+    local ai = logic.ai
+    if ai:isHegemonyAI() then
+      local Equipment = require "ltk.server.ai.equipment"
+      local offers = Equipment.discardOffers(ai, logic.takenEquipmentOffers)
+      if #offers > 0 then
+        local id, gain = Equipment.chooseOffer(ai, offers, effect.to, 1, true)
+        if id and effect.to:canUseTo(Fk:getCardById(id), effect.to) then
+          logic.takenEquipmentOffers[id] = true
+          logic.benefit = logic.benefit + gain * ai:getFactionAttitude(effect.to)
+        end
+        return
+      end
+    end
     logic:drawCards(effect.to, 1, skill.name)
   end,
 })

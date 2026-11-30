@@ -58,6 +58,19 @@ hegNullificationSkill:addAI(Fk.Ltk.AI.newCardSkillStrategy {
   use_value = 7.8,
 })
 
+hegNullificationSkill:addAI(Fk.Ltk.AI.newChoiceStrategy {
+  think = function(_, ai)
+    local choices = ai.data[1]
+    local single = table.find(choices, function(choice) return choice:startsWith("hegN-single::") end)
+    local all = table.find(choices, function(choice) return choice:startsWith("hegN-all:::") end)
+    if not single or not all then return choices[1] end
+    local roomLogic = ai.room.logic
+    local event = roomLogic and roomLogic.getCurrentEvent and roomLogic:getCurrentEvent()
+    local effect = event and event.data and event.data.responseToEvent
+    return ai:shouldNullifyFaction(effect) and all or single
+  end,
+})
+
 Fk:loadTranslationTable{
   ["heg__nullification"] = "无懈可击·国",
   ["heg__nullification_skill"] = "无懈可击·国",

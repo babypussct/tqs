@@ -69,6 +69,24 @@ skill:addAI(Fk.Ltk.AI.newCardSkillStrategy {
   keep_value = -1,
   use_value = 0,
   use_priority = 0,
+  choose_targets = function(self, ai)
+    if not ai:isHegemonyAI() then return Fk.Ltk.AI.CardSkillStrategy.chooseTargets(self, ai) end
+    local me = ai.player
+    if me.hp + me.shield <= 3 or me.chained then return {}, -100000 end
+    local enemies, allies = 0, 0
+    for _, target in ipairs(ai.room.alive_players) do
+      if target ~= me then
+        if ai:isEnemy(target) and target.hp <= 3 then enemies = enemies + 1 end
+        if ai:isFriend(target) or target.chained then allies = allies + 1 end
+      end
+    end
+    if enemies >= 2 and allies == 0 then
+      for targets in self:searchTargetSelections(ai) do
+        return targets, 35
+      end
+    end
+    return {}, -100000
+  end,
 })
 
 return skill

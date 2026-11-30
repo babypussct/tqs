@@ -38,4 +38,13 @@ skill:addAI(Fk.Ltk.AI.newCardSkillStrategy {
   use_value = 9.9,
 })
 
+skill:addAI(Fk.Ltk.AI.newInvokeStrategy {
+  think = function(_, ai)
+    local prompt = ai.data[2]
+    local id = type(prompt) == "string" and tonumber(prompt:match("^#rare_treasure%-prey::(-?%d+)$"))
+    local target = id and ai.room:getPlayerById(id)
+    return target and ai:isEnemy(target)
+  end,
+})
+
 return skill

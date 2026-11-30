@@ -88,6 +88,30 @@ skill:addEffect("cardskill", {
   end,
 })
 
+skill:addAI(Fk.Ltk.AI.newCardSkillStrategy {
+  keep_value = 2.8,
+  on_use = function(_, logic, use)
+    local target = use.tos[1]
+    if not target then return end
+    local sameGroup = H.isBigKingdomPlayer(target) and H.isBigKingdomPlayer or H.isSmallKingdomPlayer
+    if sameGroup(target) then
+      for _, player in ipairs(logic.ai.room.alive_players) do
+        if player ~= target and sameGroup(player) and not use.from:isProhibited(player, use.card) then
+          use:addTarget(player)
+        end
+      end
+    end
+    logic.benefit = logic.benefit - 38
+  end,
+  on_effect = function(_, logic, effect)
+    if effect.to.chained then
+      logic.benefit = logic.benefit + 45 * logic.ai:getFactionAttitude(effect.to)
+    else
+      logic:setPlayerProperty(effect.to, "chained", true)
+    end
+  end,
+})
+
 skill:addTest(function(room, me)
   local comp2 = room.players[2]
   local card = Fk:cloneCard("fight_together")

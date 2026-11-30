@@ -13,6 +13,9 @@ import { fileURLToPath } from 'node:url';
 import { updatePublicGeneralSource } from './hegemony-public-general.mjs';
 import { updateRequestVisibility } from './card-wire-request-runtime.mjs';
 import { editOnce, updateRpcStreamSource } from './native-runtime-source.mjs';
+import { updateYingshisWire } from './yingshis-wire-runtime.mjs';
+import { updateYiguiRuntime } from './hegemony-yigui-runtime.mjs';
+import { updateXuanhuoRuntime } from './hegemony-xuanhuo-runtime.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).map((arg) => {
   const separator = arg.indexOf('=');
@@ -229,12 +232,21 @@ const wireModules = [
     '9b57de0578abb488b892355c0fd33fa8b9acfd11986a248bfd31827961a1db71'],
   ['lua/server/card_wire_projection.lua', 'card-wire-projection.lua',
     ['ec4410704892385bb151bfc5781ea0f24a798c00f606ea0e2a3890ece1392dfe',
+      '83bd8b04bf45d3fd1b96c1fcd68c53cb0cf38a75aafb932eae7890b8ebcb70f0',
       'ef6873c75de2aa8fad321187f400fa8b7cbde1d0d632069429f49a25138d627e',
       'c14c658c2afa2db6212dec1158b4663d7d4541b15415e8b6d1dbbb7eaa573771',
-      '1cbed8139427cfa9af7065a890155971d4e07afd496051249c6df469d1172269']],
+      '1cbed8139427cfa9af7065a890155971d4e07afd496051249c6df469d1172269',
+      'e7cc37b08ed0eb2f928ba79bbfff8b7eb55260e87b1b60ad86ea0b0e78657441',
+      '2038863e0d3b163d15636d14224378066a1f128e8b8228423003baae5867c7a0',
+      '6d54f1679bdb64bff3759767cca97c90ee1b12f7564aea4c360d34191198d4d5',
+      '8c734a3cc5b11510753b5bdce373826c508f870deffedb1f99feebb1f443be03',
+      '2c7963613b33e1c8719dee1d39fab3d0fccbc627270390b2eb88b3ba181ba87a',
+      '7d81112770286b1f850f8a3e94baa0b74147ffb6e427dbbb53f3aaf6db94f74f']],
   ['lua/server/card_wire_request.lua', 'card-wire-request.lua',
     ['779b3bc22a99e737005a89170bca3d7bb2f7acbc9828b34258edf6bce4e931e1',
-      'b514217268a97b37d7aada86fca9c171f94f6b45039b47c8faedfa89c61c732e']],
+      'b514217268a97b37d7aada86fca9c171f94f6b45039b47c8faedfa89c61c732e',
+      'e2bf1e0c439ce0403d0ef67cbd95baafecb5b05ed5b93ee99ed37ceda8d74a9f',
+      '2cec6e18d948b518845fddab1d568638b233a8a2038c740f90c84a12ebbfdb6c']],
   ['ltk/client/card_wire_requests.lua', 'card-wire-client-requests.lua',
     '63c412fefb35eb3d3c344543dd787375e406bc782d69da322379faab3fa04e71'],
 ];
@@ -249,6 +261,10 @@ for (const [relative, reviewedFile, previousHash] of wireModules) {
     fs.writeFileSync(target, reviewed);
   }
 }
+
+updateYingshisWire(core);
+updateYiguiRuntime(hegemony);
+updateXuanhuoRuntime(hegemony);
 
 const configFile = path.join(root, 'freekill.server.config.json');
 let config = {};
@@ -268,12 +284,17 @@ console.log(JSON.stringify({
     'packages/freekill-core/lua/server/rpc/cbor.lua',
     'packages/freekill-core/lua/server/rpc/stdio.lua',
     'packages/freekill-core/lua/server/roombase.lua',
+    'packages/freekill-core/lua/server/serverplayer_base.lua',
+    'packages/freekill-core/lua/server/request.lua',
     ...wireModules.map(([relative]) => `packages/freekill-core/${relative}`),
     'packages/freekill-core/ltk/core/card_wire_request_visibility.lua',
     'packages/freekill-core/ltk/core/engine.lua',
     'packages/freekill-core/ltk/server/serverplayer.lua',
     'packages/hegemony/pkg/gamemodes/new_hegemony_mode.lua',
     'packages/hegemony/pkg/nine_variations/skills/turban_shell_cup.lua',
+    'packages/hegemony/pkg/transformation/skills/yigui.lua',
+    'packages/hegemony/pkg/power/skills/xuanhuo_other.lua',
+    'packages/hegemony/pkg/power/skills/xuanhuo.lua',
     'freekill.server.config.json',
   ],
 }));

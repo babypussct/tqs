@@ -64,4 +64,12 @@ Fk:loadTranslationTable{
   ["#BreastplateSkill"] = "%from 发动了〖%arg〗，防止了 %arg2 点 %arg3 伤害",
 }
 
+breastplateSkill:addAI(Fk.Ltk.AI.newInvokeStrategy {
+  think = function(_, ai)
+    local prompt = ai.data[2]
+    local damage = type(prompt) == "string" and tonumber(prompt:match("^#sa__breastplate%-ask:::(%d+)"))
+    return type(damage) == "number" and damage >= ai.player.hp + ai.player.shield
+  end,
+})
+
 return breastplateSkill

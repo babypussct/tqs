@@ -49,4 +49,8 @@ diancai:addEffect(fk.EventPhaseEnd, {
   end,
 })
 
+diancai:addAI(Fk.Ltk.AI.newInvokeStrategy {
+  think = function(_, ai) return ai.player:getHandcardNum() < ai.player.maxHp end,
+})
+
 return diancai

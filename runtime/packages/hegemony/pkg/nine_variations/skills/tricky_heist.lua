@@ -34,6 +34,13 @@ skill:addAI(Fk.Ltk.AI.newCardSkillStrategy {
   use_priority = 8.0,
 
   on_effect = function(self, logic, effect)
+    if logic.ai:isHegemonyAI() then
+      local count = effect.to:getHandcardNum()
+      local gain = 13 * count *
+        (logic.ai:getFactionAttitude(effect.from) - logic.ai:getFactionAttitude(effect.to))
+      logic.benefit = logic.benefit + gain - 24
+      return
+    end
     local cards = table.filter(effect.to:getCardIds("h"), function (id)
       return Fk:getCardById(id).type == Card.TypeEquip
     end)

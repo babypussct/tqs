@@ -43,4 +43,32 @@ duanxie:addEffect("active", {
   end,
 })
 
+duanxie:addAI(Fk.Ltk.AI.newActiveStrategy {
+  think = function(self, ai)
+    local player = ai.player
+    local limit = math.min(4, player:getLostHp())
+    if player.hp <= 1 or limit == 0 then return end
+    local cards = table.filter(player:getCardIds("h"), function(id)
+      local card = Fk:getCardById(id)
+      return (card.name == "fire__slash" or card.name == "thunder__slash" or
+        card.name == "fire_attack" or card.name == "sa__drowning") and player:canUse(card)
+    end)
+    if #cards == 0 then return end
+    local best, bestValue = nil, 0
+    for targets in self:searchTargetSelections(ai) do
+      if #targets <= limit and table.every(targets, function(target) return ai:isEnemy(target) end) then
+        local canFollowUp = table.find(cards, function(id)
+          local card = Fk:getCardById(id)
+          return table.find(targets, function(target) return player:canUseTo(card, target) end)
+        end)
+        local value = 72 * #targets - (player.chained and 0 or 55)
+        if canFollowUp and #targets >= 2 and value > bestValue then
+          best, bestValue = { {}, targets }, value
+        end
+      end
+    end
+    return best, bestValue
+  end,
+})
+
 return duanxie

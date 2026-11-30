@@ -416,6 +416,7 @@ export const VI_HEGEMONY_P1_SUPPLEMENT: Record<string, string> = {
   '@[jiewu]-phase': 'Tiệp Ngộ',
   '@[mou__xieli]': 'Hiệp Lực',
   '@[private]&ld__hun': 'Hồn',
+  '@[private]&m_heg__jiancai': 'Tiến Tài',
   '@[tianshu]': 'Thiên Thư',
   '@[ty__taoluan]': 'Thao Loạn',
   '@[yingshis]': 'Ưng Thị',

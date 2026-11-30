@@ -31,6 +31,10 @@ skill:addAI(Fk.Ltk.AI.newCardSkillStrategy {
   use_priority = 4.3,
 
   on_effect = function(self, logic, effect)
+    if logic.ai:isHegemonyAI() then
+      logic.benefit = logic.benefit + logic.ai:estimateBoardCardRemoval(effect.from, effect.to, true)
+      return
+    end
     local ret, benefit = effect.from.ai:askToChooseCards({
       cards = effect.to:getCardIds("hej"),
       skill_name = skill.name,

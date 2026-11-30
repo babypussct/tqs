@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { normalizeYingshisWire } from '../deploy/freekill-native/scripts/yingshis-wire-runtime.mjs';
 
 const [mode, rootInput] = process.argv.slice(2);
 assert.ok(['--apply', '--check'].includes(mode) && rootInput,
@@ -65,9 +66,9 @@ const capabilityGate = [
   '      return false',
   '    end',
 ].join('\n') + '\n';
-const normalizedSource = source.includes(capabilityGate)
+const normalizedSource = normalizeYingshisWire(source.includes(capabilityGate)
   ? source.replace(capabilityGate, '  if self.card_wire_version == 1 then\n')
-  : source;
+  : source, 'lua/server/roombase.lua');
 if (!source.includes(after) && !normalizedSource.includes(after)) {
   assert.equal(mode, '--apply', 'candidate observer physical projection missing');
   if (source.includes(previousAfter)) source = source.replace(previousAfter, before);

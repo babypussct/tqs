@@ -18,6 +18,21 @@ skill:addAI(Fk.Ltk.AI.newCardSkillStrategy {
   use_value = 2.04,
   use_priority = 4.1,
 
+  choose_targets = function(self, ai)
+    if not ai:isHegemonyAI() then
+      return Fk.Ltk.AI.CardSkillStrategy.chooseTargets(self, ai)
+    end
+    local Equipment = require "ltk.server.ai.equipment"
+    local card = ai:getSelectedCard()
+    if not card then return {}, -100000 end
+    for targets in self:searchTargetSelections(ai) do
+      if #targets == 0 or (#targets == 1 and targets[1] == ai.player) then
+        return targets, Equipment.gain(ai, card)
+      end
+    end
+    return {}, -100000
+  end,
+
   on_use = function(self, logic, use)
     if not use.tos or #use.tos == 0 then
       use.tos = { use.from }

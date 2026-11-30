@@ -105,9 +105,9 @@ function ActiveStrategy:searchCardSelections(ai)
   return search
 end
 
-local function targetString(targets)
+local function targetString(targets, ordered)
   local ids = table.map(targets, Util.IdMapper)
-  table.sort(ids)
+  if not ordered then table.sort(ids) end
   return table.concat(ids, '+')
 end
 
@@ -131,7 +131,7 @@ function ActiveStrategy:searchTargetSelections(ai)
     -- 从所有可能的下一步找
     for _, target in ipairs(ai:getEnabledTargets()) do
       table.insert(selected, target)
-      local str = targetString(selected)
+      local str = targetString(selected, self.ordered_targets)
       if not searched[str] then
         searched[str] = true
         ai:selectTarget(target, true)

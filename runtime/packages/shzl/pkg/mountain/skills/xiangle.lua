@@ -34,4 +34,31 @@ xiangle:addEffect(fk.TargetConfirmed, {
   end,
 })
 
+xiangle:addAI(Fk.Ltk.AI.newDiscardStrategy {
+  choose_cards = function(_, ai)
+    if not ai:isHegemonyAI() then return end
+    local prompt = ai.data[2]
+    local id = type(prompt) == "string" and tonumber(prompt:match("^#xiangle%-discard:(-?%d+)$"))
+    local target = id and ai.room:getPlayerById(id)
+    if not target or ai:shouldProtect(target) then return end
+    local logic = ai.room.logic
+    local event = logic and logic.getCurrentEvent and logic:getCurrentEvent()
+    local useEvent = event and event.findParent and event:findParent(GameEvent.UseCard, true)
+    local use = useEvent and useEvent.data
+    if not use or use.from ~= ai.player or not use.card or use.card.trueName ~= "slash" then return end
+    local Xiangle = require "ltk.server.ai.xiangle"
+    local payment, cost = Xiangle.cheapestPayment(ai, ai:getEnabledCards(), use.card)
+    if not payment then return end
+    local nature = use.card.name == "fire__slash" and fk.FireDamage or
+      (use.card.name == "thunder__slash" and fk.ThunderDamage or fk.NormalDamage)
+    local value = ai:getBenefitOfEvents(function(simulation)
+      simulation:damage{
+        from = ai.player, to = target, card = use.card, damage = 1 + (use.additionalDamage or 0),
+        damageType = nature, skillName = xiangle.name,
+      }
+    end)
+    if value > cost then return { payment }, value - cost end
+  end,
+})
+
 return xiangle

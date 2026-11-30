@@ -31,7 +31,31 @@ skill:addEffect(fk.TargetSpecified, {
 })
 
 skill:addAI(Fk.Ltk.AI.newInvokeStrategy{
-  think = Util.TrueFunc,
+  think = function(_, ai)
+    if not ai:isHegemonyAI() then return true end
+    local event = ai.room.logic:getCurrentEvent()
+    return event and event.data and event.data.to and ai:isEnemy(event.data.to)
+  end,
+})
+
+skill:addAI(Fk.Ltk.AI.newDiscardStrategy{
+  choose_cards = function(_, ai)
+    if not ai:isHegemonyAI() then return end
+    local prompt = ai:getPrompt()
+    local id = type(prompt) == "string" and tonumber(prompt:match("^#double_swords%-invoke:(-?%d+)$"))
+    local attacker = id and ai.room:getPlayerById(id)
+    if not attacker or not ai:isEnemy(attacker) then return end
+    local cards = ai:getEnabledCards()
+    ai:sortCards(cards, "keep_value")
+    local cardId = cards[1]
+    if not cardId then return end
+    local card = Fk:getCardById(cardId)
+    if card.trueName == "jink" or card.trueName == "peach" then return end
+    local keep = ai:getCardValue(cardId)
+    if keep <= (attacker:getHandcardNum() == 0 and 4 or 3) then
+      return {cardId}, -keep
+    end
+  end,
 })
 
 return skill

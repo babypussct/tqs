@@ -33,6 +33,29 @@ drowningSkill:addEffect("cardskill", {
   end
 })
 
+drowningSkill:addAI(Fk.Ltk.AI.newCardSkillStrategy {
+  keep_value = 3.6,
+  on_effect = function(_, logic, effect)
+    local target = effect.to
+    local cost = math.min(50 * #target:getCardIds("e"), target.hp <= 1 and 220 or 125)
+    logic.benefit = logic.benefit - cost * logic.ai:getFactionAttitude(target) - 24
+  end,
+})
+
+drowningSkill:addAI(Fk.Ltk.AI.newChoiceStrategy {
+  think = function(_, ai)
+    local damage, discard
+    for _, choice in ipairs(ai.data[1]) do
+      if choice == "sa__drowning_throw" then discard = choice end
+      if choice:startsWith("sa__drowning_damage:") then damage = choice end
+    end
+    if ai.player.hp > 1 and not ai.player.chained and #ai.player:getCardIds("e") >= 3 then
+      return damage or discard
+    end
+    return discard or damage
+  end,
+})
+
 drowningSkill:addTest(function(room, me)
   local comp2 = room.players[2]
   local card = Fk:cloneCard("sa__drowning")

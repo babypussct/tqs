@@ -1,4 +1,4 @@
--- Source-level candidate Hegemony 方天画戟 probe using unmodified skill Lua
+-- Source-level candidate Hegemony 方天画戟 probe using the deployed skill Lua
 -- and real freekill-core helpers. No native event/registry/browser proof.
 -- Usage: lua halberd-source-probe.lua <core-root> <halberd.lua>
 
@@ -37,10 +37,18 @@ local env = {
         assert(not self.effects[event], "duplicate effect")
         self.effects[event] = effect
       end
+      function def:addAI(strategy)
+        assert(not self.ai_strategy and type(strategy.think) == "function")
+        self.ai_strategy = strategy
+      end
       return def
     end,
   },
-  Fk = { currentRoom = function() return room end, loadTranslationTable = function() end },
+  Fk = {
+    currentRoom = function() return room end,
+    loadTranslationTable = function() end,
+    Ltk = { AI = { newActiveStrategy = function(strategy) return strategy end } },
+  },
 }
 setmetatable(env, { __index = _G })
 

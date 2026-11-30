@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { updateYingshisWire } from '../deploy/freekill-native/scripts/yingshis-wire-runtime.mjs';
 
 const [mode, rootInput] = process.argv.slice(2);
 assert.ok(['--apply', '--check'].includes(mode) && rootInput,
@@ -24,6 +25,8 @@ if (fs.existsSync(target)) {
   if (installed !== expected) {
     assert.equal(mode, '--apply', 'candidate projector drifted');
     const reviewedPriorRevisions = new Set([
+      '5cbd98c9b7efa22368b819680f6f596c4d8fef0163752526d40d713fbd71a7bb',
+      '83bd8b04bf45d3fd1b96c1fcd68c53cb0cf38a75aafb932eae7890b8ebcb70f0',
       '1cbed8139427cfa9af7065a890155971d4e07afd496051249c6df469d1172269', // Reviewed baseline before Quan Tinh fixes.
       // The pinned package installer stages this earlier projector before
       // the reviewed native QA overlay updates are applied.
@@ -69,6 +72,11 @@ if (fs.existsSync(target)) {
       'ef6873c75de2aa8fad321187f400fa8b7cbde1d0d632069429f49a25138d627e',
       // Milestone projector before the Suchao target-list schema.
       'c14c658c2afa2db6212dec1158b4663d7d4541b15415e8b6d1dbbb7eaa573771',
+      // Isolated Player Mark and Yingshis projection checkpoint before universal templates.
+      'e7cc37b08ed0eb2f928ba79bbfff8b7eb55260e87b1b60ad86ea0b0e78657441',
+      '2038863e0d3b163d15636d14224378066a1f128e8b8228423003baae5867c7a0',
+      '2c7963613b33e1c8719dee1d39fab3d0fccbc627270390b2eb88b3ba181ba87a',
+      '7d81112770286b1f850f8a3e94baa0b74147ffb6e427dbbb53f3aaf6db94f74f',
     ]);
     assert.ok(reviewedPriorRevisions.has(createHash('sha256').update(installed).digest('hex')),
       'candidate projector differs from reviewed previous revisions');
@@ -98,4 +106,5 @@ if (!source.includes(body)) {
   fs.writeFileSync(roomPath, source);
 }
 assert.equal(source.split(body).length, 2, 'candidate room projector must occur once');
+updateYingshisWire(root, mode);
 console.log(`PASS isolated card-wire projector ${mode}; audited subset, v1 remains disabled`);

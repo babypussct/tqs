@@ -52,4 +52,13 @@ Fk:loadTranslationTable{
   ["#dragon_phoenix-invoke"] = "受到“飞龙夺凤”影响，你需弃置一张牌",
 }
 
+dragonPhoenixSkill:addAI(Fk.Ltk.AI.newInvokeStrategy {
+  think = function(_, ai)
+    local prompt = ai.data[2]
+    local id = type(prompt) == "string" and tonumber(prompt:match("^#dragon_phoenix%-%a+::(-?%d+)$"))
+    local target = id and ai.room:getPlayerById(id)
+    return target and ai:isEnemy(target)
+  end,
+})
+
 return dragonPhoenixSkill
