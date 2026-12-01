@@ -1,5 +1,59 @@
 # CODEX_STATE — bàn giao công việc TQS
 
+## 01/12/2026 — SmartAI mở rộng trigger ngoài nhóm sau sát thương
+
+- `hegemony_trigger.lua` cân nhắc sát thương và tài nguyên hiện hành khi xử lý Thiên Hương, Chế Man, Ám Dũng và các ca hỗ trợ hoặc phản kích. Bổ sung quyết định đổi pha của Thần Tốc, Phóng Quyền và Xảo Biến, các lời hỏi chọn thêm mục tiêu và nhiều nhánh trả phí, giao bài hoặc chia bài. Lượt xác nhận lộ tướng có thể dùng lại quyết định trả phí đã được xác thực trong cùng event.
+- `hegemony_requests.lua` xử lý xếp bài cho Quan Tinh, Tuần Tuần, Thiệp Liệp, Quyền Biến và các yêu cầu cùng dạng. Hỗ trợ chọn tướng, hộp chọn của utility và Poxi, giữ thứ tự các vị trí bài úp được cấp mà không đọc mặt bài. `smart_ai.lua` nối bộ chọn một mục với payload thực tế của `AskForChoices` và định giá cặp di chuyển bài trên bàn.
+- Audit ghi 261 ứng viên trigger, 419 lời gọi trực tiếp qua 25 dạng lời gọi Lua và 77/77 ứng viên kích hoạt mặc định có chiến thuật. Kiểm nguồn giúp truy tới callback. Ma trận hành vi chạy các tình huống đại diện. Giữ số kiểm registry 127/127 kỹ năng chủ động hoặc chuyển hóa và 82 tên bài.
+- PASS `test:smart-ai` 15/15, `test:prompt4` 5/5, `test:gameplay` 16/16, `test:qa-server-contract` 69/69, `test:upstream-first-source` 47/47 trên runtime cô lập, typecheck toàn repo, parity 14 pin, cú pháp Lua 5.4 và diff check. Build web từ checkout 14 pin PASS với service worker `0d364e114770`.
+- Bằng chứng ở `scratch/evidence/smart-ai-trigger-coverage-20261201.q9DBFD/`. Bước tiếp theo là nghiệm thu các nhánh ngữ cảnh còn thiếu bằng ma trận hoặc bot trọn ván trên runtime cô lập. Production và thiết bị thật có nghiệm thu riêng.
+
+## 01/12/2026 — SmartAI xử lý Di Kế, Thiên Đố và các trigger cùng nhóm
+
+- `hegemony_trigger.lua` dùng sát thương hoặc phán xét hiện hành và các lựa chọn hợp lệ mà engine cấp. Di Kế mở sau khi nhận sát thương, có thể cho đồng đội cần bài qua từng lời hỏi và giữ bài còn lại khi dừng. Thiên Đố chỉ nhận lá cuối của lượt phán xét của mình khi lá còn ở Processing. Quỷ Tài và Quỷ Đạo kiểm lại kết quả từ pattern hiện hành trước khi đổi.
+- Bổ sung quyết định theo ngữ cảnh cho nhóm nhận tài nguyên, phản kích, hỗ trợ, xác nhận lộ tướng, chọn bài và chọn người. Sát thương tự động vẫn do callback luật xử lý. Ở Giám Thống, bot chỉ định giá bài tay đã mở cho mình trong lời hỏi và reply phải qua filter, giới hạn số lá cùng điều kiện khả thi của Poxi.
+- Audit `damageJudgeEffects` ghi 45 hiệu ứng gồm 13 lời hỏi kích hoạt, 23 chi phí tự định nghĩa và 9 hiệu ứng tự xử lý đầu vào. Báo cáo vẫn giữ 127/127 kỹ năng chủ động hoặc chuyển hóa, 82 tên bài và 44 trang bị. Số liệu trigger là kiểm registry và đường nối chiến thuật. Ma trận Lua chạy một tập ca đại diện.
+- PASS `test:smart-ai` 15/15, `test:prompt4` 5/5, `test:gameplay` 16/16, `test:qa-server-contract` 69/69, `test:upstream-first-source` 47/47 trên bản runtime cô lập, `audit:prompt4`, parity 14 pin, typecheck toàn repo, cú pháp Lua 5.4 và diff check. Build web từ checkout 14 pin PASS, service worker `0e30506b2011`.
+- Bằng chứng cục bộ ở `scratch/evidence/smart-ai-damage-judge-20261130.9siqFS/`. Bước nghiệm thu tiếp theo là dựng roster có Quách Gia, người đổi phán xét và người phản kích rồi chạy bot trọn ván với seed ghép được. Production và thiết bị thật là các gate riêng.
+
+## 30/11/2026 — SmartAI có chiến thuật cho đủ 127 kỹ năng cần quyết định
+
+- `hegemony_active.lua` bổ sung 40 kỹ năng chủ động, gồm so giá trang bị khi đổi, chọn mục tiêu đấu điểm từ bài tay của bot và số bài công khai, đánh giá gây sát thương hoặc trợ giúp, giữ kỹ năng hạn chế lượt khi lợi ích thấp và duyệt lựa chọn tương tác qua handler. Tư Viện tìm tập ID rời nhau rẻ nhất có tổng điểm 13. Lạo Dã chấm hai nhóm mục tiêu do request cấp. Thêm lựa chọn bảo toàn trang bị khi Thành Lũy đề nghị đổi, giữ phó tướng tốt khi Kỳ Sách đề nghị đổi và trả phí Hoài Dị theo giá trị màu bài.
+- `hegemony_view_as.lua` thêm 10 kỹ năng chuyển hóa. `smart_ai.lua` mở và giải lựa chọn vật liệu Ngạo Tài theo danh sách do handler cấp, và replay hộp chọn Hồn của Dịch Quỷ. Ma trận chạy cả 50 kỹ năng trong đợt qua PlayCard, AskForUseActiveSkill, AskForResponseCard hoặc AskForUseCard, gồm lựa chọn hợp lệ và ca từ chối. Audit khóa 127/127 kỹ năng cần quyết định có chiến thuật và 0 mặc định. 272 kỹ năng không cần quyết định được ghi riêng trong inventory.
+- Quan sát PASS SmartAI 15/15, Prompt 4 5/5, gameplay 16/16, QA contract 69/69, upstream-first source 47/47 trên candidate cô lập, parity 14 pin, typecheck, Lua 5.4 và diff check. Build web với checkout 14 pin PASS, service worker `6547ee31b630`. Giữ 82/82 tên bài, 44/44 trang bị và 121/121 mục gọi. `runtime/flist.txt` đồng bộ digest. Log tại `scratch/evidence/smart-ai-all-skills-20261130.hAuyvG/`.
+- Bản đang ở workspace. Bằng chứng hiện tại bao phủ quyết định cục bộ qua handler và các nhánh được dựng trong ma trận. Bước kế tiếp là nghiệm thu bot qua cả ván có thể tái lập, ưu tiên hiệu ứng phát sinh và chất lượng quyết định theo phe. Production và thiết bị thật có nghiệm thu riêng.
+
+## 30/11/2026 — SmartAI so chi phí cho 10 kỹ năng chuyển hóa
+
+- `runtime/packages/freekill-core/ltk/server/ai/hegemony_view_as.lua` định giá `guose`, `guishu`, `hs__duanliang`, `hs__shuangxiong`, `ld__jixi`, `qingguo`, `weijing`, `heg__yinsha`, `heg__bingxin` và `m_heg__miewu`. Bộ chọn Lua duyệt phương án hợp lệ, gộp ID nguyên liệu từ reply và bài ảo, rồi so chi phí giữ bài, giới hạn kỹ năng và hiệu ứng rút hoặc lộ bài. Lượt đáp trả so các chuyển hóa trước khi chốt reply. Kiểm Khuynh Quốc với nguyên liệu rẻ và Vệ Cảnh khi nguyên liệu cần giữ.
+- Ca Song Hùng tìm thấy phép dự đoán Quyết Đấu đếm lá Sát đã dùng để chuyển hóa. `standard_cards/pkg/skills/duel.lua` loại ID đã dùng khỏi tài nguyên đáp trả của bot. Ca Lua kiểm cả hai bàn có và không có Sát còn lại. Ca khác kiểm Dùng cả tay của `heg__yinsha`, Tập Kích dùng bài từ Điền, lựa chọn tên bài theo mark và hết nguyên liệu.
+- Audit tăng từ 67 lên 77 chiến thuật trong 127 kỹ năng cần quyết định, còn 50 dùng xử lý mặc định. Quan sát PASS SmartAI 15/15, Prompt 4 5/5, gameplay 16/16, QA contract 69/69, source native cô lập 47/47, parity pin, typecheck và cú pháp Lua 5.4. Ma trận giữ 82/82 tên bài, 44/44 trang bị và 121/121 mục gọi. `runtime/flist.txt` đồng bộ digest. Log tại `scratch/evidence/smart-ai-view-as-20261130.tqjrJe/`. Bản đang ở workspace, ca mới là kiểm quyết định Lua cục bộ.
+- Bước kế tiếp là đọc `backlog` từ `npm --prefix game/web run audit:prompt4 -- --json`, gom các yêu cầu chọn bài hoặc trả phí có chung hợp đồng handler, rồi chạy lại ma trận.
+
+## 30/11/2026 — SmartAI thêm chiến thuật chủ động cho 11 kỹ năng tướng
+
+- `runtime/packages/freekill-core/ltk/server/ai/hegemony_active.lua` dùng một bộ duyệt lựa chọn hợp lệ của handler cho Kiến Kế (`ofl_heg__jianji`), `ty_heg__boyan`, `ol_heg__sanchen`, `ol_heg__zhuanzheng`, `ld__qingyin`, `ld__xingzhao`, `m_heg__qiangxi`, `zaoyun`, `ld__zhuwei`, `ld__paiyi` và `hs__chuli`. Chấm trợ giúp, gây sát thương và chi phí từ bài của bot, trang bị công khai và số bài tay. Handler kiểm điều kiện chọn mục tiêu, tầm và số nguyên liệu. Chiến thuật đã đăng ký trong từng kỹ năng được ưu tiên trước bộ dùng chung.
+- `smart-ai-response.test.ts` chạy chung 11 kỹ năng qua PlayCard và AskForUseActiveSkill. Ca nhóm kiểm trả vũ khí khi máu thấp, chọn nguyên liệu theo khoảng cách, giữ kỹ năng khi lợi ích thấp, chọn đồng minh để hỗ trợ và ngắt nhóm chiến thuật qua cờ baseline QA. Audit từ 56 lên 67 kỹ năng có chiến thuật trong 127 kỹ năng cần quyết định. Backlog từ 71 xuống 60. Ma trận bài và trang bị giữ 82/82, 44/44 và 121/121 mục gọi.
+- Quan sát PASS SmartAI 15/15, Prompt 4 5/5, gameplay 16/16, QA contract 69/69, source native cô lập 47/47, parity pin, typecheck toàn repo, cú pháp Lua 5.4 và diff check. `runtime/flist.txt` có digest của module mới và SmartAI. Log tại `scratch/evidence/smart-ai-grouped-20261130.o4uxFv/`. Bằng chứng chiến thuật mới là quyết định Lua cục bộ. Bản đang ở workspace.
+- Bước tiếp theo là lấy `backlog` từ `npm --prefix game/web run audit:prompt4 -- --json`, chọn một nhóm có chung kiểu yêu cầu rồi chạy lại ma trận Lua và audit.
+
+## 30/11/2026 — Đóng P0/P1 của đợt SmartAI Quốc Chiến
+
+- Audit gắn ca hành vi cho **121/121** mục gọi, gồm 38 điểm gọi trực tiếp và 83 liên kết tới yêu cầu dùng chung. Prompt 4 kiểm danh sách mục thiếu bằng chứng phải rỗng và liên kết phải có tên assertion trong ma trận. Ma trận giữ 82/82 tên bài, 44/44 trang bị và dùng `CardSkill:preEffect` để kiểm luồng Vô Giải của 31 tên cẩm nang và Thiểm cho cả ba hệ Sát. Các ca riêng kiểm vật liệu bắt buộc, chọn trang bị, chi phí Hỏa Công và chấp nhận hoặc từ chối theo mục tiêu.
+- Qua `AskForUseActiveSkill`, Phương Thiên Họa Kích từng chọn được mục tiêu nhưng reply dùng ID trigger cha. `smart_ai.lua` gắn đúng ID kỹ năng phụ của request khi chiến thuật do trigger cha cung cấp. Ca hồi quy kiểm thêm mục tiêu địch hợp lệ và từ chối mở rộng khi địch đã có bài tay.
+- Bàn kiểm đáp trả dùng callback rút bài thật của Long Đảm và API `Player:addSkill` / `loseSkill` để cấp và thu hồi Khuynh Quốc trong fixture. Ca cuối kiểm lại nguyên liệu còn trên tay sau khi mất kỹ năng.
+- Quan sát PASS SmartAI 15/15, Prompt 4 5/5, gameplay 16/16, QA server contract 69/69, upstream-first source 47/47 trên candidate cô lập, parity pin, typecheck toàn repo, cú pháp Lua 5.4 và diff check. Build web từ checkout đúng 14 pin PASS, service worker `61b69bf79a4b`. Log tại `scratch/evidence/smart-ai-close-p-20261130.dVXlR7/`.
+- Năm mục P0/P1 của đợt SmartAI này đã đóng theo phạm vi Lua và mã nguồn cục bộ. Bản đang ở workspace trên `24d32d65`. Nghiệm thu bot qua cả ván, thiết bị thật và phát hành production vẫn có gate riêng. Khi mở đợt nghiệm thu, dùng mã nguồn hiện tại để tạo candidate và ghi bằng chứng theo `docs/CODEX_PLAN.md`.
+
+## 30/11/2026 — SmartAI dự đoán sát thương, chuyển hóa và chuỗi đáp trả
+
+- `runtime/packages/freekill-core/ltk/server/ai/{logic,equipment}.lua` xử lý riêng giáp chặn hiệu ứng bài, modifier bên gây sát thương, modifier bên chịu sát thương, giáp hấp thụ và xích. Phép thử dùng callback Lua thật của Danh Sĩ, Đằng Giáp, Bạch Ngân Sư Tử và Thái Bình Yếu Thuật. Chu Tước Vũ Phiến so hai hệ Sát với cùng bonus từ lượt dùng bài. Bot giữ Tửu khi Bạch Ngân Sư Tử triệt tiêu lợi ích hoặc khi Tửu là lá trả Hưởng Lạc duy nhất.
+- `smart_ai.lua` và `active_skill.lua` đi qua handler để chọn nguyên liệu vật lý, xác nhận danh sách bài ảo mới và chọn mục tiêu hợp lệ. Ca Lua kiểm PlayCard, AskForUseCard, AskForResponseCard, replay ứng viên hợp lệ và chọn phương án khác khi lá ảo đã biến khỏi danh sách. Ca chọn phụ dùng fixture của handler với CBOR thật. Chuỗi đáp trả kiểm lại ID rời nhau, mất Trượng Bát Xà Mâu, rút bài bằng callback Long Đảm và fixture đổi kỹ năng giữa hai request.
+- So điểm đánh ngay với Tửu, Thiết Tỏa Liên Hoàn và gỡ giáp. Phép so dùng bài của bot và trạng thái công khai. Ma trận kiểm đủ 82 tên bài và 44 trang bị, gồm một request thay đồ bắt buộc cho mỗi trang bị.
+- Tại checkpoint trước, `npm --prefix game/web run audit:prompt4 -- --json` đã nối 61/121 mục, gồm 38 điểm gọi trực tiếp và 83 liên kết đến request dùng chung trong tổng số. Ca Chu Tước Vũ Phiến đi qua cost mặc định của TriggerSkill. Còn 60 mục chưa nối, gồm các nhánh gọi gián tiếp và hiệu ứng cấp kỹ năng cần kiểm thêm bằng callback thật.
+- PASS SmartAI 15/15, Prompt 4 5/5, gameplay 16/16, QA server contract 69/69, upstream-first source 47/47 trên bản sao cô lập có đủ 12 tệp Lua đổi, parity pin 14/14, typecheck toàn repo và cú pháp Lua 5.4.9. Web build PASS khi chỉ định checkout 14 pin đã xác minh. Build dùng checkout mặc định cũ dừng ở inventory 203/78. Chưa chạy cả ván bot hay kiểm trên thiết bị thật cho đợt này. Thay đổi đang ở workspace trên `24d32d65`.
+- Log tại `scratch/evidence/smart-ai-ordered-20261130.PrqFLX/`. Mục đóng P0/P1 phía trên ghi kết quả của lượt tiếp theo.
+
 ## 30/11/2026 — SmartAI Quốc Chiến đã phát hành production
 
 - Source phát hành `8f0bd5f7d256a02fc78021f3609ebf4e56c673ae` đã push lên `origin/main`. Checkout phát hành gồm SmartAI, đồng bộ dấu/bài đặt và các ca kiểm liên quan. Kế hoạch sửa thứ tự sát thương, chuyển hóa nhiều bước và độ phủ tổ hợp giữ ở mục đợt tiếp theo của `docs/CODEX_PLAN.md`.
@@ -3078,22 +3132,42 @@ CP33 Pages candidate đã LIVE bounded: `https://tqsvn.pages.dev` phát hành so
 ## Ảnh chụp Git (tự động)
 
 <!-- CODEX_SNAPSHOT_START -->
-- Ghi lúc: 2026-11-30T08:20:44.954Z (UTC).
-- Nhánh: `main` · HEAD: `8f0bd5f7d256`.
-- File thay đổi hiển thị: 3 (đã ẩn tên file có thể nhạy cảm và không tính chính tài liệu này).
+- Ghi lúc: 2026-12-01T00:22:33.809Z (UTC).
+- Nhánh: `main` · HEAD: `24d32d65ee26`.
+- File thay đổi hiển thị: 23 (đã ẩn tên file có thể nhạy cảm và không tính chính tài liệu này).
 
 ```text
  M docs/CODEX_PLAN.md
- M game/web/scripts/check-upstream-baseline.mjs
+ M game/web/scripts/smart-ai-prompt4-audit.ts
+ M game/web/scripts/smart-ai-prompt4.test.ts
+ M game/web/scripts/smart-ai-response.test.ts
  M runtime/flist.txt
+ M runtime/packages/freekill-core/ltk/core/request_type/active_skill.lua
+ M runtime/packages/freekill-core/ltk/server/ai/ai.lua
+ M runtime/packages/freekill-core/ltk/server/ai/equipment.lua
+ M runtime/packages/freekill-core/ltk/server/ai/logic.lua
+ M runtime/packages/freekill-core/ltk/server/ai/smart_ai.lua
+ M runtime/packages/freekill-core/ltk/server/ai/strategies/card_skill.lua
+ M runtime/packages/freekill-core/lua/server/ai.lua
+ M runtime/packages/freekill-core/maneuvering/pkg/skills/analeptic.lua
+ M runtime/packages/freekill-core/maneuvering/pkg/skills/fan.lua
+ M runtime/packages/freekill-core/maneuvering/pkg/skills/fire__slash.lua
+ M runtime/packages/freekill-core/maneuvering/pkg/skills/thunder__slash.lua
+ M runtime/packages/freekill-core/standard_cards/pkg/skills/duel.lua
+ M runtime/packages/freekill-core/standard_cards/pkg/skills/slash.lua
+ M runtime/packages/shzl/pkg/mountain/skills/xiangle.lua
+?? runtime/packages/freekill-core/ltk/server/ai/hegemony_active.lua
+?? runtime/packages/freekill-core/ltk/server/ai/hegemony_requests.lua
+?? runtime/packages/freekill-core/ltk/server/ai/hegemony_trigger.lua
+?? runtime/packages/freekill-core/ltk/server/ai/hegemony_view_as.lua
 ```
 
 Ba commit gần nhất:
 
 ```text
+24d32d65 Verify production release and pin legacy SmartAI overlays
 8f0bd5f7 Release Quốc Chiến SmartAI and player-state updates
 b84debd1 Expose visible hegemony player marks and special piles
-5621905a Record startup recovery production verification
 ```
 
 > Ảnh chụp này chỉ phản ánh metadata Git lúc chạy lệnh. Để biết trạng thái **ngay bây giờ**, chạy `git status --short`; không suy diễn PASS từ danh sách file.

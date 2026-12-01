@@ -1,5 +1,19 @@
 # CODEX_PLAN — đường đi đến Tam Quốc Sát mobile chơi được
 
+## 01/12/2026 — Mở rộng quyết định trigger SmartAI Quốc Chiến
+
+- [x] Từ registry Quốc Chiến, nối 419 lời gọi trực tiếp trong callback trigger tới 25 dạng lời gọi Lua và request engine. Audit kiểm 77/77 ứng viên có lời hỏi kích hoạt mặc định đã có chiến thuật dùng chung hoặc đăng ký sẵn.
+- [x] Nối chuyển sát thương, tăng hoặc ngăn sát thương, đổi pha, xếp bài, thêm hoặc bớt mục tiêu, di chuyển bài trên bàn, phân bài, chọn tướng, Poxi và lời hỏi xác nhận lộ tướng sau khi đã trả phí.
+- [x] Thêm ca Lua cho phần mới đi qua handler, gồm xếp theo hàng lấy bài và theo hoa, lựa chọn bài ẩn, chọn mục tiêu bổ sung, và luật hộp chọn chung. Kiểm lại lời hỏi chọn một mục qua `AskForChoices`, gồm thay trang bị.
+- [ ] Gắn ca hành vi cho những nhánh ngữ cảnh chưa được dựng trong ma trận và chạy bot trọn ván với roster, seed và dữ liệu công khai ghép được. Dùng bảng trigger trong audit để chọn ca ưu tiên.
+
+## 01/12/2026 — Quyết định sau sát thương và khi phán xét
+
+- [x] Rà 45 hiệu ứng trong registry Quốc Chiến và các kỹ năng liên quan. Audit ghi 42 hiệu ứng sau sát thương, 2 đổi phán xét và 1 nhận bài sau phán xét. Cả 36 hiệu ứng có lời hỏi đầu vào đã có đường quyết định.
+- [x] Nối Di Kế qua từng lượt chọn bài và người nhận. Kiểm Thiên Đố theo chủ phán xét và vùng xử lý. Bổ sung lựa chọn nhận lợi ích, phản kích, trả phí, đổi phán xét và xác nhận lộ tướng.
+- [x] Kiểm callback thật của Di Kế và Thiên Đố, dashboard chọn bài của đổi phán xét, lựa chọn một mục qua `AskForChoices` và trao đổi bài qua `AskForPoxi`.
+- [ ] Khi nghiệm thu bot trọn ván, ghép seed và roster có Quách Gia, người đổi phán xét và kỹ năng phản kích. Đối chiếu việc phân bài qua nhiều lần chịu sát thương, quyền nhận lá cuối và hiệu quả đổi phán xét trên bàn thật.
+
 ## 30/11/2026 — Phát hành SmartAI và đồng bộ trạng thái Quốc Chiến
 
 - [x] Source game đã push `8f0bd5f7`. Kiểm đủ 67 tệp Lua theo manifest native, cold boot cô lập, backup SQLite và drain trước cutover.
@@ -7,13 +21,30 @@
 - [x] Đồng bộ digest overlay SmartAI trong gate legacy, giữ pin dependency và manifest production riêng. JS build lại đã đối chiếu với bản trên Pages.
 - [ ] Thiết bị thật và chất lượng bot qua cả ván là nghiệm thu riêng. Các mục code tiếp theo dùng quyết định Lua cục bộ trước.
 
+## 30/11/2026 — Hoàn tất chiến thuật cho pool SmartAI Quốc Chiến
+
+- [x] Đưa 50 kỹ năng còn lại vào chiến thuật theo nhóm. Audit ghi 127/127 kỹ năng có quyết định đã có chiến thuật, backlog mặc định bằng 0.
+- [x] Chạy ma trận nối handler cho 40 kỹ năng chủ động và 10 kỹ năng chuyển hóa mới. Kiểm các lựa chọn trả phí, tương tác đặc biệt của Ngạo Tài, Dịch Quỷ, Lạo Dã và nguyên liệu cộng đủ 13 của Tư Viện. Giữ 82/82 bài, 44/44 trang bị và 121/121 mục gọi.
+- [ ] Chạy nghiệm thu bot trọn ván với seed, roster và trạng thái ghép được. Theo dõi chất lượng quyết định trong các chuỗi hiệu ứng ngoài ma trận.
+
+## 30/11/2026 — Chiến thuật theo nhóm cho chuyển hóa bài SmartAI
+
+- [x] Thêm cách định giá dùng chung cho 10 kỹ năng chuyển hóa. So giá các nguyên liệu và số lần dùng còn lại, gộp mỗi ID vật lý một lần, kiểm ca dùng và từ chối qua PlayCard và AskForUseCard. Sửa dự đoán Quyết Đấu bỏ Sát đã dùng làm nguyên liệu.
+- [x] Audit ghi 77/127 kỹ năng có chiến thuật, 50/127 còn dùng xử lý mặc định. Hồi quy giữ 82/82 tên bài, 44/44 trang bị và 121/121 mục gọi.
+- [x] Hoàn tất đợt yêu cầu trả phí, chọn bài và các chuyển hóa qua hộp chọn riêng như Dịch Quỷ tại mục ngay trên.
+
+## 30/11/2026 — Chiến thuật theo nhóm cho kỹ năng tướng SmartAI
+
+- [x] Thêm chiến thuật chủ động cho 11 kỹ năng qua bộ chọn mục tiêu và nguyên liệu dùng chung. Một ma trận Lua kiểm sử dụng, từ chối và phí hợp lệ cho cả nhóm. Audit ghi 67/127 kỹ năng có chiến thuật và 60/127 còn dùng xử lý mặc định.
+- [x] Tiếp tục các nhóm chuyển hóa và trả phí đến khi backlog quyết định của pool bằng 0. Giữ ma trận 121/121 mục gọi của bài.
+
 ## 30/11/2026 — Đợt tiếp theo của SmartAI Quốc Chiến
 
-- [ ] P0. Mô phỏng sát thương theo thứ tự sự kiện Lua. So kết quả với handler ở các ca kết hợp chặn đòn, giới hạn sát thương, giáp và xích. Kiểm lại lựa chọn uống Tửu, trả phí Hưởng Lạc và kích hoạt vũ khí.
-- [ ] P0. Phát lại các lượt chọn phụ của chuyển hóa nhiều bước bằng handler. Kiểm ca dùng được, ca danh sách đổi giữa hai bước và ca phải chuyển sang một phương án hợp lệ khác.
-- [ ] P1. Tính lại tài nguyên sau mỗi lần đáp trả có rút bài, mất trang bị hoặc nhận kỹ năng. Mỗi lá vật lý chỉ được thanh toán một lần.
-- [ ] P1. So sánh thứ tự ra bài có giới hạn cho Tửu, Thiết Tỏa, gỡ giáp và đánh ngay. Dùng bài của bot và trạng thái công khai. Giữ các ca hồi quy 82 tên bài và 44 trang bị.
-- [ ] P1. Gắn ca hành vi với từng điểm gọi trong audit. Ghi ca dùng, ca từ chối và ca bắt buộc. Ưu tiên nhánh gọi gián tiếp, kỹ năng cấp trong hiệu ứng và nhiều nguồn chặn sát thương.
+- [x] P0. Tách chặn hiệu ứng bài khỏi các bước cộng, giảm và giới hạn sát thương. Đối chiếu callback Lua của Danh Sĩ, Đằng Giáp, Bạch Ngân Sư Tử và Thái Bình Yếu Thuật, rồi kiểm giáp hấp thụ, tháo xích và lan. Kiểm lại Tửu, phí Hưởng Lạc và quyết định kích hoạt Chu Tước Vũ Phiến.
+- [x] P0. Phát lại màn chọn phụ của chuyển hóa qua PlayCard, AskForUseCard và AskForResponseCard. Kiểm làm mới danh sách lúc xác nhận, bỏ phương án đã mất và chọn nguyên liệu khác hợp lệ. Fixture giải mã CBOR để kiểm lá ảo và nguyên liệu được trả về.
+- [x] P1. Lập lại phương án theo từng request đáp trả. Kiểm mất Trượng Bát Xà Mâu, callback rút bài của Long Đảm và bàn kiểm cấp Khuynh Quốc giữa chuỗi. Mỗi ID vật lý xuất hiện tối đa một lần trong phương án.
+- [x] P1. So sánh Tửu, Thiết Tỏa và gỡ giáp trước đòn đánh với phương án đánh ngay. Giữ ma trận 82 tên bài và kiểm đủ 44 trang bị qua lựa chọn thay đồ bắt buộc.
+- [x] P1. Gắn ca hành vi cho 121/121 mục gọi trong audit. Kiểm luồng Vô Giải của 31 tên cẩm nang, đủ ba hệ Sát, các lựa chọn bắt buộc và nhánh chấp nhận hoặc từ chối. Kiểm lại kỹ năng được cấp và thu hồi giữa chuỗi đáp trả. Sửa reply kỹ năng phụ Phương Thiên Họa Kích khi chiến thuật đến từ trigger cha.
 
 ## 30/11/2026 — Hoàn thiện quyết định dùng bài của SmartAI
 
@@ -23,7 +54,7 @@
 - [x] Nâng cách chọn mục tiêu và xử lý cẩm nang chờ phán xét, Vô Giải, các kỹ năng công khai chặn bài, Hỏa Thiêu vào nhà kế đứng lẻ và di chuyển bài công khai.
 - [x] Giữ ma trận mặc/thay đồ 44/44. Kiểm quyết định ở các nhánh trả phí, chọn trang bị theo người nhận, chuyển Mộc Ngưu, bỏ đồ có lợi và gỡ giáp trước Sát.
 - [x] Kiểm SmartAI 15/15, Prompt 4 5/5, gameplay 16/16, QA server contract 69/69, audit, typecheck toàn repo, cú pháp Lua 5.4 và diff check.
-- [ ] Từ danh sách vị trí trong `audit:prompt4 -- --json`, gắn ca quyết định riêng cho những nhánh gọi gián tiếp hoặc tổ hợp động chưa có assertion. Đặc biệt cần ca hiệu ứng lồng nhau cấp kỹ năng giữa chuỗi đáp trả và các tổ hợp có nhiều nguồn chặn sát thương. Các phép so sánh vẫn dùng handler Lua cục bộ.
+- [x] Từ danh sách vị trí trong `audit:prompt4 -- --json`, đã gắn assertion cho đủ 121 mục gọi. Ca phát sinh kỹ năng giữa chuỗi đáp trả và tổ hợp ngăn sát thương nằm trong ma trận Lua của đợt P0/P1 bên trên.
 
 ## 30/11/2026 — Chuẩn bị Hỏa Sát và Lôi Sát
 
@@ -67,7 +98,7 @@
 - [x] Mở rộng kiểm kê từ pool tướng sang 82 tên bài, 94 ứng viên kỹ năng liên quan hoặc được cấp, và 261 ứng viên quyết định trigger.
 - [x] Bổ sung bảy chiến thuật thẻ còn thiếu, đạt 82/82 tên bài có đăng ký trong snapshot kiểm kê. Kiểm lựa chọn, từ chối và mục tiêu cho nhóm mới bằng handler Lua cục bộ.
 - [x] Đường xử lý chuyển hóa cho PlayCard/AskForUseCard/AskForResponseCard và sử dụng bài ảo được gợi ý trên AskForUseActiveSkill. Bổ sung nhóm active, trang bị và invoke. Chạy SmartAI 15/15, Prompt 4 5/5, gameplay 16/16, audit và typecheck toàn repo.
-- [ ] Rà 71 kỹ năng quyết định trong pool còn dùng xử lý mặc định, đối chiếu 261 ứng viên trigger và truy vết cấp kỹ năng qua biểu thức, mở rộng ca cục bộ theo từng request chưa được chứng minh.
+- [x] Bổ sung chiến thuật cho 50 kỹ năng quyết định còn lại. Audit cuối ghi 0 xử lý mặc định trong pool. Kiểm các nhánh trigger và cấp kỹ năng qua kịch bản kết hợp ở mốc nghiệm thu.
 - [ ] Xác nhận độ phủ hành vi toàn bộ bài và kỹ năng qua từng request cục bộ. Đợt này theo phạm vi mã nguồn, bỏ kiểm thử bot chơi cả ván.
 
 ## 29/11/2026 — Nghiệm thu release Player Mark và Special Pile

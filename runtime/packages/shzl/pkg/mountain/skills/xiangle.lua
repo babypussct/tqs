@@ -52,9 +52,10 @@ xiangle:addAI(Fk.Ltk.AI.newDiscardStrategy {
     local nature = use.card.name == "fire__slash" and fk.FireDamage or
       (use.card.name == "thunder__slash" and fk.ThunderDamage or fk.NormalDamage)
     local value = ai:getBenefitOfEvents(function(simulation)
+      if simulation:isCardEffectBlocked(use.card, target, ai.player) then return end
       simulation:damage{
         from = ai.player, to = target, card = use.card, damage = 1 + (use.additionalDamage or 0),
-        damageType = nature, skillName = xiangle.name,
+        damageType = nature, by_user = true, skillName = xiangle.name,
       }
     end)
     if value > cost then return { payment }, value - cost end

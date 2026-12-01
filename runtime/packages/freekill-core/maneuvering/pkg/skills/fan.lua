@@ -26,7 +26,7 @@ fanSkill:addAI(Fk.Ltk.AI.newInvokeStrategy{
     card.skillNames = data.card.skillNames
     local function value(candidate)
       return ai:getBenefitOfEvents(function(logic)
-        logic:useCard{ from = data.from, tos = table.simpleClone(data.tos), card = candidate }
+        logic:useCard{ from = data.from, tos = table.simpleClone(data.tos), card = candidate, additionalDamage = data.additionalDamage }
       end)
     end
     return value(card) > value(data.card) + 1

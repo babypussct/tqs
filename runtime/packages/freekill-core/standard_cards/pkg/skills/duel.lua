@@ -66,12 +66,14 @@ skill:addAI(Fk.Ltk.AI.newCardSkillStrategy {
   use_priority = 2.9,
 
   on_effect = function(self, logic, effect)
+    local spent = logic.ai:isHegemonyAI() and Card:getIdList(effect.card) or Util.DummyTable
     local nums = table.map({ effect.from, effect.to }, function (p)
       if logic.ai:isHegemonyAI() and p ~= logic.ai.player then
         return math.floor((p:getHandcardNum() + 1) / 3)
       end
       return #table.filter(p:getHandlyIds(), function (id)
-        return Fk:getCardById(id).trueName == "slash" and not p:prohibitResponse(Fk:getCardById(id))
+        local card = Fk:getCardById(id)
+        return not table.contains(spent, id) and card.trueName == "slash" and not p:prohibitResponse(card)
       end)
     end)
     logic:damage({

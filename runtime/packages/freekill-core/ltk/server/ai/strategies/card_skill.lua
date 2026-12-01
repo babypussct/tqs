@@ -50,11 +50,12 @@ function CardSkillStrategy:convertThinkResult(val)
   }
 end
 
-function CardSkillStrategy:chooseTargets(ai)
+function CardSkillStrategy:chooseTargets(ai, projectedDrank)
   local AIGameLogic, AIGameEvent = require "ltk.server.ai.logic"
   -- local targets = ai:getEnabledTargets()
   local val_func = function(targets)
     local logic = AIGameLogic:new(ai)
+    if projectedDrank then logic:setPlayerProperty(ai.player, "drank", projectedDrank) end
     logic:useCard({
       from = ai.player,
       tos = table.simpleClone(targets),

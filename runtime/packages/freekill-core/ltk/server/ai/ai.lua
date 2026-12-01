@@ -110,6 +110,7 @@ function AI:getSelectedCard()
   if not self:isInDashboard() then return nil end
   local handler = self.handler
   if handler.selected_card then return handler.selected_card end
+  if handler.sub_selection_flag then return handler:getUsingCard() end
   if not handler.skill_name then return end
   local skill = Fk.skills[handler.skill_name]
   if not skill:isInstanceOf(ViewAsSkill) then return end
@@ -224,6 +225,7 @@ function AI:validateReply(command, _, reply)
     return false, "illegal_reply"
   end
 
+  if reply.card_objs ~= nil then return reject("unverified_secondary_cards") end
   local handler = self.handler
   if not handler or type(handler.feasible) ~= "function" then
     return reject("missing_handler")

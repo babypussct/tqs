@@ -46,12 +46,15 @@ type CardSkillSurface = {
   kinds: string[];
   sources: CardSkillSource[];
 };
+type RequestOutcome = 'accepted' | 'declined' | 'mandatory';
+type RequestBehaviorCheck = { assertion: string; outcomes: RequestOutcome[] };
+type CardRequestSite = { method: string; source: string; line: number; behaviorChecks: RequestBehaviorCheck[] };
 type CardDecisionSurface = {
   card: string;
   entryPoints: string[];
   skills: CardSkillSurface[];
-  requests: { skill: string; method: string; source: string; line: number }[];
-  sharedRequests: { entryPoint: string; method: string; source: string; line: number }[];
+  requests: (CardRequestSite & { skill: string })[];
+  sharedRequests: (CardRequestSite & { entryPoint: string })[];
 };
 
 export type Prompt4AuditReport = {
@@ -74,7 +77,12 @@ export type Prompt4AuditReport = {
   cards: { name: string; packages: string[]; skill: string; registeredStrategy: boolean; equipment: boolean }[];
   cardDecisions: CardDecisionSurface[];
   relatedSkillCandidates: { id: string; sources: string[]; registered: boolean; strategyTypes: string[] }[];
-  triggerDecisionCandidates: { id: string; customCost: boolean; defaultInvoke: boolean; strategyTypes: string[] }[];
+  damageJudgeEffects: { id: string; event: string; cost: 'custom' | 'invoke' | 'automatic'; source: string;
+    line: number; strategyTypes: string[]; sharedTriggerPolicy: boolean }[];
+  triggerDecisionCandidates: { id: string; customCost: boolean; defaultInvoke: boolean; strategyTypes: string[];
+    sharedInvokePolicy: boolean }[];
+  triggerRequests: { skill: string; event: string; callback: string; method: string; source: string;
+    line: number; handler: string | null }[];
   frequencyEvidence: {
     poolEstimate: {
       denominator: string;
@@ -94,7 +102,9 @@ export type Prompt4AuditReport = {
   failures: string[];
 };
 
-type LuaPrompt4Report = Omit<Prompt4AuditReport, 'generatedAt' | 'mode' | 'packages' | 'frequencyEvidence' | 'pass' | 'failures'> & {
+type LuaPrompt4Report = Omit<Prompt4AuditReport, 'generatedAt' | 'mode' | 'packages' | 'frequencyEvidence' |
+  'pass' | 'failures' | 'triggerRequests'> & {
+  triggerSourceCount: number;
   frequencyEvidence: Prompt4AuditReport['frequencyEvidence'];
 };
 
@@ -161,8 +171,9 @@ local result = {
       note = "Current sanitized evidence records decisions and shapes, not per-skill activation counts.",
     },
   },
-  skills = {}, cards = {}, cardDecisions = {}, relatedSkillCandidates = {}, triggerDecisionCandidates = {},
+  skills = {}, cards = {}, cardDecisions = {}, relatedSkillCandidates = {}, damageJudgeEffects = {}, triggerDecisionCandidates = {},
 }
+local triggerSources = {}
 
 local disabled = Fk.game_mode_disabled["new_heg_mode"] or Util.DummyTable
 for _, packageName in ipairs(disabled) do result.disabledPackages[#result.disabledPackages + 1] = packageName end
@@ -242,12 +253,22 @@ local decisionStrategyNames = {
   ["AI.ViewCardsAndChoiceStrategy"] = true,
 }
 
+local function hasHegemonyActiveProfile(skill)
+  return activeProfiles and skill and activeProfiles.hasProfile(skill.name) and skill:isInstanceOf(ActiveSkill)
+end
+
+local function hasHegemonyViewAsProfile(skill)
+  return viewAsProfiles and skill and viewAsProfiles.hasProfile(skill.name) and skill:isInstanceOf(ViewAsSkill)
+end
+
 local function strategyTypesOf(skill)
   local types = {}
   local skeleton = skill and skill:getSkeleton()
   for class, list in pairs(skeleton and skeleton.ai_strategies or Util.DummyTable) do
     if #list > 0 then types[#types + 1] = className(class) end
   end
+  if hasHegemonyActiveProfile(skill) then table.insertIfNeed(types, "AI.ActiveStrategy") end
+  if hasHegemonyViewAsProfile(skill) then table.insertIfNeed(types, "SmartAI.ViewAsProfile") end
   table.sort(types)
   return types
 end
@@ -397,6 +418,14 @@ local function inspectSkill(record)
       addUnique(record.strategyTypes, strategySeen, name)
     end
   end
+  if hasHegemonyActiveProfile(skill) and not strategySeen["AI.ActiveStrategy"] then
+    addUnique(record.strategyTypes, strategySeen, "AI.ActiveStrategy")
+    hasDecisionStrategy, strategyCount = true, strategyCount + 1
+  end
+  if hasHegemonyViewAsProfile(skill) then
+    addUnique(record.strategyTypes, strategySeen, "SmartAI.ViewAsProfile")
+    hasDecisionStrategy, strategyCount = true, strategyCount + 1
+  end
   record.strategyCount = strategyCount
   local hasDecisionSurface = table.contains(record.surfaces, "decision") or hasDecisionStrategy
   if hasDecisionStrategy then
@@ -488,7 +517,20 @@ for _, id in ipairs(sortedKeys(related)) do
     strategyTypes = strategyTypesOf(Fk.skills[id]),
   })
 end
+local damageJudgeEvents = {
+  [fk.Damaged] = "Damaged",
+  [fk.AskForRetrial] = "AskForRetrial",
+  [fk.StartJudge] = "StartJudge",
+  [fk.FinishRetrial] = "FinishRetrial",
+  [fk.FinishJudge] = "FinishJudge",
+}
 local decisionCandidates = {}
+local eventNames = {}
+for name, value in pairs(fk) do
+  if type(value) == "table" and type(value.name) == "string" and value.name == "fk." .. name then
+    eventNames[value] = name
+  end
+end
 for _, record in ipairs(records) do decisionCandidates[record.id] = true end
 for id in pairs(related) do decisionCandidates[id] = true end
 for _, id in ipairs(sortedKeys(decisionCandidates)) do
@@ -500,8 +542,32 @@ for _, id in ipairs(sortedKeys(decisionCandidates)) do
     for _, effect in ipairs(skeleton.effect_spec_list) do
       local event, attribute, spec = table.unpack(effect, 1, 3)
       if type(event) == "table" then
+        for _, callback in ipairs({"on_cost", "on_use", "on_trigger", "on_refresh"}) do
+          if type(spec[callback]) == "function" then
+            local where = debug.getinfo(spec[callback], "S")
+            table.insert(triggerSources, {
+              skill = id, event = eventNames[event] or event.name or "unknown", callback = callback,
+              source = where.source, first = where.linedefined, last = where.lastlinedefined,
+            })
+          end
+        end
+        local eventName = damageJudgeEvents[event]
+        if eventName and (spec.on_use or spec.on_trigger or spec.on_refresh) then
+          local func = spec.on_cost or spec.on_use or spec.on_trigger or spec.on_refresh
+          local origin = debug.getinfo(func, "S")
+          -- Ganglie overrides on_trigger to call the normal optional cost.
+          local automatic = compulsory or spec.is_delay_effect or (attribute and attribute.is_delay_effect)
+            or (spec.on_trigger and id ~= "hs__ganglie") or not spec.on_use
+          local cost = spec.on_cost and (spec.on_cost == Util.TrueFunc and "automatic" or "custom")
+            or (automatic and "automatic" or "invoke")
+          table.insert(result.damageJudgeEffects, {
+            id = id, event = eventName, cost = cost, source = origin.source,
+            line = origin.linedefined, strategyTypes = strategyTypesOf(skill),
+            sharedTriggerPolicy = triggerProfiles ~= nil and triggerProfiles.hasProfile(id),
+          })
+        end
         if spec.on_cost then customCost = true end
-        if spec.on_use and not spec.on_cost and not spec.on_trigger and not compulsory
+        if spec.on_use and not spec.on_cost and (not spec.on_trigger or id == "hs__ganglie") and not compulsory
             and not spec.is_delay_effect and not (attribute and attribute.is_delay_effect) then
           defaultInvoke = true
         end
@@ -510,17 +576,108 @@ for _, id in ipairs(sortedKeys(decisionCandidates)) do
     if customCost or defaultInvoke then
       table.insert(result.triggerDecisionCandidates, {
         id = id, customCost = customCost, defaultInvoke = defaultInvoke, strategyTypes = strategyTypesOf(skill),
+        sharedInvokePolicy = triggerProfiles ~= nil and triggerProfiles.hasInvokeProfile(id),
       })
     end
   end
 end
+_G.tqsAuditTriggerSources = triggerSources
+result.triggerSourceCount = #triggerSources
 return result
 `;
+
+// Each check names an assertion in the SmartAI Lua behavior matrix.
+function check(assertion: string, ...outcomes: RequestOutcome[]): RequestBehaviorCheck {
+  return { assertion, outcomes };
+}
+
+const CARD_REQUEST_CHECKS: Record<string, Record<string, RequestBehaviorCheck[]>> = {
+  alliance_feast: { 'alliance_feast_skill:askToChoice': [check('feastAndDrowningResolveChoices', 'mandatory')] },
+  amazing_grace: { 'amazing_grace_skill:askToAG': [check('draftAccountsForMissingDefense', 'mandatory')] },
+  await_exhausted: { 'await_exhausted_skill:askToDiscard': [check('remainingAwaitExhausted', 'mandatory')] },
+  blood_seal: { '#blood_seal_skill:askToSkillInvoke': [check('remainingBloodSeal', 'accepted', 'declined')] },
+  dismantlement: { 'dismantlement_skill:askToChooseCard': [check('remainingArmorAndSlash', 'mandatory')] },
+  dragon_phoenix: {
+    '#dragon_phoenix_skill:askToSkillInvoke': [
+      check('dragonPhoenixUsesFaction', 'accepted', 'declined'),
+      check('dragonPhoenixDyingTargetsEnemy', 'accepted', 'declined'),
+    ],
+    '#dragon_phoenix_skill:askToChooseCard': [check('dragonPhoenixDyingTargetsEnemy', 'mandatory')],
+    '#dragon_phoenix_skill:askToDiscard': [check('mandatoryMaterialRequests', 'mandatory')],
+  },
+  fire_attack: {
+    'fire_attack_skill:askToCards': [check('mandatoryMaterialRequests', 'mandatory')],
+    'fire_attack_skill:askToDiscard': [check('fireAttackPaysForEnemyOnly', 'accepted', 'declined')],
+  },
+  ice_sword: { '#ice_sword_skill:askToChooseCard': [check('equipmentTargetsStayInOfferedZones', 'mandatory')] },
+  jade_seal: { '#jade_seal_skill:askToChoosePlayers': [check('knownBothAndJadeSealRequests', 'mandatory')] },
+  known_both: {
+    'known_both_skill:askToChoice': [check('knownBothAndJadeSealRequests', 'mandatory')],
+    'known_both_skill:viewCards': [check('knownBothAndJadeSealRequests', 'mandatory')],
+  },
+  kylin_bow: { '#kylin_bow_skill:askToChooseCard': [check('equipmentTargetsStayInOfferedZones', 'mandatory')] },
+  overbearing: { 'overbearing_skill:askToChoice': [check('overbearingComparesDeputy', 'accepted', 'declined')] },
+  part_ways: { 'part_ways_skill:askToCards': [check('mandatoryMaterialRequests', 'mandatory')] },
+  reveal_intention: { 'reveal_intention_skill:askToChooseCard': [check('remainingEquipTrickBenefits', 'mandatory')] },
+  sa__drowning: { 'sa__drowning_skill:askToChoice': [check('feastAndDrowningResolveChoices', 'mandatory')] },
+  sa__halberd: { '#sa__halberd_skill:askToUseActiveSkill': [check('halberdProtectsExistingAttack', 'accepted', 'declined')] },
+  savage_assault: { 'savage_assault_skill:askToResponse': [check('savageAssaultRespondsOnlyWithSlash', 'accepted', 'declined')] },
+  snatch: { 'snatch_skill:askToChooseCard': [check('selectsHiddenHandWithoutFace', 'mandatory')] },
+  threaten_emperor: { 'threaten_emperor_skill:askToDiscard': [check('paysExtraTurn', 'accepted')] },
+  unworthy_continuation: { 'unworthy_continuation_skill:askToChooseCard': [check('remainingLegalGearOffer', 'mandatory')] },
+  amiantus_robe: { '#amiantus_robe_skill:askToDiscard': [check('remainingAmiantusRobe', 'accepted', 'declined')] },
+  analeptic: { dying: [check('prioritizesWineForSelfRescue', 'accepted')] },
+  archery_attack: { 'archery_attack_skill:askToResponse': [
+    check('multiResponseConservesInsufficientCards', 'declined'),
+    check('responseResourcesRefreshed', 'accepted', 'declined'),
+  ] },
+  axe: { '#axe_skill:askToDiscard': [check('paysAxeToFinishEnemy', 'accepted', 'declined')] },
+  collateral: { 'collateral_skill:askToUseCard': [check('collateralRespectsTargets', 'accepted', 'declined')] },
+  double_swords: { '#double_swords_skill:askToDiscard': [check('remainingDoubleSwords', 'accepted', 'declined')] },
+  duel: { 'duel_skill:askToResponse': [
+    check('duelReservesElementalSlash', 'accepted'),
+    check('multiResponseConservesInsufficientCards', 'accepted', 'declined'),
+    check('remainingSpearPairs', 'accepted', 'declined'),
+  ] },
+  fan: { default_skill_invoke: [check('fanComparesArmorAtInvoke', 'accepted', 'declined')] },
+  heg__nullification: { 'heg__nullification_skill:askToChoice': [
+    check('choosesScopeOfFactionNullification', 'mandatory'),
+  ] },
+  jink: { jink_offset: [
+    check('conservesIncompleteDodgeSet', 'accepted', 'declined'),
+    check('multiDodgePlansResourceAlternatives', 'accepted'),
+  ] },
+  peach: { dying: [check('healsAllyAndDeclinesEnemy', 'accepted', 'declined')] },
+  rob__jink: {
+    jink_offset: [check('dodgeChoiceAccountsForTreasure', 'accepted')],
+    '#rob__jink_skill:askToSkillInvoke': [check('equipmentTargetsStayInOfferedZones', 'accepted', 'declined')],
+    '#rob__jink_skill:askToChooseCard': [check('equipmentTargetsStayInOfferedZones', 'mandatory')],
+  },
+  sa__breastplate: { '#sa__breastplate_skill:askToSkillInvoke': [
+    check('armorSpentOnlyForLethalDamage', 'accepted', 'declined'),
+  ] },
+  slash: { slash_offset: [
+    check('conservesIncompleteDodgeSet', 'accepted', 'declined'),
+    check('multiDodgePlansResourceAlternatives', 'accepted'),
+  ] },
+  triblade: { '#triblade_skill:askToChooseCardsAndPlayers': [check('remainingTriblade', 'accepted', 'declined')] },
+  wooden_ox: { 'wooden_ox_skill:askToChoosePlayers': [check('remainingWoodenOx', 'accepted', 'declined')] },
+  yan_blood_armor: { '#yan_blood_armor_skill:askToDiscard': [check('remainingYanBloodArmor', 'mandatory')] },
+};
+
+const SHARED_REQUEST_CHECKS: Record<string, RequestBehaviorCheck[]> = {
+  equipment_replacement: [check('equipmentReplacementAcrossRegistry', 'mandatory')],
+  slash_offset: [check('slashVariantsGoThroughOffset', 'accepted', 'declined')],
+  trick_offset: [check('tricksGoThroughOffset', 'declined')],
+};
 
 const SHARED_CARD_REQUESTS: Record<string, { file: string; method: string; marker: string }> = {
   slash_offset: { file: 'lua/core/util.lua', method: 'askToUseCard', marker: 'Util.SlashOffsetFunc =' },
   jink_offset: { file: 'lua/core/util.lua', method: 'askToUseCard', marker: 'Util.SlashOffsetFunc =' },
   trick_offset: { file: 'lua/core/util.lua', method: 'askToNullification', marker: 'Util.TrickOffsetFunc =' },
+  default_skill_invoke: {
+    file: 'ltk/core/skill_type/trigger.lua', method: 'askToSkillInvoke', marker: 'function TriggerSkill:cost(',
+  },
   dying: { file: 'standard/aux_skills_dir/game_rule.lua', method: 'askToUseCard', marker: 'fk.AskForPeaches,' },
   equipment_replacement: {
     file: 'ltk/server/events/usecard.lua', method: 'askToChoice', marker: 'useCardData.toPutSlot = room:askToChoice(',
@@ -531,6 +688,10 @@ function linkCardRequests(decisions: CardDecisionSurface[], files: ReadonlyMap<s
   const linesByPath = new Map<string, string[]>();
   const decoder = new TextDecoder();
   for (const decision of decisions) {
+    const behaviorChecks = CARD_REQUEST_CHECKS[decision.card];
+    if (decision.skills.some((skill) => skill.id === '#fan_skill')) {
+      decision.entryPoints.push('default_skill_invoke');
+    }
     decision.sharedRequests = decision.entryPoints.flatMap((entryPoint) => {
       const shared = SHARED_CARD_REQUESTS[entryPoint];
       if (!shared) return [];
@@ -541,7 +702,8 @@ function linkCardRequests(decisions: CardDecisionSurface[], files: ReadonlyMap<s
       linesByPath.set(source, lines);
       const start = lines.findIndex((line) => line.includes(shared.marker));
       const index = start < 0 ? -1 : lines.findIndex((line, i) => i >= start && line.includes(`:${shared.method}(`));
-      return index < 0 ? [] : [{ entryPoint, method: shared.method, source, line: index + 1 }];
+      return index < 0 ? [] : [{ entryPoint, method: shared.method, source, line: index + 1,
+        behaviorChecks: [...(behaviorChecks?.[entryPoint] ?? []), ...(SHARED_REQUEST_CHECKS[entryPoint] ?? [])] }];
     });
     const requests: CardDecisionSurface['requests'] = [];
     const seen = new Set<string>();
@@ -558,7 +720,8 @@ function linkCardRequests(decisions: CardDecisionSurface[], files: ReadonlyMap<s
             const id = `${skill.id}:${key}:${line}:${method}`;
             if (seen.has(id)) continue;
             seen.add(id);
-            requests.push({ skill: skill.id, method, source: key, line });
+            requests.push({ skill: skill.id, method, source: key, line,
+              behaviorChecks: behaviorChecks?.[`${skill.id}:${method}`] ?? [] });
           }
         }
       }
@@ -582,6 +745,69 @@ function assertShape(report: LuaPrompt4Report): string[] {
   return failures;
 }
 
+const triggerHandlers: Record<string, string> = {
+  askToSkillInvoke: 'AskForSkillInvoke',
+  askToUseActiveSkill: 'AskForUseActiveSkill',
+  askToChoosePlayers: 'AskForUseActiveSkill',
+  askToChooseCardsAndPlayers: 'AskForUseActiveSkill',
+  askToChooseToMoveCardInBoard: 'AskForUseActiveSkill',
+  askToCards: 'AskForUseActiveSkill',
+  askToDiscard: 'AskForUseActiveSkill',
+  askToUseVirtualCard: 'AskForUseActiveSkill',
+  askToChoice: 'AskForChoices',
+  askToChoices: 'AskForChoices',
+  askToJointChoice: 'AskForChoices',
+  askToOptions: 'AskForOptions',
+  askToJointOptions: 'AskForOptions',
+  askToArrangeCards: 'AskForArrangeCards',
+  askToGuanxing: 'AskForArrangeCards',
+  askToChooseGeneral: 'AskForGeneral',
+  askToPoxi: 'AskForPoxi',
+  askToChooseCard: 'AskForCardChosen',
+  askToChooseCards: 'AskForPoxi',
+  askToCardsAndChoice: 'AskForCardsAndChoice',
+  askToChooseCardsAndChoice: 'AskForCardsAndChoice',
+  askToJointCards: 'AskForUseActiveSkill',
+  askToUseRealCard: 'AskForUseActiveSkill',
+  askToYiji: 'AskForUseActiveSkill',
+  askToChooseGeneralsAndChoice: 'CustomDialog',
+  askToChooseSkills: 'CustomDialog',
+  askToRevealGenerals: 'AskForChoices',
+  askToCommand: 'AskForChoices',
+  askToUseCard: 'AskForUseCard',
+  askToResponse: 'AskForResponseCard',
+  askToNullification: 'AskForUseCard',
+  askToMoveCardInBoard: 'AskForMoveCardInBoard',
+  askToAG: 'AskForAG',
+};
+
+type TriggerSource = { skill: string; event: string; callback: string; source: string; first: number; last: number };
+
+function triggerRequests(origins: TriggerSource[], files: ReadonlyMap<string, Uint8Array>) {
+  const linesByPath = new Map<string, string[]>();
+  const decoder = new TextDecoder();
+  const seen = new Set<string>();
+  const sites: Prompt4AuditReport['triggerRequests'] = [];
+  for (const origin of origins) {
+    const relative = origin.source.replace(/^@?(?:\.\/)?/u, '');
+    const source = [relative, `packages/freekill-core/${relative}`].find((name) => files.has(name));
+    if (!source || origin.first < 1) continue;
+    const lines = linesByPath.get(source) ?? decoder.decode(files.get(source)).split('\n');
+    linesByPath.set(source, lines);
+    for (let line = origin.first; line <= origin.last; line += 1) {
+      for (const call of (lines[line - 1] ?? '').split('--', 1)[0].matchAll(/[:.](askTo\w+)\s*\(/gu)) {
+        const method = call[1];
+        const key = `${origin.skill}:${origin.event}:${source}:${line}:${method}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        sites.push({ skill: origin.skill, event: origin.event, callback: origin.callback,
+          method, source, line, handler: triggerHandlers[method] ?? null });
+      }
+    }
+  }
+  return sites;
+}
+
 export async function runPrompt4Audit(files: Map<string, Uint8Array> = candidateFiles()): Promise<Prompt4AuditReport> {
   assert.ok(existsSync(UPSTREAM_ROOT), `Missing pinned upstream root: ${UPSTREAM_ROOT}`);
   assert.ok(existsSync(LOCAL_CORE_ROOT), `Missing local core overlay: ${LOCAL_CORE_ROOT}`);
@@ -591,7 +817,16 @@ export async function runPrompt4Audit(files: Map<string, Uint8Array> = candidate
   }});
   try {
     await runtime.start();
-    const audit = literalHegemonyGrants(files) + LUA_PROMPT4_AUDIT;
+    const activeProfiles = files.has('packages/freekill-core/ltk/server/ai/hegemony_active.lua')
+      ? 'local activeProfiles = dofile("packages/freekill-core/ltk/server/ai/hegemony_active.lua")\n'
+      : 'local activeProfiles = nil\n';
+    const viewAsProfiles = files.has('packages/freekill-core/ltk/server/ai/hegemony_view_as.lua')
+      ? 'local viewAsProfiles = dofile("packages/freekill-core/ltk/server/ai/hegemony_view_as.lua")\n'
+      : 'local viewAsProfiles = nil\n';
+    const triggerProfiles = files.has('packages/freekill-core/ltk/server/ai/hegemony_trigger.lua')
+      ? 'local triggerProfiles = dofile("packages/freekill-core/ltk/server/ai/hegemony_trigger.lua")\n'
+      : 'local triggerProfiles = nil\n';
+    const audit = activeProfiles + viewAsProfiles + triggerProfiles + literalHegemonyGrants(files) + LUA_PROMPT4_AUDIT;
     const luaReport = await runtime.eval<LuaPrompt4Report>(`local cardDecisionFirst = nil\n${audit}`);
     luaReport.cardDecisions = [];
     for (let first = 1; first <= luaReport.cards.length; first += 12) {
@@ -600,12 +835,19 @@ export async function runPrompt4Audit(files: Map<string, Uint8Array> = candidate
     }
     linkCardRequests(luaReport.cardDecisions, files);
     const failures = assertShape(luaReport);
+    const { triggerSourceCount, ...report } = luaReport;
+    const triggerSources: TriggerSource[] = [];
+    for (let first = 1; first <= triggerSourceCount; first += 100) {
+      const rows = await runtime.eval<TriggerSource[]>(`return table.slice(tqsAuditTriggerSources, ${first}, ${first + 100})`);
+      triggerSources.push(...rows);
+    }
     const skills = luaReport.skills.map(({ _generalSeen, _packageSeen, ...record }: Prompt4SkillRecord & {
       _generalSeen?: unknown;
       _packageSeen?: unknown;
     }) => record);
     return {
-      ...luaReport,
+      ...report,
+      triggerRequests: triggerRequests(triggerSources, files),
       generatedAt: new Date().toISOString(),
       mode: 'new_heg_mode',
       packages: UPSTREAM_PACKAGE_NAMES.map(packageSpec),
@@ -624,10 +866,16 @@ function printReport(report: Prompt4AuditReport): void {
   console.log(`Card decision surfaces: ${report.cardDecisions.length} registry rows, ` +
     `${report.cardDecisions.reduce((sum, row) => sum + row.requests.length, 0)} direct request call sites, ` +
     `${report.cardDecisions.reduce((sum, row) => sum + row.sharedRequests.length, 0)} links to shared engine requests.`);
+  const requestSites = report.cardDecisions.flatMap((row) => [...row.requests, ...row.sharedRequests]);
+  console.log(`Linked Lua behavior checks: ${requestSites.filter((site) => site.behaviorChecks.length).length} / ${requestSites.length} request entries.`);
   console.log(`Card inventory: ${report.cards.length} names in enabled packs, ` +
     `${report.cards.filter((card) => card.registeredStrategy).length} registered card strategies. ` +
     `Related, attached, equipment and literal grant skills: ${report.relatedSkillCandidates.length}. ` +
     `Trigger decision candidates: ${report.triggerDecisionCandidates.length}.`);
+  console.log(`Trigger request sites: ${report.triggerRequests.length}; ` +
+    `without protocol mapping: ${report.triggerRequests.filter((row) => !row.handler).length}; ` +
+    `default invoke without policy: ${report.triggerDecisionCandidates.filter((row) => row.defaultInvoke &&
+      !row.sharedInvokePolicy && !row.strategyTypes.includes('AI.InvokeStrategy')).length}.`);
   console.log(`Prompt 4 pool: ${report.eligibleGeneralCount} eligible visible generals; ` +
     `${report.poolSkillReferenceCount} deduplicated references / ${report.poolUniqueSkillCount} unique skills`);
   console.log(`Active registry: ${report.activeGeneralCount} generals (${report.activeVisibleGeneralCount} visible); ` +

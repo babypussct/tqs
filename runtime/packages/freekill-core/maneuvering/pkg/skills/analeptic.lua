@@ -95,8 +95,9 @@ function analepticAI:followUpBenefit(ai, consumed)
   end
 
   local prior = ai.mem.analeptic_consumed
-  ai.mem.analeptic_consumed = consumed
-  local bestSlashBenefit = 0
+  local hegemony = ai.isHegemonyAI and ai:isHegemonyAI()
+  if not hegemony then ai.mem.analeptic_consumed = consumed end
+  local bestSlashBenefit, bestBoostedBenefit = 0, 0
   for _, id in ipairs(ai:getEnabledCards()) do
     local card = Fk:getCardById(id)
     if card and card.trueName == "slash" and card.skill then
@@ -107,12 +108,23 @@ function analepticAI:followUpBenefit(ai, consumed)
         if targets and #targets > 0 and benefit and benefit > bestSlashBenefit then
           bestSlashBenefit = benefit
         end
+        if hegemony then
+          ai.mem.analeptic_consumed = consumed
+          local boostedTargets, boosted = slashAI:chooseTargets(ai, 1)
+          ai.mem.analeptic_consumed = prior
+          if boostedTargets and #boostedTargets > 0 and boosted then
+            bestBoostedBenefit = math.max(bestBoostedBenefit, boosted)
+          end
+        end
       end
       ai:unSelectAll()
     end
   end
   ai.mem.analeptic_consumed = prior
 
+  if hegemony then
+    return bestBoostedBenefit - bestSlashBenefit > 25 and bestBoostedBenefit or 0
+  end
   -- Ignore near-zero estimates produced by the generic card-use heuristic.
   -- A genuine attack is worth much more than this threshold.
   return bestSlashBenefit > 25 and bestSlashBenefit + 80 or 0

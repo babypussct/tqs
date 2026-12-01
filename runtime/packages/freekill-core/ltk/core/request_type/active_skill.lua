@@ -518,7 +518,7 @@ function ReqActiveSkill:makeSubCards()
       end
     end
   end
-  if self.sub_cards == nil or not next(self.sub_cards) then return end
+  if self.sub_cards and not next(self.sub_cards) then self.sub_cards = nil end
 end
 
 --- 更新按钮的状态
@@ -530,7 +530,7 @@ function ReqActiveSkill:updateButtons()
     self:makeSubCards() -- 生成二级选择的卡牌
     if self.sub_cards then
       local skill = Fk.skills[self.skill_name] --[[@as ButtonSkill]]
-      if skill and skill.immediate_sub then
+      if ClientInstance and skill and skill.immediate_sub then
         self.change = self.change or {} -- 移除_new/_delete的状态，毕竟马上就要重新收牌堆了
         self.change._new = nil
         self.change._delete = nil
@@ -634,7 +634,9 @@ function ReqActiveSkill:doOKButton()
   if self.sub_selection_flag then
     cardstr.subcards = self.selected_buffer.cards
     reply = {
-      card_objs = self.sub_pendings,
+      card_objs = ClientInstance and self.sub_pendings or table.map(self.sub_pendings, function(card)
+        return cbor.encode(card)
+      end),
       card = cardstr,
       targets = self.selected_targets or {},
       --special_skill = roomScene.getCurrentCardUseMethod(),
@@ -645,23 +647,13 @@ function ReqActiveSkill:doOKButton()
     end
   else
     if skill.sub_data then
+      self:makeSubCards()
+      if not self.sub_cards then return end
       self.selected_buffer = {
         cards = table.simpleClone(self.pendings),
         targets = table.simpleClone(self.selected_targets),
-        interaction = skill and skill.interaction and skill.interaction.data,
+        interaction = skill.interaction and skill.interaction.data,
       }
-      local sub = skill.sub_data
-      if type(sub) == "function" then
-        self.sub_cards = sub(skill, self.player, self.pendings, skill.interaction and skill.interaction.data)
-      else
-        self.sub_cards = {}
-        for _, card_name in ipairs(sub) do
-          if Fk.all_card_types[card_name] ~= nil then
-            table.insertIfNeed(self.sub_cards, Fk:cloneCard(card_name))
-          end
-        end
-      end
-      table.forEach(self.sub_cards, function(c) Fk:currentRoom():getVirtCardId(c) end)
       self.sub_selection_flag = true
       self:setup(true) -- 需复原
     else

@@ -51,13 +51,63 @@ test('Prompt 4 inventory uses the real new_heg_mode pool and records pool-vs-mat
     assert.ok(report.cardDecisions.find((row) => row.card === card)?.sharedRequests
       .some((row) => row.method === method && row.line > 0), `shared ${card} ${method}`);
   }
+  assert.equal(report.cardDecisions.filter((row) => row.sharedRequests.some((request) =>
+    request.entryPoint === 'equipment_replacement' &&
+      request.behaviorChecks.some((check) => check.assertion === 'equipmentReplacementAcrossRegistry'))).length, 44);
+  const fanInvoke = report.cardDecisions.find((row) => row.card === 'fan')?.sharedRequests
+    .find((request) => request.entryPoint === 'default_skill_invoke');
+  assert.deepEqual(fanInvoke?.behaviorChecks, [
+    { assertion: 'fanComparesArmorAtInvoke', outcomes: ['accepted', 'declined'] },
+  ]);
+  const duelResponse = report.cardDecisions.find((row) => row.card === 'duel')?.requests
+    .find((request) => request.method === 'askToResponse');
+  assert.ok(duelResponse?.behaviorChecks.some((check) => check.assertion === 'remainingSpearPairs'));
+  const unverified = report.cardDecisions.flatMap((row) => [...row.requests, ...row.sharedRequests]
+    .filter((site) => site.behaviorChecks.length === 0)
+    .map((site) => `${row.card} ${site.method} ${site.source}:${site.line}`));
+  assert.deepEqual(unverified, [], 'Every request entry must have behavior evidence');
+  const matrix = fs.readFileSync(path.resolve(process.cwd(), 'scripts/smart-ai-response.test.ts'), 'utf8');
+  for (const decision of report.cardDecisions) {
+    for (const site of [...decision.requests, ...decision.sharedRequests]) {
+      for (const { assertion } of site.behaviorChecks) {
+        assert.ok(matrix.includes(`        ${assertion} =`), assertion);
+      }
+    }
+  }
   assert.deepEqual(report.cards.filter((card) => !card.registeredStrategy), []);
   assert.ok(report.relatedSkillCandidates.some((row) => row.id === 'yongjue' && row.registered));
   assert.ok(report.relatedSkillCandidates.some((row) => row.sources.some((source) => source.startsWith('card:'))));
   assert.ok(report.triggerDecisionCandidates.some((row) => row.id === 'hengjiang' && row.customCost));
+  const triggerEffects = report.damageJudgeEffects;
+  assert.ok(triggerEffects.length >= 45);
+  for (const [id, event, cost] of [
+    ['hs__yiji', 'Damaged', 'invoke'], ['hs__ganglie', 'Damaged', 'invoke'],
+    ['tiandu', 'FinishJudge', 'invoke'], ['ex__guicai', 'AskForRetrial', 'custom'],
+    ['guidao', 'AskForRetrial', 'custom'],
+  ]) {
+    assert.ok(triggerEffects.some((row) => row.id === id && row.event === event &&
+      row.cost === cost && row.sharedTriggerPolicy && row.line > 0), id);
+  }
+  assert.deepEqual(triggerEffects.filter((row) => row.cost !== 'automatic' &&
+    !row.sharedTriggerPolicy && !row.strategyTypes.includes('AI.InvokeStrategy')), []);
+  assert.ok(report.triggerRequests.length >= 419);
+  assert.deepEqual(report.triggerRequests.filter((site) => !site.handler), []);
+  assert.deepEqual(report.triggerDecisionCandidates.filter((row) => row.defaultInvoke &&
+    !row.sharedInvokePolicy && !row.strategyTypes.includes('AI.InvokeStrategy')).map((row) => row.id), []);
+  for (const [skill, event, handler] of [
+    ['hs__tianxiang', 'DetermineDamageInflicted', 'AskForUseActiveSkill'],
+    ['hs__shensu', 'EventPhaseChanging', 'AskForUseActiveSkill'],
+    ['hs__xunxun', 'EventPhaseStart', 'AskForArrangeCards'],
+    ['hs__tieqi', 'TargetSpecified', 'CustomDialog'],
+  ]) {
+    assert.ok(report.triggerRequests.some((site) => site.skill === skill && site.event === event &&
+      site.handler === handler && site.line > 0), skill);
+  }
   assert.equal(report.frequencyEvidence.observedMatches.skillActivationCountsAvailable, false);
   assert.equal(report.frequencyEvidence.observedMatches.samples, 0);
   assert.equal(report.backlog.length, report.defaultHandlerSkillCount);
+  assert.equal(report.aiHandlerSkillCount, report.decisionSkillCount);
+  assert.equal(report.defaultHandlerSkillCount, 0);
   assert.deepEqual(report.backlog.map((row) => row.order),
     Array.from({ length: report.backlog.length }, (_, index) => index + 1));
   for (const id of ['duanxie', 'fenxun']) {
@@ -65,6 +115,21 @@ test('Prompt 4 inventory uses the real new_heg_mode pool and records pool-vs-mat
   }
   assert.ok(report.backlog.every((row) => row.observedMatchFrequency === null));
 
+  const groupedSkills = ['hs__chuli', 'ld__paiyi', 'ld__qingyin', 'ld__xingzhao', 'ld__zhuwei',
+    'm_heg__qiangxi', 'ofl_heg__jianji', 'ol_heg__sanchen', 'ol_heg__zhuanzheng', 'ty_heg__boyan', 'zaoyun'];
+  for (const name of groupedSkills) {
+    assert.notEqual(baseline.skills.find((skill) => skill.id === name)?.handlerKind, 'ai_handler', name);
+    const candidate = report.skills.find((skill) => skill.id === name);
+    assert.equal(candidate?.handlerKind, 'ai_handler', name);
+    assert.ok(candidate?.strategyTypes.includes('AI.ActiveStrategy'), name);
+  }
+  const viewAsSkills = ['guose', 'guishu', 'hs__duanliang', 'hs__shuangxiong', 'ld__jixi',
+    'qingguo', 'weijing', 'heg__yinsha', 'heg__bingxin', 'm_heg__miewu'];
+  for (const name of viewAsSkills) {
+    const candidate = report.skills.find((skill) => skill.id === name);
+    assert.equal(candidate?.handlerKind, 'ai_handler', name);
+    assert.ok(candidate?.strategyTypes.includes('SmartAI.ViewAsProfile'), name);
+  }
   const group = report.priority.filter((row) => row.status === 'group_1');
   assert.equal(group.length, 6);
   for (const id of ['shangyi', 'tianyi', 'tiaoxin', 'hs__zhiheng', 'hs__kurou', 'hs__qiangxi']) {

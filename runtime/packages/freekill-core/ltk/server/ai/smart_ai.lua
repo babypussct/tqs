@@ -15,6 +15,10 @@ local AI = require "ltk.server.ai.strategies"
 local FactionInference = require "ltk.server.ai.faction_inference"
 local GeneralPair = require "ltk.server.ai.general_pair"
 local Equipment = require "ltk.server.ai.equipment"
+local HegemonyActive = require "ltk.server.ai.hegemony_active"
+local HegemonyViewAs = require "ltk.server.ai.hegemony_view_as"
+local HegemonyTrigger = require "ltk.server.ai.hegemony_trigger"
+local HegemonyRequests = require "ltk.server.ai.hegemony_requests"
 
 -- QA-only baseline switch for Prompt 4 A/B probes. It is deliberately
 -- server-config gated and leaves the default candidate behavior unchanged;
@@ -163,12 +167,32 @@ end
 
 function SmartAI:makeReply()
   self.mem = setmetatable({}, { __mode = "k" })
-  return TrustAI.makeReply(self)
+  local costSkill = self.room and self.room.current_cost_skill
+  if not costSkill or not self:isHegemonyAI() then
+    self.acceptedTriggerCost = nil
+    return TrustAI.makeReply(self)
+  end
+  local logic = self.room.logic
+  local event = logic and logic.getCurrentEvent and logic:getCurrentEvent()
+  local reply = TrustAI.makeReply(self)
+  self.acceptedTriggerCost = nil
+  -- The engine asks a second time before a successful custom cost reveals
+  -- a hidden general. Carry only the immediately preceding accepted choice.
+  local selected = type(reply) == "table" and next(reply) ~= nil and
+    not table.contains(reply, "Cancel") and reply.choice ~= "Cancel"
+  if event and (reply == "1" or selected) then
+    self.acceptedTriggerCost = { skill = costSkill, event = event }
+  end
+  return reply
 end
 
 -- The initial Hegemony CustomDialog is the only CustomDialog we handle.
 -- Unknown mini-games and post-game general dialogs retain server fallback.
 function SmartAI:handleCustomDialog(data)
+  if self:isHegemonyAI() then
+    local utilityReply = HegemonyRequests.utilityDialog(data)
+    if utilityReply ~= nil then return utilityReply end
+  end
   local reply = GeneralPair.choose(data)
   if not reply then
     self:markFallback('no_decision')
@@ -296,7 +320,13 @@ function SmartAI:findStrategyOfSkill(tp, skill_name)
       break
     end
   end
-  if not ret then return nil end
+  if not ret then
+    if tp == AI.ActiveStrategy and HegemonyActive.hasProfile(skill_name) and not prompt4BaselineEnabled() and
+        self:isHegemonyAI() and skill:isInstanceOf(ActiveSkill) then
+      return HegemonyActive.getStrategy(skill_name, AI.newActiveStrategy)
+    end
+    return nil
+  end
 
   if ret._resolved then return ret end
 
@@ -379,6 +409,13 @@ function SmartAI:handleAskForUseActiveSkill()
   end
   local name = self.handler.skill_name
   self._ai_metric_skill = name
+  if self:isHegemonyAI() then
+    if name == "choose_players_to_move_card_in_board" then
+      return self:chooseBoardMovePair(self.data[4])
+    end
+    local reply = HegemonyTrigger.dashboard(self, name, self.data[4], self.data[2])
+    if reply ~= nil then return reply end
+  end
 
   -- Pindian requests use the generic choose_cards_skill dashboard rather than
   -- a registered skill name.  Select the BOT's highest public hand card here;
@@ -403,6 +440,18 @@ function SmartAI:handleAskForUseActiveSkill()
     return ""
   end
 
+  if name == "choose_cards_skill" and self:isHegemonyAI() and self.data[2] == "#ld__aocai-choose" then
+    local cards = self:getEnabledCards()
+    self:sortCards(cards, "keep_value")
+    for _, id in ipairs(cards) do
+      self:selectCard(id, true)
+      local reply = self:doOKButton()
+      if reply ~= "" then return reply end
+      self:selectCard(id, false)
+    end
+    return ""
+  end
+
   if name == "virtual_viewas" then
     local reply = self:tryOfferedVirtualCard()
     if reply then return reply end
@@ -416,6 +465,10 @@ function SmartAI:handleAskForUseActiveSkill()
     ai = self:findStrategyOfSkill(AI.ActiveStrategy, name)
   end
   if not ai then
+    if self:isHegemonyAI() then
+      local reply = HegemonyTrigger.mandatoryDashboard(self, name, self.data[4])
+      if reply and reply ~= "" then return reply end
+    end
     markFallback(self, "no_strategy")
     return ""
   end
@@ -430,6 +483,16 @@ function SmartAI:handleAskForUseActiveSkill()
       self:unSelectAll()
       ret, real_val = dashboardStrategy:makeReply(self)
     end
+  end
+  -- A parent trigger can supply the strategy for a different active dashboard.
+  -- The reply identifies the skill the request actually selected.
+  if ai.skill_name ~= name and type(ret) == "table" and type(ret.card) == "table" and
+      type(ret.card.skill) == "string" and ret.card.skill == ai.skill_name then
+    ret.card.skill = name
+  end
+  if (not ret or ret == "") and self:isHegemonyAI() then
+    local reply = HegemonyTrigger.mandatoryDashboard(self, name, self.data[4])
+    if reply and reply ~= "" then return reply end
   end
   if self._debug then
     verbose(1, "%s: result_type=%s value_type=%s", _dbg_skill, type(ret), type(real_val))
@@ -463,12 +526,51 @@ function SmartAI:initIntentionScore()
   self.mem.intentionScore = {}
 end
 
--- Walk dashboard-enabled selections only. Ordinary card-name and combo
--- interactions expose explicit choices; multi-stage skills need their own AI.
+local ActiveRequest = require "ltk.core.request_type.active_skill"
+
+local function leaveSecondarySelection(ai)
+  local handler = ai.handler
+  local buffer = handler.selected_buffer
+  ActiveRequest.doCancelButton(handler)
+  handler:setupInteraction()
+  if buffer.interaction ~= nil then
+    handler:update("Interaction", "1", "click", buffer.interaction)
+  end
+  for _, id in ipairs(buffer.cards) do
+    if table.contains(ai:getEnabledCards(), id) then ai:selectCard(id, true) end
+  end
+  for _, id in ipairs(buffer.targets) do
+    local target = safePlayerById(ai.room, id)
+    if target and table.contains(ai:getEnabledTargets(), target) then ai:selectTarget(target, true) end
+  end
+end
+
+local function finishViewAs(ai, targets)
+  for _, target in ipairs(targets) do
+    if not table.contains(ai:getSelectedTargets(), target) then
+      if not table.contains(ai:getEnabledTargets(), target) then return end
+      ai:selectTarget(target, true)
+    end
+  end
+  if not ai:okButtonEnabled() then return end
+  local reply = ai.handler:doOKButton()
+  if reply and ai.handler.sub_selection_flag then
+    ai.mem.secondaryReplies = ai.mem.secondaryReplies or {}
+    ai.mem.secondaryReplies[reply] = true
+  end
+  return reply
+end
+
+-- Walk only the enabled choices in each dashboard stage.
+local function isViewAsMenu(name, spec)
+  return spec and (spec.type == "cardname" or spec.type == "combo" or
+    (spec.type == "custom" and name == "ld__yigui"))
+end
+
 local function visitViewAsCards(ai, name, visit)
   local handler, skill = ai.handler, Fk.skills[name]
   if type(handler.getUsingCard) ~= "function" or not skill or not skill:isInstanceOf(ViewAsSkill)
-      or skill.sub_data or skill.click_count or not ai:isHegemonyAI() then return end
+      or skill.click_count or not ai:isHegemonyAI() then return end
   local interaction = skill.interaction
   local previous, previousSpec
   if interaction then previous, previousSpec = interaction.data, interaction.spec end
@@ -480,10 +582,35 @@ local function visitViewAsCards(ai, name, visit)
   local budget
   local function visitCurrentCard()
     local card = handler:getUsingCard()
-    if card then return visit(card, interaction and interaction.data) end
+    if card then
+      local buffer = handler.sub_selection_flag and handler.selected_buffer
+      return visit(card, interaction and interaction.data, buffer and buffer.cards or ai:getSelectedCards())
+    end
+  end
+  local function visitSecondary()
+    budget = budget - 1
+    local result = visitCurrentCard()
+    if result then return result end
+    local choices = ai:getEnabledCards()
+    table.sort(choices)
+    for _, id in ipairs(choices) do
+      if budget <= 0 then break end
+      ai:selectCard(id, true)
+      result = visitSecondary()
+      if result then return result end
+      ai:selectCard(id, false)
+    end
   end
   local function search()
     budget = budget - 1
+    if skill.sub_data and ai:okButtonEnabled() and budget > 0 then
+      handler:doOKButton()
+      if handler.sub_selection_flag then
+        local result = visitSecondary()
+        leaveSecondarySelection(ai)
+        if result then return result end
+      end
+    end
     if hasVirtualMenu then
       local filter = extra.card_filter
       if #ai:getSelectedCards() >= filter.n[1] then
@@ -497,7 +624,7 @@ local function visitViewAsCards(ai, name, visit)
         interaction.data = nil
         handler:initiateTargets()
       end
-    else
+    elseif not skill.sub_data then
       local result = visitCurrentCard()
       if result then return result end
     end
@@ -515,7 +642,7 @@ local function visitViewAsCards(ai, name, visit)
   if interaction and not extra then
     local item = handler.scene:getAllItems("Interaction")["1"]
     local spec = item and item.spec
-    if spec and (spec.type == "cardname" or spec.type == "combo") and type(spec.choices) == "table" then
+    if isViewAsMenu(name, spec) and type(spec.choices) == "table" then
       local perChoice = math.max(1, math.min(32, 96 // math.max(#spec.choices, 1)))
       for index, choice in ipairs(spec.choices) do
         if index > 96 then break end
@@ -544,35 +671,33 @@ function SmartAI:tryOfferedVirtualCard()
       type(extra.card_filter.n) ~= "table" or
       (extra.fix_user and extra.fix_user ~= self.player.id) then return end
   local best, bestValue = nil, handler.cancelable and 0 or -math.huge
-  visitViewAsCards(self, handler.skill_name, function(card, interaction)
+  visitViewAsCards(self, handler.skill_name, function(card, _, subcards)
     local cardSkill = card:getSkill(self.player)
     local strategy = cardSkill and self:findStrategyOfSkill(AI.CardSkillStrategy, cardSkill.name)
     if not strategy then return end
     local targets, value = strategy:chooseTargets(self)
     self:unSelectAllTargets()
     if not targets or value == nil or value == -100000 then return end
-    local subcards = self:getSelectedCards()
     if not extra.card_filter.fake_subcards then
       for _, id in ipairs(subcards) do value = value - 12 * self:getCardValue(id) end
     end
     if value > bestValue then
-      bestValue = value
-      best = {
-        card = { skill = handler.skill_name, subcards = subcards },
-        targets = table.map(targets, Util.IdMapper),
-        interaction_data = interaction,
-      }
+      local reply = finishViewAs(self, targets)
+      self:unSelectAllTargets()
+      if reply then best, bestValue = reply, value end
     end
   end)
+  if best then self._last_ai_reply = best end
   return best
 end
 
 local function replayViewAsCandidate(ai, name, reply)
   local skill = Fk.skills[name]
   if not ai:isHegemonyAI() or not skill or not skill:isInstanceOf(ViewAsSkill)
-      or skill.sub_data or skill.click_count then return reply end
+      or skill.click_count then return reply end
   if reply.card.skill ~= name then return end
   if reply.targets ~= nil and type(reply.targets) ~= "table" then return end
+  if not skill.sub_data and reply.card_objs ~= nil then return end
   local interaction = skill.interaction
   local previous, previousSpec
   if interaction then previous, previousSpec = interaction.data, interaction.spec end
@@ -585,7 +710,7 @@ local function replayViewAsCandidate(ai, name, reply)
     if interaction then
       local item = ai.handler.scene:getAllItems("Interaction")["1"]
       local spec = item and item.spec
-      if not spec or (spec.type ~= "combo" and spec.type ~= "cardname") then
+      if not isViewAsMenu(name, spec) then
         return ai:validateReply(ai.command, ai.data, reply) and reply or nil
       end
       if not table.contains(spec.choices or Util.DummyTable, reply.interaction_data) then return end
@@ -595,14 +720,42 @@ local function replayViewAsCandidate(ai, name, reply)
       if not table.contains(ai:getEnabledCards(), id) then return end
       ai:selectCard(id, true)
     end
+    if skill.sub_data then
+      if type(reply.card_objs) ~= "table" or not ai:okButtonEnabled() then return end
+      ai.handler:doOKButton()
+      if not ai.handler.sub_selection_flag then return end
+      for _, encoded in ipairs(reply.card_objs) do
+        local ok, desired = pcall(function()
+          return type(encoded) == "string" and cbor.decode(encoded) or encoded
+        end)
+        if not ok or not desired or not (type(desired) == "table" and desired.isInstanceOf and
+            desired:isInstanceOf(Card)) then return end
+        -- The menu is regenerated on confirmation. Compare the card payload
+        -- with its new instance ID, and select only from this handler's menu.
+        local id = table.find(ai:getEnabledCards(), function(cid)
+          local offered = table.find(ai.handler.sub_cards, function(card)
+            return Fk:currentRoom():getVirtCardId(card) == cid
+          end)
+          local oldId = desired.virt_id
+          desired.virt_id = offered.virt_id
+          local matches = cbor.encode(desired) == cbor.encode(offered)
+          desired.virt_id = oldId
+          return matches
+        end)
+        if not id then return end
+        ai:selectCard(id, true)
+      end
+    end
+    local targets = {}
     for _, id in ipairs(reply.targets or Util.DummyTable) do
       local target = safePlayerById(ai.room, id)
-      if not target or not table.contains(ai:getEnabledTargets(), target) then return end
-      ai:selectTarget(target, true)
+      if not target then return end
+      table.insert(targets, target)
     end
-    if ai:okButtonEnabled() then return ai.handler:doOKButton() end
+    return finishViewAs(ai, targets)
   end
   local canonical = replay()
+  if ai.handler.sub_selection_flag then leaveSecondarySelection(ai) end
   ai:unSelectAll()
   if interaction then interaction.data, interaction.spec = previous, previousSpec end
   return canonical
@@ -700,24 +853,18 @@ function SmartAI:handlePlayCard()
 
   table.sort(view_as)
   for _, name in ipairs(view_as) do
-    visitViewAsCards(self, name, function(card, interaction)
+    visitViewAsCards(self, name, function(card, _, subcards)
       local cardSkill = card:getSkill(self.player)
       local strategy = cardSkill and self:findStrategyOfSkill(AI.CardSkillStrategy, cardSkill.name)
       if not strategy then return end
-      local subcards = self:getSelectedCards()
       local targets, value = strategy:chooseTargets(self)
       self:unSelectAllTargets()
       if type(value) ~= "number" then return end
-      for _, id in ipairs(subcards) do value = value - 12 * self:getCardValue(id) end
-      -- Reserve limited-use and reveal opportunities when there is no clear gain.
-      value = value - 35
+      value = value - HegemonyViewAs.cost(self, name, card, subcards)
       if value > math.max(best_val, 0) then
-        best_ret = {
-          card = { skill = name, subcards = subcards },
-          targets = table.map(targets, Util.IdMapper),
-          interaction_data = interaction,
-        }
-        best_val, best_skill = value, name
+        local reply = finishViewAs(self, targets)
+        self:unSelectAllTargets()
+        if reply then best_ret, best_val, best_skill = reply, value, name end
       end
     end)
   end
@@ -744,6 +891,7 @@ function SmartAI:handlePlayCard()
   end
 
   if best_val >= 0 and best_ret ~= "" then
+    if self.mem and self.mem.secondaryReplies and self.mem.secondaryReplies[best_ret] then self._last_ai_reply = best_ret end
     self._ai_metric_skill = best_skill or self._ai_metric_skill
     recordPrompt4StrategyIssues(self, invalidStrategySkills, true)
     if self._debug then
@@ -796,7 +944,8 @@ function SmartAI:handleAskForCardChosen(data)
   end
   if self:isHegemonyAI() then
     if type(card_data) == "string" and type(target) == "table" then
-      local id = self:chooseBoardCard(target, card_data, reason == "snatch_skill")
+      local obtain = reason == "snatch_skill" or reason == "fankui" or reason == "ld__simazhao__fankui"
+      local id = self:chooseBoardCard(target, card_data, obtain)
       if id then return id end
     elseif reason == "#rob__jink_skill" or reason == "#kylin_bow_skill" or
         reason == "unworthy_continuation_skill" or reason == "reveal_intention_skill" then
@@ -833,23 +982,28 @@ end
 local function armorRemovalFollowUp(ai, target, armorId)
   local actor = ai.player
   if ai.room.current ~= actor or actor.phase ~= Player.Play or not ai:isEnemy(target) then return 0 end
-  local seen, gain = {}, 0
+  local seen, bestImmediate, bestAfter = {}, 0, 0
   for _, id in ipairs(actor:getCardIds("h")) do
     local slash = Fk:getCardById(id)
-    if slash.trueName == "slash" and not seen[slash.name .. ":" .. slash.color] and
-        actor:canUse(slash) and actor:canUseTo(slash, target) then
-      seen[slash.name .. ":" .. slash.color] = true
-      local function score(remove)
-        return ai:getBenefitOfEvents(function(logic)
-          if remove then logic.removedEquipment[target] = armorId end
-          logic:useCard{from = actor, tos = {target}, card = slash}
-        end)
+    local key = slash.name .. ":" .. slash.color
+    if slash.trueName == "slash" and not seen[key] and actor:canUse(slash) then
+      seen[key] = true
+      for _, victim in ipairs(ai.room.alive_players) do
+        if ai:isEnemy(victim) and actor:canUseTo(slash, victim) then
+          local before = ai:getBenefitOfEvents(function(logic)
+            logic:useCard{from = actor, tos = {victim}, card = slash}
+          end)
+          bestImmediate = math.max(bestImmediate, before)
+          local after = ai:getBenefitOfEvents(function(logic)
+            logic.removedEquipment[armorId] = true
+            logic:useCard{from = actor, tos = {victim}, card = slash}
+          end)
+          bestAfter = math.max(bestAfter, after)
+        end
       end
-      local before, after = score(false), score(true)
-      if after > 0 then gain = math.max(gain, after - math.max(0, before)) end
     end
   end
-  return math.min(150, gain)
+  return math.min(150, math.max(0, bestAfter - bestImmediate))
 end
 
 function SmartAI:chooseBoardCard(target, areas, obtain)
@@ -952,6 +1106,7 @@ local function tryActiveSkillStrategies(self, explicit_names)
     end
   end
 
+  if self.mem and self.mem.secondaryReplies and self.mem.secondaryReplies[best_reply] then self._last_ai_reply = best_reply end
   return best_reply
 end
 
@@ -962,6 +1117,17 @@ function SmartAI:handleAskForSkillInvoke(data)
   end
   local skillName, prompt = data[1], data[2]
   self._ai_metric_skill = skillName
+  if self:isHegemonyAI() then
+    local accepted = self.acceptedTriggerCost
+    local costSkill = self.room.current_cost_skill
+    if accepted and (prompt == nil or prompt == "") and costSkill == accepted.skill and
+        costSkill.name == skillName and self.room.logic:getCurrentEvent() == accepted.event and
+        self.player:isFakeSkill(costSkill) then
+      return "1"
+    end
+    local invoke = HegemonyTrigger.invoke(self, skillName, prompt)
+    if invoke ~= nil then return invoke and "1" or "" end
+  end
   local ai = self:findStrategyOfSkill(AI.InvokeStrategy, skillName)
   if ai then
     if self._debug then
@@ -989,6 +1155,10 @@ function SmartAI:handleAskForChoice(data)
     return ""
   end
   self._ai_metric_skill = skillName
+  if self:isHegemonyAI() then
+    local choice = HegemonyTrigger.choice(self, skillName, choices, prompt)
+    if choice then return choice end
+  end
   if skillName == "replace_equip" and self:isHegemonyAI() then
     local choice = Equipment.chooseReplacement(self, choices)
     if choice then return choice end
@@ -997,6 +1167,10 @@ function SmartAI:handleAskForChoice(data)
   local card = Fk.all_card_types[skillName]
   if not ai and card and card.skill then
     ai = self:findStrategyOfSkill(AI.ChoiceStrategy, card.skill.name)
+  end
+  if not ai and self:isHegemonyAI() then
+    local choice = HegemonyActive.choose(self, skillName, choices)
+    if choice then return choice end
   end
   if ai then
     if self._debug then
@@ -1015,6 +1189,31 @@ function SmartAI:handleAskForChoice(data)
     markFallback(self, "no_strategy")
     return choices[1]
   end
+end
+
+function SmartAI:handleAskForPoxi(data)
+  if self:isHegemonyAI() then
+    local reply = HegemonyTrigger.poxi(self, data)
+    if reply == nil then reply = HegemonyRequests.choosePoxi(self, data) end
+    if reply ~= nil then
+      self._ai_metric_skill = data.type
+      return reply
+    end
+  end
+  markFallback(self, "unsupported_command")
+  return ""
+end
+
+function SmartAI:handleAskForArrangeCards(data)
+  if self:isHegemonyAI() then return HegemonyRequests.arrange(self, data) end
+  markFallback(self, "unsupported_command")
+  return ""
+end
+
+function SmartAI:handleAskForGeneral(data)
+  if self:isHegemonyAI() then return HegemonyRequests.chooseGenerals(data) end
+  markFallback(self, "unsupported_command")
+  return ""
 end
 
 -- Multi-choice requests use a different wire shape from AskForChoice.  Keep
@@ -1036,9 +1235,28 @@ local function replyToSelectionList(ai, data)
 
   if min_num == 1 and max_num == 1 and type(data[5]) == "string" and
     data[5] ~= "" then
-    local strategy = ai:findStrategyOfSkill(AI.ChoiceStrategy, data[5])
-    if strategy then
-      local candidate = strategy:makeReply(ai)
+    local skillName, prompt = data[5], data[6]
+    local hegemony = ai:isHegemonyAI()
+    if hegemony then
+      local choice = skillName == "replace_equip" and Equipment.chooseReplacement(ai, choices) or
+        HegemonyTrigger.choice(ai, skillName, choices, prompt)
+      if choice then
+        ai._ai_metric_skill = skillName
+        return { choice }
+      end
+    end
+    local original = ai.data
+    ai.data = { choices, data[2], skillName, prompt }
+    local ok, candidate, found = pcall(function()
+      local strategy = ai:findStrategyOfSkill(AI.ChoiceStrategy, skillName)
+      local card = Fk.all_card_types[skillName]
+      if not strategy and card and card.skill then
+        strategy = ai:findStrategyOfSkill(AI.ChoiceStrategy, card.skill.name)
+      end
+      if strategy then return strategy:makeReply(ai), true end
+    end)
+    ai.data = original
+    if ok and found then
       if type(candidate) == "table" and #candidate == 1 then candidate = candidate[1] end
       if type(candidate) == "string" then
         for _, choice in ipairs(choices) do
@@ -1046,6 +1264,12 @@ local function replyToSelectionList(ai, data)
         end
       end
       markFallback(ai, "invalid_strategy_reply")
+    elseif not ok then
+      markFallback(ai, "invalid_strategy_reply")
+    end
+    if hegemony then
+      local choice = HegemonyActive.choose(ai, skillName, choices)
+      if choice then return { choice } end
     end
   end
 
@@ -1116,6 +1340,47 @@ end
 
 -- Each position is paired with a card by its index in the native payload.
 -- The base validator checks that pairing again before handing it to Room.
+function SmartAI:scoreBoardMove(from, to, id)
+  local card = from:getVirtualEquip(id) or safeCardById(id)
+  if not card then return 0 end
+  if card.type == Card.TypeEquip then
+    local gain = Equipment.publicValue(card, to, false)
+    if card.name == "wooden_ox" then gain = gain + 45 * #from:getPile("$sa_carriage") end
+    return gain * self:getFactionAttitude(to) - Equipment.publicLoss(card, from) * self:getFactionAttitude(from)
+  end
+  if card.sub_type == Card.SubtypeDelayedTrick then
+    local loss = AIGameLogic.delayedTrickPressure(card, from) * self:getFactionAttitude(from)
+    if AIGameLogic.trickProtection(card, to) then return loss end
+    return loss - AIGameLogic.delayedTrickPressure(card, to) * self:getFactionAttitude(to)
+  end
+  return 0
+end
+
+function SmartAI:chooseBoardMovePair(extra)
+  if type(extra) ~= "table" then return "" end
+  local sources = self:getEnabledTargets()
+  table.sort(sources, function(a, b) return a.id < b.id end)
+  local bestFrom, bestTo, bestValue
+  for _, from in ipairs(sources) do
+    self:selectTarget(from, true)
+    local targets = self:getEnabledTargets()
+    table.sort(targets, function(a, b) return a.id < b.id end)
+    for _, to in ipairs(targets) do
+      for _, id in ipairs(from:getCardIds(extra.flag or "ej")) do
+        if not table.contains(extra.excludeIds or {}, id) and from:canMoveCardInBoardTo(to, id) then
+          local score = self:scoreBoardMove(from, to, id)
+          if not bestFrom or score > bestValue then bestFrom, bestTo, bestValue = from, to, score end
+        end
+      end
+    end
+    self:selectTarget(from, false)
+  end
+  if not bestFrom or (self.data[3] and bestValue <= 0) then return "" end
+  self:selectTarget(bestFrom, true)
+  self:selectTarget(bestTo, true)
+  return self:doOKButton()
+end
+
 function SmartAI:handleAskForMoveCardInBoard(data)
   if type(data) ~= "table" or type(data.cards) ~= "table" or
     type(data.cardsPosition) ~= "table" or
@@ -1135,20 +1400,7 @@ function SmartAI:handleAskForMoveCardInBoard(data)
       local from, to = players[pos + 1], players[2 - pos]
       local score = 0
       if from and to and type(from.getVirtualEquip) == "function" then
-        local card = from:getVirtualEquip(id) or safeCardById(id)
-        if card and card.type == Card.TypeEquip then
-          local gain = Equipment.publicValue(card, to, false)
-          if card.name == "wooden_ox" then
-            gain = gain + 45 * #from:getPile("$sa_carriage")
-          end
-          score = gain * self:getFactionAttitude(to)
-            - Equipment.publicLoss(card, from) * self:getFactionAttitude(from)
-        elseif card and card.sub_type == Card.SubtypeDelayedTrick then
-          score = AIGameLogic.delayedTrickPressure(card, from) * self:getFactionAttitude(from)
-          if not AIGameLogic.trickProtection(card, to) then
-            score = score - AIGameLogic.delayedTrickPressure(card, to) * self:getFactionAttitude(to)
-          end
-        end
+        score = self:scoreBoardMove(from, to, id)
       end
       if not best or score > bestScore then
         best, bestScore = { cardId = id, pos = pos }, score
@@ -1158,17 +1410,21 @@ function SmartAI:handleAskForMoveCardInBoard(data)
   return best or ""
 end
 
--- Room supplies the allowed cards and a separate disabled list.  Without a
--- filter skeleton, a minimal selection with the server's default choice is
--- equivalent to Room's own fallback.  A filter skeleton can impose custom
--- combinations, so leave those requests to Room until a skill-aware strategy
--- can prove feasibility.
+-- The first regular choice is always legal for a permitted card selection.
+-- Custom rankings can choose other choices through the base rule validator.
 function SmartAI:handleAskForCardsAndChoice(data)
   if type(data) ~= "table" or type(data.cards) ~= "table" or
-    type(data.choices) ~= "table" or type(data.disabled) ~= "table" or
-    (data.filter_skel ~= nil and data.filter_skel ~= "") then
-    markFallback(self, "no_strategy")
+    type(data.choices) ~= "table" or type(data.disabled) ~= "table" then
+    markFallback(self, "malformed_data")
     return ""
+  end
+  if data.filter_skel and data.filter_skel ~= "" then
+    local skeleton = Fk.skill_skels[data.filter_skel]
+    local filter = skeleton and skeleton.extra and skeleton.extra.choiceFilter
+    if not self:isHegemonyAI() or type(filter) ~= "function" then
+      markFallback(self, "no_strategy")
+      return ""
+    end
   end
   local min_num, max_num = data.min, data.max
   if type(min_num) ~= "number" or min_num % 1 ~= 0 or min_num < 0 or
@@ -1177,6 +1433,11 @@ function SmartAI:handleAskForCardsAndChoice(data)
     return ""
   end
   local choice = data.choices[1]
+  local prompt = type(data.prompt) == "string" and data.prompt or ""
+  if self:isHegemonyAI() and prompt == "#ol_heg__zongpei-prey" and
+      table.contains(data.cancel_choices or {}, "get_all") then
+    return {cards = {}, choice = "get_all"}
+  end
   if type(choice) ~= "string" then
     markFallback(self, "no_decision")
     return ""
@@ -1204,7 +1465,7 @@ function SmartAI:handleAskForCardsAndChoice(data)
   for _, id in ipairs(data.cards) do
     if type(id) == "number" and id % 1 == 0 and not seen[id] then
       seen[id] = true
-      if not table.contains(data.disabled, id) and #cards < min_num then
+      if not table.contains(data.disabled, id) then
         table.insert(cards, id)
       end
     end
@@ -1213,7 +1474,11 @@ function SmartAI:handleAskForCardsAndChoice(data)
     markFallback(self, "no_decision")
     return ""
   end
-  return { cards = cards, choice = choice }
+  if self:isHegemonyAI() and prompt:startsWith("#guzheng-title:") then
+    local target = safePlayerById(self.room, promptPart(prompt, 3))
+    self:sortCards(cards, "keep_value", target ~= nil and self:isFriend(target) and target.hp <= 2)
+  end
+  return { cards = table.slice(cards, 1, min_num + 1), choice = choice }
 end
 
 -- Response-card requests can select a ViewAs skill (急救/龙胆/武圣 and
@@ -1221,34 +1486,54 @@ end
 -- reply; retain TrustAI's conservative physical-card fallback for skills that
 -- have no bounded strategy yet.
 local function tryViewAsResponse(self, pattern, selectTargets)
-  if not self.handler or type(self.handler.getUsingCard) ~= "function" then return end
+  if not self:isHegemonyAI() or not self.handler or type(self.handler.getUsingCard) ~= "function" then return end
   local expression = Exppattern:Parse(pattern)
   local names = self:getEnabledSkills()
+  local selected = self:getSelectedSkill()
+  if selected then table.insertIfNeed(names, selected) end
   table.sort(names)
+  local best, bestValue, bestSkill
   for _, name in ipairs(names) do
     local rejected = self.mem and self.mem.rejectedResponseSkills
-    if (rejected and rejected[name]) or not self:findStrategyOfSkill(AI.ActiveStrategy, name) then
-      local reply = visitViewAsCards(self, name, function(card)
-        if expression:match(card) then
-          if selectTargets and not self:okButtonEnabled() then
-            local cardSkill = card:getSkill(self.player)
-            local strategy = cardSkill and self:findStrategyOfSkill(AI.CardSkillStrategy, cardSkill.name)
-            if strategy then
-              local targets, value = strategy:chooseTargets(self)
-              self:unSelectAllTargets()
-              if value >= 0 or self.handler.cancelable == false then
-                for _, target in ipairs(targets) do self:selectTarget(target, true) end
-              end
-            end
-          end
-          local result = self:doOKButton()
-          if result ~= "" then return result end
-          self:unSelectAllTargets()
+    local deferredCost = HegemonyViewAs.deferredCost(name)
+    if deferredCost and (not best or -deferredCost > bestValue) then
+      local skill = Fk.skills[name]
+      if skill and skill.pattern and expression:matchExp(skill.pattern) then
+        if self:getSelectedSkill() ~= name then self:selectSkill(name, true) end
+        if self:getSelectedSkill() == name then
+          local reply = self:doOKButton()
+          if reply ~= "" then best, bestValue, bestSkill = reply, -deferredCost, name end
         end
+        self:unSelectAll()
+      end
+    elseif not deferredCost and ((rejected and rejected[name]) or not self:findStrategyOfSkill(AI.ActiveStrategy, name)) then
+      visitViewAsCards(self, name, function(card, _, subcards)
+        if not expression:match(card) then return end
+        local value = 0
+        if selectTargets and not self:okButtonEnabled() then
+          local cardSkill = card:getSkill(self.player)
+          local strategy = cardSkill and self:findStrategyOfSkill(AI.CardSkillStrategy, cardSkill.name)
+          if not strategy then return end
+          local targets
+          targets, value = strategy:chooseTargets(self)
+          self:unSelectAllTargets()
+          if value < 0 and self.handler.cancelable ~= false then return end
+          for _, target in ipairs(targets) do self:selectTarget(target, true) end
+        end
+        value = value - HegemonyViewAs.cost(self, name, card, subcards)
+        if not best or value > bestValue then
+          local reply = self:doOKButton()
+          if reply ~= "" then best, bestValue, bestSkill = reply, value, name end
+        end
+        self:unSelectAllTargets()
       end)
-      if reply then return reply end
     end
   end
+  if best then
+    self._last_ai_reply = best
+    self._ai_metric_skill = bestSkill
+  end
+  return best
 end
 
 local function respondWithPhysicalCard(ai, pattern, rank)
@@ -1280,7 +1565,7 @@ end
 -- These conversions have a fixed cost, no menu, and can be used again on the
 -- next response. Leave other conversions to their own runtime policies.
 local repeatableResponseMaterials = {
-  qingguo = 1, longdan = 1, wusheng = 1, hs__wusheng = 1, ["spear_skill&"] = 2,
+  qingguo = 1, longdan = 1, hs__longdan = 1, wusheng = 1, hs__wusheng = 1, ["spear_skill&"] = 2,
 }
 
 -- Count disjoint material sets. A physical response and a conversion may
@@ -1305,24 +1590,32 @@ local function reserveIncompleteResponse(ai, data)
     return Fk:getCardById(id).name == "rob__jink"
   end) then return false end
   local expression = Exppattern:Parse(pattern)
-  -- A pending response can itself draw or gain cards for this seat.
+  -- Rebuild the plan from this request. A response can change the next
+  -- request's hand, weapon or skills before the server asks again.
+  local mayChange = false
   for _, skill in ipairs(ai.player:getAllSkills()) do
     local skeleton = skill:getSkeleton()
     for _, effect in ipairs(skeleton and skeleton.effect_spec_list or Util.DummyTable) do
-      if effect[1] == fk.CardResponding or effect[1] == fk.CardUseFinished or effect[1] == fk.CardUsing then
-        return false
+      local event = effect[1]
+      if event == fk.CardResponding or event == fk.CardRespondFinished or event == fk.CardUseFinished or
+          event == fk.CardUsing or event == fk.AfterCardsMove then
+        mayChange = true
       end
     end
   end
 
   local options = table.map(cards, function(id) return {materials = {id}, cost = ai:getCardValue(id)} end)
-  local allButtons = ai.handler.scene:getAllItems("SkillButton")
-  for name in pairs(allButtons) do
+  local weapons = {}
+  for _, weapon in ipairs(ai.player:getEquipCards(Card.SubtypeWeapon)) do
+    if weapon.name == "spear" then table.insert(weapons, weapon:getEffectiveId()) end
+  end
+  for name in pairs(ai.handler.scene:getAllItems("SkillButton")) do
     local skill = Fk.skills[name]
     if skill and skill:isInstanceOf(ViewAsSkill) and skill.pattern and expression:matchExp(skill.pattern) then
       local size = repeatableResponseMaterials[name]
-      if not size or skill.interaction or skill.sub_data or skill.click_count then return false end
-      if table.contains(ai:getEnabledSkills(), name) then
+      if not size or skill.interaction or skill.sub_data or skill.click_count then
+        mayChange = true
+      elseif table.contains(ai:getEnabledSkills(), name) then
         ai:selectSkill(name, true)
         local initial = #ai:getEnabledCards()
         ai:unSelectAll()
@@ -1340,7 +1633,8 @@ local function reserveIncompleteResponse(ai, data)
             local cost = 0
             for _, id in ipairs(materials) do cost = cost + ai:getCardValue(id) end
             seen[key] = true
-            table.insert(options, {materials = materials, skill = name, cost = cost})
+            table.insert(options, {materials = materials, skill = name, cost = cost,
+              requires = name == "spear_skill&" and weapons or nil})
           end
         end)
       end
@@ -1358,30 +1652,34 @@ local function reserveIncompleteResponse(ai, data)
     return (a.skill or "") < (b.skill or "")
   end)
   local used, budget = {}, 512
-  local function pack(first, remaining)
+  local function pack(remaining)
     if remaining == 0 then return true end
-    if #options - first + 1 < remaining or budget <= 0 then return false end
-    for i = first, #options do
-      local option = options[i]
+    for _, option in ipairs(options) do
       budget = budget - 1
       if budget <= 0 then return false end
-      if not table.find(option.materials, function(id) return used[id] end) then
+      if (not option.requires or table.find(option.requires, function(id) return not used[id] end)) and
+          not table.find(option.materials, function(id) return used[id] end) then
         for _, id in ipairs(option.materials) do used[id] = true end
-        if pack(i + 1, remaining - 1) then return true, option end
+        if pack(remaining - 1) then return true, option end
         for _, id in ipairs(option.materials) do used[id] = nil end
       end
     end
     return false
   end
-  local possible, option = pack(1, total - index + 1)
-  if not possible then return budget > 0 end
+  local remaining = total - index + 1
+  if #options < remaining then return not mayChange end
+  local possible, option = pack(remaining)
+  if not possible then return not mayChange and budget > 0 end
   if option.skill then
     return false, replayViewAsCandidate(ai, option.skill, {
       card = {skill = option.skill, subcards = option.materials},
       targets = {},
     })
   end
-  return false
+  ai:selectCard(option.materials[1], true)
+  local reply = ai:doOKButton()
+  ai:unSelectAll()
+  return false, reply ~= "" and reply or nil
 end
 
 local function currentCardEffect(ai)
@@ -1404,8 +1702,8 @@ function SmartAI:estimatePublicCardEffect(effect, target)
   estimate.from, estimate.to, estimate.card = effect.from, target, effect.card
   estimate.extra_data = effect.extra_data and table.simpleClone(effect.extra_data)
   return self:getBenefitOfEvents(function(simulation)
-    if not simulation:isCardEffectBlocked(estimate.card, target) then
-      strategy:onEffect(simulation, estimate)
+    if not simulation:isCardEffectBlocked(estimate.card, target, estimate.from) then
+      simulation:predictCardEffect(strategy, estimate)
     end
   end)
 end
@@ -1454,6 +1752,7 @@ function SmartAI:handleAskForResponseCard(data)
   end
   local reserve, planned = reserveIncompleteResponse(self, data)
   if reserve then return "" end
+  if planned then return planned end
   local expected = promptPart(data[3], 1) == "#AskForResponseMultiCard" and promptPart(data[3], 4) or data[2]
   if self:isHegemonyAI() and (expected == "slash" or expected == "jink") then
     local reply = respondWithPhysicalCard(self, data[2], function(card)
@@ -1461,7 +1760,7 @@ function SmartAI:handleAskForResponseCard(data)
     end)
     if reply then return reply end
   end
-  local reply = planned or tryActiveSkillStrategies(self)
+  local reply = tryActiveSkillStrategies(self)
   if reply then return reply end
   local physical = TrustAI.handleAskForResponseCard(self, data)
   if physical ~= "" then return physical end
@@ -1480,6 +1779,7 @@ function SmartAI:handleAskForUseCard(data)
   local hegemony = self:isHegemonyAI()
   local reserve, planned = reserveIncompleteResponse(self, data)
   if reserve then return "" end
+  if planned then return planned end
   local rescue = hegemony and (extra_data.analepticRecover == true or
     promptPart(prompt, 1) == "#AskForPeaches" or promptPart(prompt, 1) == "#AskForPeachesSelf")
   if rescue then
@@ -1499,7 +1799,7 @@ function SmartAI:handleAskForUseCard(data)
       local reply = respondWithPhysicalCard(self, pattern, function(card)
         return card.name == "rob__jink" and (reward and 1 or -1) or 0
       end)
-      return reply or planned or tryActiveSkillStrategies(self) or tryViewAsResponse(self, pattern) or ""
+      return reply or tryActiveSkillStrategies(self) or tryViewAsResponse(self, pattern) or ""
     end
     -- A native BOT may hold non-Jink cards before its reserved Jink.  Filter
     -- through the server-provided pattern before selecting; trying the first

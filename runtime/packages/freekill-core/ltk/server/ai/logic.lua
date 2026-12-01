@@ -21,6 +21,7 @@ function AIGameLogic:initialize(ai, base_benefit)
 
   self.owner_map = ai.room.owner_map
   self.card_place = ai.room.card_place
+  self.cardEffect = false
   self.projected = {}
   self.removedEquipment = {}
   self.takenEquipmentOffers = {}
@@ -85,7 +86,7 @@ function AIGameLogic:setPlayerProperty(player, key, value)
   local orig = self:getProjectedProperty(player, key)
   if self.ai:isHegemonyAI() then
     if orig == value then return end
-    if key == "chained" and value and player.hasSkill and player:hasSkill("#iron_armor_skill") and
+    if key == "chained" and value and Equipment.predictedArmor(self, player, "iron_armor") and
         require("packages.hegemony.util").isSmallKingdomPlayer(player) then return end
     local state = self.projected[player] or {}
     self.projected[player], state[key] = state, value
@@ -251,10 +252,24 @@ function ChangeHp:exec()
   local data = self.data
   local player = data.who
 
-  if self.ai:isHegemonyAI() and data.reason == "damage" then
-    local shield = logic:getProjectedProperty(player, "shield") or 0
-    data.shield_lost = math.min(shield, math.max(0, -data.num))
-    data.num = data.num + data.shield_lost
+  local hegemony = self.ai:isHegemonyAI()
+  if data.reason == "damage" then
+    local damage = data.damageEvent
+    if damage and (hegemony or not damage.isVirtualDMG) and Fk:canChain(damage.damageType) and
+        logic:getProjectedProperty(player, "chained") then
+      logic:setPlayerProperty(player, "chained", false)
+      if not damage.chain and not damage.chain_table then
+        damage.beginnerOfTheDamage = true
+        damage.chain_table = table.filter(self.ai.room:getOtherPlayers(player), function(other)
+          return logic:getProjectedProperty(other, "chained")
+        end)
+      end
+    end
+    if hegemony then
+      local shield = logic:getProjectedProperty(player, "shield") or 0
+      data.shield_lost = math.min(shield, math.max(0, -data.num))
+      data.num = data.num + data.shield_lost
+    end
   end
   logic:trigger(fk.BeforeHpChanged, player, data)
   if data.num == 0 and data.shield_lost == 0 then
@@ -264,7 +279,11 @@ function ChangeHp:exec()
     return true
   end
 
-  if self.ai:isHegemonyAI() and data.reason == "damage" and data.shield_lost > 0 then
+  if hegemony and data.damageEvent and data.damageEvent.isVirtualDMG then
+    logic:trigger(fk.HpChanged, player, data)
+    return
+  end
+  if hegemony and data.reason == "damage" and data.shield_lost > 0 then
     logic:setPlayerProperty(player, "shield", (logic:getProjectedProperty(player, "shield") or 0) - data.shield_lost)
   end
   logic:setPlayerProperty(player, "hp", math.min(logic:getProjectedProperty(player, "hp") + data.num, player.maxHp))
@@ -286,9 +305,17 @@ local Damage = AIGameEvent:subclass("AIGameEvent.Damage")
 function Damage:exec()
   local logic = self.logic
   local damageData = self.data
-  if self.ai:isHegemonyAI() and not damageData.isVirtualDMG then
-    damageData.damage = Equipment.adjustPredictedDamage(damageData, logic.removedEquipment[damageData.to])
-    if damageData.damage <= 0 then return true end
+  local hegemony = self.ai:isHegemonyAI()
+  if hegemony then
+    damageData.last_damage = damageData.damage
+    local effect = logic.cardEffect
+    if not damageData.chain and effect and damageData.card and damageData.card == effect.card then
+      damageData.damage = damageData.damage + (effect.additionalDamage or 0)
+      damageData.by_user = damageData.from ~= nil and effect.from == damageData.from
+    end
+    if damageData.damage < 1 or damageData.to.dead then return true end
+    damageData.damageType = damageData.damageType or fk.NormalDamage
+    if damageData.from and damageData.from.dead then damageData.from = nil end
   end
   local stages = {}
   if not damageData.isVirtualDMG then
@@ -303,30 +330,31 @@ function Damage:exec()
 
   for _, struct in ipairs(stages) do
     local event, player = table.unpack(struct)
-    logic:trigger(event, damageData[player], damageData)
+    if hegemony then
+      local before = damageData.damage
+      Equipment.predictDamageStage(logic, event, damageData)
+      if before ~= damageData.damage then damageData.last_damage = before end
+    end
+    if not damageData.prevented and damageData.damage > 0 then
+      logic:trigger(event, damageData[player], damageData)
+    end
     if damageData.prevented or damageData.damage < 1 then
+      if hegemony then
+        damageData.prevented = true
+        logic:trigger(fk.DamageFinished, damageData.to, damageData)
+      end
       return true
     end
   end
 
-  if not damageData.isVirtualDMG then
-    local to = damageData.to
-    if Fk:canChain(damageData.damageType) and logic:getProjectedProperty(to, "chained") then
-      if not damageData.chain and not damageData.chain_table then
-        damageData.chain_table = table.filter(self.ai.room:getOtherPlayers(to), function(player)
-          return logic:getProjectedProperty(player, "chained")
-        end)
-      end
-      if self.ai:isHegemonyAI() then
-        logic:setPlayerProperty(to, "chained", false)
-      end
-    end
-    logic:changeHp(damageData.to, -damageData.damage,
-      "damage", damageData.skillName, damageData)
+  local applied = true
+  if hegemony or not damageData.isVirtualDMG then
+    applied = logic:changeHp(damageData.to, -damageData.damage, "damage", damageData.skillName, damageData)
   end
-
-  logic:trigger(fk.Damage, damageData.from, damageData)
-  logic:trigger(fk.Damaged, damageData.to, damageData)
+  if applied or not hegemony then
+    logic:trigger(fk.Damage, damageData.from, damageData)
+    logic:trigger(fk.Damaged, damageData.to, damageData)
+  end
   logic:trigger(fk.DamageFinished, damageData.to, damageData)
 
   if damageData.chain_table and #damageData.chain_table > 0 then
@@ -340,17 +368,19 @@ function Damage:exec()
           card = damageData.card,
           skillName = damageData.skillName,
           chain = true,
+          parent = damageData,
         }
         Damage:new(logic, dmg):getBenefit()
       end
     end
   end
+  if not applied then return true end
 end
 
 ---@param damageData DamageDataSpec
 ---@return boolean
 function AIGameLogic:damage(damageData)
-  local data = DamageData:new(damageData)
+  local data = DamageData:new(self.ai:isHegemonyAI() and table.simpleClone(damageData) or damageData)
   return not Damage:new(self, data):getBenefit()
 end
 
@@ -360,7 +390,13 @@ function AIGameLogic:changeDamage(damageData, num)
   if damageData.damage < 1 or damageData.prevented then
     return 0
   end
-  self:setPlayerProperty(damageData.to, "hp", damageData.to.hp - num)
+  if self.ai:isHegemonyAI() then
+    damageData.last_damage = damageData.damage
+    damageData.damage = math.max(0, damageData.damage + num)
+    damageData.prevented = damageData.damage < 1
+  else
+    self:setPlayerProperty(damageData.to, "hp", damageData.to.hp - num)
+  end
 end
 
 ---@param damageData DamageDataSpec
@@ -368,7 +404,12 @@ function AIGameLogic:preventDamage(damageData)
   if damageData.damage < 1 or damageData.prevented then
     return 0
   end
-  self:setPlayerProperty(damageData.to, "hp", damageData.to.hp + damageData.damage)
+  if self.ai:isHegemonyAI() then
+    damageData.last_damage = damageData.damage
+    damageData.damage, damageData.prevented = 0, true
+  else
+    self:setPlayerProperty(damageData.to, "hp", damageData.to.hp + damageData.damage)
+  end
 end
 
 local LoseHp = AIGameEvent:subclass("AIGameEvent.LoseHp")
@@ -611,6 +652,11 @@ function UseCard:exec()
     if skill_ai then skill_ai:onUse(logic, useCardData) end
   end
 
+  if self.ai:isHegemonyAI() and useCardData.card.trueName == "slash" then
+    local drank = logic:getProjectedProperty(useCardData.from, "drank") or 0
+    useCardData.additionalDamage = (useCardData.additionalDamage or 0) + drank
+    logic:setPlayerProperty(useCardData.from, "drank", 0)
+  end
   logic:trigger(fk.PreCardUse, useCardData.from, useCardData)
   logic:moveCardTo(useCardData.card, Card.Processing, nil, fk.ReasonUse)
 
@@ -636,8 +682,11 @@ end
 
 ---@param useCardData UseCardDataSpec
 function AIGameLogic:useCard(useCardData)
-  local new_data
-  new_data = UseCardData:new(useCardData)
+  if self.ai:isHegemonyAI() then
+    useCardData = table.simpleClone(useCardData)
+    useCardData.tos = table.simpleClone(useCardData.tos)
+  end
+  local new_data = UseCardData:new(useCardData)
   return not UseCard:new(self, new_data):getBenefit()
 end
 
@@ -718,9 +767,17 @@ function AIGameLogic:isKongchengProtecting(card, target)
     target:getHandcardNum() == 0
 end
 
-function AIGameLogic:isCardEffectBlocked(card, target)
+function AIGameLogic:isCardEffectBlocked(card, target, source)
   return self:isKongchengProtecting(card, target) or
-    (self.ai:isHegemonyAI() and card and target and AIGameLogic.trickProtection(card, target))
+    (self.ai:isHegemonyAI() and card and target and
+      (AIGameLogic.trickProtection(card, target) or Equipment.blocksCardEffect(self, card, target, source)))
+end
+
+function AIGameLogic:predictCardEffect(strategy, effect)
+  local previous = self.cardEffect
+  self.cardEffect = effect
+  strategy:onEffect(self, effect)
+  self.cardEffect = previous
 end
 
 ---@param event CardEffectEvent
@@ -730,16 +787,16 @@ function AIGameLogic:handleCardEffect(event, cardEffectEvent)
   -- 闪和无懈早该重构重构了
   if event == fk.CardEffecting then
     if cardEffectEvent.card.skill then
-      if self:isCardEffectBlocked(cardEffectEvent.card, cardEffectEvent.to) then return end
-      local payment, cost, reserved
-      local before = self.benefit
+      if self:isCardEffectBlocked(cardEffectEvent.card, cardEffectEvent.to, cardEffectEvent.from) then return end
       if self.ai:isHegemonyAI() and cardEffectEvent.from == self.player and
           Xiangle.applies(cardEffectEvent.card, cardEffectEvent.to) then
         local use = cardEffectEvent.use
-        reserved = use and self.xianglePayments[use] or {}
+        local reserved = use and self.xianglePayments[use] or {}
         if use then self.xianglePayments[use] = reserved end
-        payment, cost = Xiangle.cheapestPayment(self.ai, self.player:getCardIds("h"), cardEffectEvent.card, reserved)
+        local payment, cost = Xiangle.cheapestPayment(self.ai, self.player:getCardIds("h"), cardEffectEvent.card, reserved)
         if not payment then return end
+        reserved[payment] = true
+        self.benefit = self.benefit - cost
       end
       local data = { ---@type SkillEffectDataSpec
         who = cardEffectEvent.from,
@@ -748,20 +805,12 @@ function AIGameLogic:handleCardEffect(event, cardEffectEvent)
           local skill = cardEffectEvent.card.skill
           local ai = self.ai:findStrategyOfSkill(Fk.Ltk.AI.CardSkillStrategy, skill.name)
           if ai then
-            ai:onEffect(self, cardEffectEvent)
+            self:predictCardEffect(ai, cardEffectEvent)
           end
         end,
         skill_data = Util.DummyTable
       }
       SkillEffect:new(self, SkillEffectData:new(data)):getBenefit()
-      if payment then
-        if self.benefit - before > cost then
-          reserved[payment] = true
-          self.benefit = self.benefit - cost
-        else
-          self.benefit = before
-        end
-      end
     end
   end
 end

@@ -392,6 +392,7 @@ local function validateCardsAndChoice(data, reply)
   if type(data.cards) ~= "table" then return false end
   local min_num, max_num = data.min, data.max
   if not validLimits(min_num, max_num) then return false end
+  if contains(data.cancel_choices, reply.choice) then return #reply.cards == 0 end
   if #reply.cards < min_num or #reply.cards > max_num then return false end
   local seen = {}
   for _, id in ipairs(reply.cards) do
@@ -400,8 +401,12 @@ local function validateCardsAndChoice(data, reply)
     seen[id] = true
   end
   local allowed_choices = data.choices or {}
-  local cancel_choices = data.cancel_choices or {}
-  return contains(allowed_choices, reply.choice) or contains(cancel_choices, reply.choice)
+  if not contains(allowed_choices, reply.choice) then return false end
+  if not data.filter_skel or data.filter_skel == "" then return true end
+  local skeleton = Fk.skill_skels[data.filter_skel]
+  local filter = skeleton and skeleton.extra and skeleton.extra.choiceFilter
+  return type(filter) == "function" and
+    (reply.choice == allowed_choices[1] or not not filter(reply.cards, reply.choice, data.extra_data or {}))
 end
 
 local function validateBoardMove(data, reply)
@@ -438,18 +443,22 @@ local function validateReplyShape(self, command, data, reply)
     return validateCardChosen(data, reply), "invalid_reply"
   elseif command == "AskForAG" then
     return validateAG(data, reply), "invalid_reply"
+  elseif command == "AskForArrangeCards" then
+    return require("ltk.server.ai.hegemony_requests").validateArrangement(data, reply), "invalid_reply"
+  elseif command == "AskForGeneral" then
+    return require("ltk.server.ai.hegemony_requests").validateGenerals(data, reply), "invalid_reply"
+  elseif command == "AskForPoxi" then
+    return require("ltk.server.ai.hegemony_requests").validatePoxi(data, reply), "invalid_reply"
   elseif command == "AskForCardsAndChoice" then
     return validateCardsAndChoice(data, reply), "invalid_reply"
   elseif command == "AskForMoveCardInBoard" then
     return validateBoardMove(data, reply), "invalid_reply"
   elseif command == "CustomDialog" then
-    -- Only the initial Hegemony general pair has a supported table reply.
-    -- Other custom dialogs must use the existing server-side fallback.
     if type(data) == 'table' and type(data.component) == 'table' and
         data.component.name == 'ChooseInitialGeneralBox' then
       return require('ltk.server.ai.general_pair').validate(data, reply), 'invalid_reply'
     end
-    return false, 'invalid_reply'
+    return require('ltk.server.ai.hegemony_requests').validateUtilityDialog(data, reply), 'invalid_reply'
   elseif ACTIVE_COMMANDS[command] then
     if type(reply) ~= "table" or type(reply.targets) ~= "table" then
       return false, "invalid_reply"
