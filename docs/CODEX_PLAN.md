@@ -4,20 +4,20 @@
 
 - [x] Kiểm phạm vi Git, pin, native promotion và build Web; chạy lại các gate liên quan, gồm SmartAI, store, connection, Card Wire, native source và Chrome/Lua player-piles + reconnect.
 - [x] Cold boot native candidate cô lập, 5.595 mục manifest, 6 Lua đổi, kiểm bundle và backup DB; so Shop và gateway với bản production.
-- [ ] Commit/push và cutover native, deploy Pages; xác minh manifest, asset, smoke sau phát hành và lưu evidence.
+- [x] Commit/push `ace09192`, cutover native `f4f45844`, deploy Pages `f1b06a7f`. Manifest, bundle, 6 Lua, web asset, Chrome smoke và cleanup PASS; Shop/gateway đã xác minh bản production khớp nguồn.
 - [ ] Nghiệm thu gameplay thực tế Kết Nhân/Ly Gián, luồng khởi trận từng báo React #185, và thiết bị thật.
 
 ## 01/12/2026 — Mở rộng hồi quy chọn mục tiêu
 
 - [x] Rà predicate giới tính, thế lực; kiểm Kết Nhân, Ly Gián, Thư Hùng Song Cổ Kiếm và năm kỹ năng/bài theo thế lực bằng source thật.
 - [x] Chạy 16 tổ hợp giới tính, thứ tự lộ và wire; kiểm client packet, snapshot, úp/lật lại và thế lực wild. Candidate và promoted runtime 16/16, native source 47/47.
-- [ ] Nghiệm thu thao tác UI thực tế trên ván native/Chrome, ưu tiên Kết Nhân và Ly Gián; phát hành theo yêu cầu người dùng.
+- [ ] Nghiệm thu thao tác UI thực tế trên ván native/Chrome, ưu tiên Kết Nhân và Ly Gián. Đã phát hành native `f4f45844`.
 
 ## 01/12/2026 — Chọn mục tiêu Kết Nhân
 
 - [x] Tái hiện mất gender công khai sau lần lộ tướng đầu và sửa overlay phát lại property sau `role_shown`.
 - [x] Kiểm filter Kết Nhân thật với packet v1/legacy, thứ tự lộ chủ/phó, snapshot/observer, privacy guard, native source suite và promotion lặp.
-- [ ] Kiểm thao tác Kết Nhân trong ván native/Chrome và phát hành khi được yêu cầu.
+- [ ] Kiểm thao tác Kết Nhân trong ván native/Chrome. Đã phát hành native `f4f45844`.
 
 ## 01/12/2026 — React #185 lúc khởi trận
 

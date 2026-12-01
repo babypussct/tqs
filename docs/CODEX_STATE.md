@@ -1,24 +1,26 @@
 # CODEX_STATE — bàn giao công việc TQS
 
-## 01/12/2026 — Chuẩn bị phát hành toàn bộ thay đổi TQSVN
+## 01/12/2026 — Phát hành toàn bộ thay đổi TQSVN
 
 - Phạm vi kể từ mốc production `d3486f91`: SmartAI trigger/thứ tự, Di Độc, Card Wire cho dấu dạng bảng, đồng bộ gender sau lộ tướng và gom sự kiện WebSocket cho React. Bao gồm toàn bộ 23 tệp đang thay đổi trước checkpoint. Không có delta nguồn gateway, Shop/API hay Pages Functions so với bản production tương ứng.
 - Kiểm lại `typecheck:all`, store 53/53, gameplay 16/16, connection 34/34, Card Wire coverage 6/6, QA contract 69/69, SmartAI 15/15, Prompt 4 5/5, native source 47/47 và Chrome/Lua player-piles + reconnect 2/2 đều PASS. Lượt chạy ban đầu dùng checkout upstream cũ báo inventory 203 thay vì 78, và thiếu `lua5.4` trong PATH; dùng lại 14 pin đã xác minh ở `scratch/evidence/commit-release-20261121/upstream` và Lua 5.4 đúng phiên bản, build đầy đủ PASS, service worker 532 tệp. Không đổi pin hoặc làm lỏng gate.
 - Candidate native promotion từ manifest production `2fb271995f3de6ab255e998ff9e31fd0` gồm đúng 6 Lua đổi (4 từ runtime, projector và roombase từ overlay). Manifest mới `f4f4584423c98cd49da50685e7258412`, 5.595 mục, bundle `bfda4bbb53d29df5` gồm 5.345 tệp, ZIP SHA-256 `eb33dfb5a9fa13e8b3c4b3bca81ab9b18b9869a98b0a4be0e3afb983f9f55c25`. Cold boot Linux namespace cô lập PASS, TCP/UDP 12/12 mỗi loại, DB backup SQLite `quick_check` PASS. Gateway stage xác minh đúng cả hai manifest; source server gateway khớp production. Shop alias HTML và 8 JS/CSS khớp bản trước, không cần build lại. Dung lượng VM tại staging khoảng 1 GB còn trống, vượt preflight 923.657.401 byte.
-- Evidence `scratch/evidence/production-release-20261201.XYtFp9/`. Web build `aff5d662060f519e7d3fa130897cf2eebb38a25e5c8daacee343fe9fdbbda322`. Bước tiếp theo: commit/push, drain và cutover native, deploy Pages, so byte Lua trong bundle/asset công khai, smoke Chrome và ghi trạng thái thực tế. Nghiệm thu thao tác Kết Nhân/Ly Gián trong ván thật và thiết bị thật còn mở.
+- Source phát hành `ace09192` đã push `origin/main` (fetch xác nhận 0 commit chênh lệch trước deploy). Cutover native `tqsvn-native-release-f4f45844` PASS, 0 trận chưa kết thúc và 0 kết nối native trước restart; challenge, manifest local/public PASS, gateway và tunnel giữ nguyên invocation. Ba unit active, 0 restart tự động, TCP listener 9527 thuộc release mới. Rollback native `tqsvn-native-trigger-2fb27199`, backup SQLite tại `/opt/freekill-hegemony/backups/release-f4f45844-pre-cutover` đã kiểm lại `quick_check`, staging đã dọn; cổng QA kiểm tra không còn listener.
+- Pages Production [f1b06a7f](https://f1b06a7f.tqsvn.pages.dev), web version `0.5.25`, build `aff5d662060f519e7d3fa130897cf2eebb38a25e5c8daacee343fe9fdbbda322`, JS `index-LiOriCZ3.js`, CSS `index-BTZGNGCT.css`. Cả URL deployment và alias `https://tqsvn.pages.dev` PASS đối chiếu HTML/version/JS/CSS/SW, health, manifest, ZIP SHA-256 và byte của cả 6 Lua; OAuth helper 200, API session thiếu xác thực 401. Chrome headless 390×844 hiện đúng build và bundle, 0 lỗi trang. Rollback Pages trước đó `66795c52`. Shop và gateway đã xác minh khớp bản production hiện hữu, không cần triển khai lại.
+- Evidence `scratch/evidence/production-release-20261201.XYtFp9/`, gồm `native-cutover.log`, `pages-deploy.log`, `smoke-deployment.log`, `smoke-alias.log`, `services.log`, `remote-cleanup.log` và các log kiểm thử trước phát hành. Bước tiếp theo: nghiệm thu thao tác Kết Nhân/Ly Gián trong ván thật, tái hiện luồng khởi trận React #185 và kiểm thiết bị thật. Smoke production chỉ xác nhận các mục đã nêu, chưa đóng các gate gameplay/UI và thiết bị thật. VM còn khoảng 1 GB trống sau cutover, cần đo lại trước staging tiếp theo.
 
 ## 01/12/2026 — Rà soát mở rộng bộ lọc mục tiêu theo giới tính và thế lực
 
 - Rà nguồn Quốc Chiến: Kết Nhân và Ly Gián (`hs__lijian`) cùng phụ thuộc `Player:isMale()`. Thư Hùng Song Cổ Kiếm dùng `compareGenderWith`; Giả Nam Phong dùng giới tính của đối tượng `General` lúc xét châu liên, là đường khác. Nhóm thế lực dùng `kingdom` và `HegUtil.compareKingdomWith` hoặc `getKingdom`, gồm `heg__shunfu`, `overbearing`, `imperial_order`, `part_ways`, `alliance_feast`.
 - Mở rộng `hegemony-public-general-source-probe.lua` và gate `upstream-first-source.test.mjs`: nạp tám predicate Lua thực, áp dụng packet qua `ClientBase:propertyUpdate` và override `Client:setPlayerProperty`; kiểm snapshot đối thủ/observer. Chạy 16 tổ hợp (hai wire, hai thứ tự lộ, bốn cặp giới tính), kiểm cả lật lần đầu/lần hai, `hideGeneral` thật, úp cả hai/lật lại và chuyển thế lực wild. Các filter thế lực và giới tính giữ kết quả theo luật nguồn. Không phát hiện thêm lỗi đồng bộ trong phạm vi này ngoài lỗi gender đã sửa ở mốc dưới.
-- Candidate cô lập 16/16, bản sao runtime đã promotion 16/16, native source 47/47, cú pháp Lua/Node và diff check PASS. Evidence `scratch/evidence/public-target-audit-20261201.znHlze/`. Đây là kiểm nguồn với fixture packet/socket và callback client thật, chưa kiểm thao tác Chrome/native trọn ván; các điều kiện khác như khoảng cách, khả năng dùng bài thực tế và prompt UI chưa được chứng nhận toàn bộ. Chưa triển khai production.
+- Candidate cô lập 16/16, bản sao runtime đã promotion 16/16, native source 47/47, cú pháp Lua/Node và diff check PASS. Evidence `scratch/evidence/public-target-audit-20261201.znHlze/`. Đây là kiểm nguồn với fixture packet/socket và callback client thật, chưa kiểm thao tác Chrome/native trọn ván; các điều kiện khác như khoảng cách, khả năng dùng bài thực tế và prompt UI chưa được chứng nhận toàn bộ. Đã phát hành trong mốc `ace09192` / native `f4f45844` ở đầu tài liệu.
 
 ## 01/12/2026 — Kết Nhân không chọn được tướng nam bị thương
 
 - Tái hiện bằng callback `revealGeneral` và `setPrivateRole` thật trên candidate cô lập: lần lộ tướng đầu, gender được gửi khi `role_shown` còn false, privacy guard gửi giá trị vô tính cho client khác. Khi role được công khai, overlay chỉ phát lại kingdom. Probe mới FAIL tại `published gender missing after first reveal` trên candidate cũ.
 - Sửa `deploy/freekill-native/scripts/hegemony-public-general.mjs` để phát lại gender cùng kingdom sau khi slot đã thực sự lộ và `role_shown=true`. Hỗ trợ migration từ overlay cũ và giữ guard kiểm chính xác source. Không thay luật `jieyin.lua` hoặc pin upstream.
 - Probe `deploy/freekill-native/qa/hegemony-public-general-source-probe.lua` chạy target_filter Kết Nhân và predicate Player thật với gender từ packet. Kiểm tướng nam bị thương, nữ, đầy máu, vô tính, thứ tự lộ chủ/phó, snapshot và observer trên wire v1 và legacy. Cả bốn tổ hợp PASS trên candidate và bản sao runtime promotion. Kiểm 47/47 native source PASS, privacy guard 19 hunks PASS, promotion hai lần cùng hash, cú pháp Lua/Node và diff check PASS. Bằng chứng `scratch/evidence/jieyin-gender-20261201.VIxgFQ/`.
-- Candidate cục bộ đã sửa. Chưa phát hành production, chưa kiểm trên một ván Chrome/native thật. Bước tiếp theo khi phát hành: đóng gói native mới bằng promotion, đối chiếu hash và kiểm thao tác Kết Nhân sau khi tướng nam lộ diện, mất máu.
+- Đã phát hành trong mốc `ace09192` / native `f4f45844`, promotion và đối chiếu hash PASS. Bước tiếp theo: kiểm thao tác Kết Nhân sau khi tướng nam lộ diện, mất máu trong ván Chrome/native thật.
 
 ## 01/12/2026 — SmartAI trọn ván native và dấu Quyền Biến
 
@@ -35,7 +37,7 @@
 - Web client áp dụng lần lượt các sự kiện của một lượt nhận WebSocket vào snapshot đang xử lý. Store chỉ báo cho React sau khi Lua trả về. Các callback kết nối và phép chiếu dữ liệu riêng vẫn đọc đúng trạng thái tại vị trí của chúng trong luồng sự kiện.
 - `npm --prefix game/web run test:store` PASS 53/53, gồm ca phát 60 `PropertyUpdate` kèm cập nhật chồng bài và xác nhận chỉ có một thông báo. Chrome Lua thật `test:e2e:lua -- --player-piles` PASS 2/2. Browser E2E `test:e2e` PASS 44/44 với fixture cục bộ, có log proxy health khi gateway local không chạy. Typecheck ứng dụng và công cụ PASS.
 - Regression Chrome 390×844 với Lua WebAssembly và bundle ứng viên PASS 2/2. Ca chồng bài gửi 64 cập nhật máu, 6 dấu và một lần di chuyển bài trong một lượt nhận. Kiểm đúng một thông báo store, HP cuối bằng 3 và thao tác dùng bài vẫn thành công. Log `scratch/evidence/native-trigger-natural-20261201.HCZbKI/browser-candidate.log`.
-- Chưa tái hiện chính xác React #185 với fixture cục bộ. Candidate đang ở workspace. Bước tiếp theo là kiểm lại luồng vào ván Quốc Chiến bằng Chrome QA với roster và thao tác của ca báo lỗi, từ chọn chủ/phó qua cập nhật máu, chia bài và lời hỏi đầu tiên.
+- Chưa tái hiện chính xác React #185 với fixture cục bộ. Đã phát hành web trong mốc `ace09192` / Pages `f1b06a7f`. Bước tiếp theo là kiểm lại luồng vào ván Quốc Chiến bằng Chrome QA với roster và thao tác của ca báo lỗi, từ chọn chủ/phó qua cập nhật máu, chia bài và lời hỏi đầu tiên.
 
 ## 01/12/2026 — Phát hành SmartAI trigger và tiếp tục thứ tự kích hoạt
 
@@ -3178,41 +3180,20 @@ CP33 Pages candidate đã LIVE bounded: `https://tqsvn.pages.dev` phát hành so
 ## Ảnh chụp Git (tự động)
 
 <!-- CODEX_SNAPSHOT_START -->
-- Ghi lúc: 2026-12-01T08:33:10.213Z (UTC).
-- Nhánh: `main` · HEAD: `d3486f9152e3`.
-- File thay đổi hiển thị: 22 (đã ẩn tên file có thể nhạy cảm và không tính chính tài liệu này).
+- Ghi lúc: 2026-12-01T08:37:51.441Z (UTC).
+- Nhánh: `main` · HEAD: `ace091921d09`.
+- File thay đổi hiển thị: 1 (đã ẩn tên file có thể nhạy cảm và không tính chính tài liệu này).
 
 ```text
- M deploy/freekill-native/qa/card-wire-native-supplemental-audit.lua
- M deploy/freekill-native/qa/card-wire-projection-source-probe.lua
- M deploy/freekill-native/qa/card-wire-projection.lua
- M deploy/freekill-native/qa/hegemony-public-general-source-probe.lua
- M deploy/freekill-native/qa/tqs_qa-catalog.test.mjs
- M deploy/freekill-native/qa/upstream-first-source.test.mjs
- M deploy/freekill-native/scripts/hegemony-public-general.mjs
- M deploy/freekill-native/scripts/promote-card-wire-v1.mjs
  M docs/CODEX_PLAN.md
- M game/web/scripts/check-upstream-baseline.mjs
- M game/web/scripts/real-lua-e2e/harness.tsx
- M game/web/scripts/real-lua-e2e/run.ts
- M game/web/scripts/smart-ai-response.test.ts
- M game/web/scripts/store.test.ts
- M game/web/src/engine/gameAdapter.ts
- M game/web/src/store/gameStore.ts
- M runtime/flist.txt
- M runtime/packages/freekill-core/ltk/server/ai/hegemony_requests.lua
- M runtime/packages/freekill-core/ltk/server/ai/hegemony_trigger.lua
- M runtime/packages/freekill-core/ltk/server/ai/smart_ai.lua
- M runtime/packages/hegemony/pkg/jin_zqdl/skills/yidu.lua
- M scripts/upstream-first-card-wire-projection-guard.mjs
 ```
 
 Ba commit gần nhất:
 
 ```text
+ace09192 Release Quốc Chiến SmartAI, public player state and batched updates
 d3486f91 Complete Quốc Chiến SmartAI trigger and card decisions
 24d32d65 Verify production release and pin legacy SmartAI overlays
-8f0bd5f7 Release Quốc Chiến SmartAI and player-state updates
 ```
 
 > Ảnh chụp này chỉ phản ánh metadata Git lúc chạy lệnh. Để biết trạng thái **ngay bây giờ**, chạy `git status --short`; không suy diễn PASS từ danh sách file.
