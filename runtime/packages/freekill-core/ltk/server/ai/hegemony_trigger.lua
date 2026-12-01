@@ -468,7 +468,7 @@ end
 
 function Trigger.hasProfile(name)
   return Trigger.hasInvokeProfile(name) or revealAfterCost[name] == true or damageReveal[name] ~= nil or
-    name == "#fenghuotu" or name == "hs__jianxiong" or name == "ld__enyuan" or name == "ty_heg__zhuihuan"
+    name == "liuli" or name == "hs__tianxiang" or name == "#fenghuotu" or name == "hs__jianxiong" or name == "ld__enyuan" or name == "ty_heg__zhuihuan"
 end
 
 function Trigger.hasInvokeProfile(name)
@@ -496,7 +496,7 @@ end
 
 -- A redirect deals one new point of normal damage, while losing HP bypasses
 -- shield and damage triggers. The damage branch also grants compensation.
-local function tianxiangChoice(ai, target, choices)
+local function tianxiangChoice(ai, target, choices, material)
   if not target or target == ai.player or target.dead then return end
   local hostile = enemy(ai, target)
   if not hostile and not friend(ai, target) then return end
@@ -508,7 +508,8 @@ local function tianxiangChoice(ai, target, choices)
       score = ai:getBenefitOfEvents(function(logic)
         logic:loseHp(target, 1, "hs__tianxiang", ai.player)
         survives = logic:getProjectedProperty(target, "hp") > 0
-        logic.benefit = logic.benefit + (survives and 65 or -85) * attitude
+        local compensation = material and math.max(15, 18 * ai:getCardValue(material, "keep_value")) or 65
+        logic.benefit = logic.benefit + (survives and compensation or -85) * attitude
       end)
     elseif choice == "hs__tianxiang_damage" then
       score = ai:getBenefitOfEvents(function(logic)
@@ -600,9 +601,21 @@ local function triggerOrder(ai, choices)
 end
 
 function Trigger.choice(ai, name, choices, prompt)
+  if name == "heg_rule" and (prompt == "#HegRevealGenerals" or prompt == "#HegPrepareConvertLord") and
+      ai.player:getMark("ld__yigui_show") == 0 then
+    for _, choice in ipairs(choices) do
+      local generalName = choice:match("^revealMain:::(.+)$") or choice:match("^revealDeputy:::(.+)$")
+      local general = generalName and Fk.generals[generalName]
+      if general and table.contains(general:getSkillNameList(), "ld__yigui") then return choice end
+    end
+  end
   if name == "trigger" and prompt == "#choose-trigger" then return triggerOrder(ai, choices) end
   if name == "hs__tianxiang" and type(prompt) == "string" then
-    return tianxiangChoice(ai, promptPlayer(ai, prompt, 3), choices)
+    local effect = eventData(ai, GameEvent.SkillEffect)
+    local cost = effect and effect.who == ai.player and effect.skill and
+      effect.skill:getSkeleton().name == name and effect.skill_data and effect.skill_data.cost_data
+    local id = cost and cost.cards and cost.cards[1]
+    return tianxiangChoice(ai, promptPlayer(ai, prompt, 3), choices, id and Fk:getCardById(id))
   end
   if name == "ld__midao" and type(prompt) == "string" then
     local target = promptPlayer(ai, prompt, 3)
@@ -763,6 +776,61 @@ local function chooseJoint(ai, score, allow)
   return ""
 end
 
+-- Use the live Slash and the legal candidates supplied by the request handler.
+local function liuli(ai)
+  local use = eventData(ai, GameEvent.UseCard)
+  if not use or not use.from or not use.card or use.card.trueName ~= "slash" then return "" end
+  local own = ai:estimatePublicCardEffect(use, ai.player)
+  if not own or own >= 0 then return "" end
+  local damage = 1 + (use.additionalDamage or 0)
+  local lethal = damage >= ai.player.hp + (ai.player.shield or 0)
+  local canRespond = not table.contains(use.disresponsiveList or Util.DummyTable, ai.player)
+  local jink
+  if canRespond then
+    for _, id in ipairs(ai.player:getCardIds("h")) do
+      local card = Fk:getCardById(id)
+      if card.trueName == "jink" and not ai.player:prohibitResponse(card) then
+        jink = math.min(jink or math.huge, resourceCost(ai, card))
+      end
+    end
+  end
+  local prevented = jink and math.min(-own, jink) or -own + (lethal and 200 or 0)
+  local bestCard, bestTarget, bestScore
+  for _, id in ipairs(ai:getEnabledCards()) do
+    local card = Fk:getCardById(id)
+    local cost = resourceCost(ai, card)
+    ai:selectCard(id, true)
+    for _, target in ipairs(ai:getEnabledTargets()) do
+      if target ~= ai.player and target ~= use.from and not target.dead and
+          not table.contains(use.tos or Util.DummyTable, target) then
+        local hostile = enemy(ai, target)
+        local emergency = not jink and lethal and friend(ai, target) and
+          target.hp + (target.shield or 0) > damage
+        if hostile or emergency then
+          local value = ai:estimatePublicCardEffect(use, target)
+          if value then
+            -- A nonempty hostile hand may contain a response. Never inspect it.
+            if hostile and value > 0 and target:getHandcardNum() > 0 and
+                not table.contains(use.disresponsiveList or Util.DummyTable, target) then
+              value = value * 0.55
+            end
+            local score = prevented + value - cost - 35
+            if score > 0 and (not bestScore or score > bestScore or
+                score == bestScore and (id < bestCard or id == bestCard and target.id < bestTarget.id)) then
+              bestCard, bestTarget, bestScore = id, target, score
+            end
+          end
+        end
+      end
+    end
+    ai:selectCard(id, false)
+  end
+  if not bestCard then return "" end
+  ai:selectCard(bestCard, true)
+  ai:selectTarget(bestTarget, true)
+  return ai:doOKButton()
+end
+
 local function tianxiang(ai)
   local damage = eventData(ai, GameEvent.Damage)
   if not damage or damage.damage < 1 or damage.prevented then return "" end
@@ -784,12 +852,10 @@ local function tianxiang(ai)
         local choice, value
         -- An ally can absorb damage in an emergency if the predicted branch keeps them alive.
         if enemy(ai, target) or (lethal and friend(ai, target) and target.hp > 1) then
-          choice, value = tianxiangChoice(ai, target, choices)
+          choice, value = tianxiangChoice(ai, target, choices, card)
         end
         if choice then
-          local compensation = enemy(ai, target) and choice == "hs__tianxiang_loseHp" and target.hp > 1 and
-            math.max(0, cost - 65) or 0
-          local score = prevented + value - cost - compensation - 35
+          local score = prevented + value - cost - 35
           if score > 0 and (not bestScore or score > bestScore or
               score == bestScore and (id < bestCard or id == bestCard and target.id < bestTarget.id)) then
             bestCard, bestTarget, bestScore = id, target, score
@@ -1105,6 +1171,7 @@ function Trigger.dashboard(ai, dashboard, extra, prompt)
     return giveYiji(ai, extra)
   end
   if dashboard == "ex__choose_skill" then
+    if key == "#liuli-target" and extra.skillName == "liuli" then return liuli(ai) end
     if key == "#hs__tianxiang-choose" then return tianxiang(ai) end
     if key == "#fangquan-choose" then
       return chooseJoint(ai, function(target)

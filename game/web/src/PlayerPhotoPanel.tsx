@@ -509,6 +509,11 @@ export default function PlayerPhotoPanel({
     if (slot && !slotCards.has(slot)) slotCards.set(slot, card);
   }
   const playerName = player.name || (player.id < 0 ? 'Máy' : `Người chơi ${player.id}`);
+  // The narrow portrait overlay has room for the model variant and version.
+  const boardName = player.id < 0
+    ? playerName.replace(/^GPT-/u, '').replace(/^(Claude|Gemini|Mistral) /u, '')
+      .replace(/^DeepSeek V/u, 'DS ').replace(/^Qwen/u, 'Qwen ')
+    : playerName;
   const phaseLabel = game?.phase == null ? null : ({
     '1': 'Bắt đầu lượt', '2': 'Chuẩn bị', '3': 'Phán định', '4': 'Rút bài',
     '5': 'Đánh bài', '6': 'Bỏ bài', '7': 'Kết thúc lượt', '8': 'Ngoài lượt', '9': 'Chuyển giai đoạn',
@@ -574,7 +579,7 @@ export default function PlayerPhotoPanel({
           {seat}
         </span>
         <strong className="board-player-name native-seat-player-name" title={playerName}>
-          {playerName}
+          {boardName}
         </strong>
       </div>
       <DelayedTricksOverlay delayedTricks={game?.delayedTricks} text={text} />

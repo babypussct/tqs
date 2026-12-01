@@ -435,19 +435,61 @@ try {
   assert.deepEqual(runtime.eval('return ClientInstance.draw_pile'), [201, 202],
     'a rematch without v1 negotiation must use the legacy deck path');
 
+  // Leave a real drawable card in a player's hand at the end of the legacy
+  // match. The next server room may deal that same physical ID again.
+  const redealtId = runtime.eval<number>(`local room = ClientInstance
+    local draw = Fk.game_modes.new_heg_mode:buildDrawPile()
+    local id = assert(draw[1])
+    local player = room:getPlayerById(17)
+    player.player_cards[Card.PlayerHand] = {id}
+    room:setCardArea(id, Card.PlayerHand, player.id)
+    player.card_tracker.player_cards[17] = {[Card.PlayerHand] = {
+      known_cards = {id}, uncertain_cards = {},
+    }}
+    return id`);
   runtime.eval('ClientInstance.recording = false; return true');
   runtime.receive('GameOver', gameOverHex, false);
   runtime.receive('StartGame', startGameHex, false);
   runtime.receive('ArrangeSeats', arrangeSeatsHex, false);
   assert.equal(capabilityCount(), 3, 'a third match must advertise separately');
+  assert.equal(runtime.eval<boolean>(`local room = ClientInstance
+    local p = room:getPlayerById(17)
+    return room.card_place[${redealtId}] == nil and room.owner_map[${redealtId}] == nil
+      and #p.player_cards[Card.PlayerHand] == 0 and next(p.card_tracker.player_cards) == nil`),
+    true, 'new match must clear previous card locations and tracking knowledge');
   runtime.receive('CardWireNegotiated', envelopeHex, false);
   runtime.receive('PrepareDrawPile', prepareHex, false);
   assert.equal(runtime.eval<number>('return ClientInstance.card_wire_version'), 1);
   assert.equal(runtime.eval<number>('return #ClientInstance.draw_pile'), 3);
   assert.equal(runtime.eval<boolean>(
     'return ClientInstance.card_wire_refs:isAnonymous(ClientInstance.draw_pile[1])'), true);
+  const redealHex = runtime.eval<string>(`return __host_bin2hex(cbor.encode({
+    {{to = 17, toArea = Card.PlayerHand, moveInfo = {
+      {cardId = ${redealtId}, fromArea = Card.DrawPile}
+    }}}, 9004
+  }))`);
+  runtime.receive('MoveCards', redealHex, false);
+  assert.deepEqual(runtime.eval('return ClientInstance:getPlayerById(17).player_cards[Card.PlayerHand]'),
+    [redealtId], 'the new match must deal the card exactly once');
+  assert.equal(runtime.eval<number>('return #ClientInstance.draw_pile'), 2);
   assert.throws(() => runtime.receive('PrepareDrawPile', legacyDeckHex, false),
     /unaudited field/u, 'v1 must still reject legacy deck IDs');
+
+  // A second negotiated rematch must also clear the real hand from the
+  // preceding v1 match, while duplicate seat notifications remain harmless.
+  runtime.eval('ClientInstance.recording = false; return true');
+  runtime.receive('GameOver', gameOverHex, false);
+  runtime.receive('StartGame', startGameHex, false);
+  runtime.receive('ArrangeSeats', arrangeSeatsHex, false);
+  assert.equal(capabilityCount(), 4);
+  runtime.receive('CardWireNegotiated', envelopeHex, false);
+  runtime.receive('PrepareDrawPile', prepareHex, false);
+  runtime.receive('MoveCards', redealHex, false);
+  runtime.receive('ArrangeSeats', arrangeSeatsHex, false);
+  assert.equal(capabilityCount(), 4);
+  assert.deepEqual(runtime.eval('return ClientInstance:getPlayerById(17).player_cards[Card.PlayerHand]'),
+    [redealtId], 'duplicate seat notification must preserve the active match');
+  assert.equal(runtime.eval<number>('return #ClientInstance.draw_pile'), 2);
 
   // Exercise the real enterRoom constructor that the legacy summary path
   // invokes. A cold lobby has neither the incoming mode nor an alias tracker.
@@ -476,7 +518,7 @@ try {
     'ordinary room entry must not carry the previous room snapshot capability');
 
   console.log(
-    'PASS browser Lua card-wire candidate: Wasmoon boot, negotiation/UI isolation, wrong protocol/version/mode plus malformed/request fail-closed, count-only deck replacement, MoveCards, ChangeCardArea, request/reply, Reconnect/Observe snapshots, public card descriptors, same-room v1 GameOver to legacy and v1 rematches, and cold snapshot constructor preservation; 19 cases; native C++/browser network/two-account NOT RUN',
+    'PASS browser Lua card-wire candidate: Wasmoon boot, negotiation/UI isolation, wrong protocol/version/mode plus malformed/request fail-closed, count-only deck replacement, MoveCards, ChangeCardArea, request/reply, Reconnect/Observe snapshots, public card descriptors, same-room rematches including legacy-to-v1 and v1-to-v1 redeal, duplicate seats and cold snapshot constructor preservation; native C++/browser network/two-account NOT RUN',
   );
 } finally {
   runtime.close();

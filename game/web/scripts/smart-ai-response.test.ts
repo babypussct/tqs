@@ -1638,6 +1638,103 @@ test('Quốc Chiến SmartAI plays or responds with every enabled card through L
           me:setMark('ld__yigui_cards', 0)
           assert(ask('PlayCard', {}) == '__cancel')
 
+          -- Exercise the real reveal and replenish effects with the universal
+          -- no-suit printed templates used by the server, not a hand card.
+          local U = require 'packages.utility.utility'
+          local ownSoul = 'huatuo'
+          local oldKingdom, oldHp = me.kingdom, me.hp
+          me.kingdom, me.hp = assert(Fk.generals[ownSoul]).kingdom, 1
+          me.player_skills = {Fk.skills.ld__yigui, Fk.skills.ld__jihun}
+          local oldProhibits = room.status_skills[ProhibitSkill]
+          local prohibit = assert(table.find(Fk.related_skills.ld__yigui or {}, function(skill)
+            return skill:isInstanceOf(ProhibitSkill)
+          end), 'missing real Yigui target restriction')
+          room.status_skills[ProhibitSkill] = {prohibit}
+          local templates, templateNames = {}, {}
+          for _, name in ipairs(Fk:getAllCardNames('bt')) do
+            local card = Fk:cloneCard(name, Card.NoSuit, 0)
+            card.id = -3100 - #templates
+            Fk.printed_cards[card.id] = card
+            room.card_place[card.id] = Card.Void
+            templates[#templates + 1] = card.id
+            templateNames[card.id] = card.trueName
+          end
+          assert(#templates > 10)
+          local function effect(skill, event)
+            return assert(table.find(Fk.skills[skill]:getSkeleton().effect_spec_list, function(entry)
+              return entry[1] == event
+            end))[3]
+          end
+          local choice = {'revealMain:::huatuo', 'revealDeputy:::ld__zuoci', 'revealAll', 'Cancel'}
+          assert(ask('AskForChoice', {choice, choice, 'heg_rule', '#HegRevealGenerals'}) == choice[2])
+          local mainChoice = {'revealMain:::ld__zuoci', 'revealDeputy:::huatuo', 'Cancel'}
+          assert(ask('AskForChoice', {mainChoice, mainChoice, 'heg_rule', '#HegRevealGenerals'}) == mainChoice[1])
+          room.setPlayerMark = function(_, player, mark, value) player:setMark(mark, value) end
+          room.findGenerals = function(_, _, n) return n == 2 and {ownSoul, soul} or {'diaochan'} end
+          room.getUniversalCards = function(_, types) assert(types == 'bt'); return templates end
+          local revealed = effect('ld__yigui', fk.GeneralRevealed)
+          assert(revealed.can_trigger(nil, nil, me, me, {'ld__zuoci'}))
+          revealed.on_use(nil, nil, me, me, {'ld__zuoci'})
+          assert(#U.getPrivateMark(me, '&ld__hun') == 2 and me:getMark('ld__yigui_show') == 1)
+          assert(not revealed.can_trigger(nil, nil, me, me, {'ld__zuoci'}))
+          local healing = ask('PlayCard', {})
+          assert(hasSkillReply(healing, 'ld__yigui') and templateNames[healing.card.subcards[1]] == 'peach'
+            and healing.interaction_data == ownSoul, 'Yigui must use a compatible soul to heal at one HP')
+          me.hp = me.maxHp
+          me:setMark('ld__yigui_useds-turn', {'peach'})
+          local attack = ask('PlayCard', {})
+          assert(hasSkillReply(attack, 'ld__yigui') and templateNames[attack.card.subcards[1]] ~= 'peach')
+          local used = effect('ld__yigui', fk.PreCardUse)
+          local attackCard = Fk:cloneCard(Fk:getCardById(attack.card.subcards[1]).name)
+          attackCard.skillName = 'ld__yigui'
+          attackCard:setMark('ld__yigui', attack.interaction_data)
+          room.notifySkillInvoked, room.sendLog = Util.DummyFunc, Util.DummyFunc
+          me.broadcastSkillInvoke = Util.DummyFunc
+          room.returnToGeneralPile = function(_, names) assert(names[1] == attack.interaction_data) end
+          room.addTableMark = function(_, player, mark, value)
+            local values = player:getTableMark(mark)
+            table.insertIfNeed(values, value)
+            player:setMark(mark, values)
+          end
+          local use = {card = attackCard}
+          assert(used.can_refresh(nil, nil, me, me, use))
+          used.on_refresh(nil, nil, me, me, use)
+          assert(#U.getPrivateMark(me, '&ld__hun') == 1)
+          assert(table.contains(me:getTableMark('ld__yigui_useds-turn'), attackCard.trueName))
+          local damaged = effect('ld__jihun', fk.Damaged)
+          assert(damaged.can_trigger(nil, nil, me, me, {}))
+          assert(ask('AskForSkillInvoke', {'ld__jihun'}) == '1')
+          damaged.on_use(nil, nil, me, me, {})
+          assert(#U.getPrivateMark(me, '&ld__hun') == 2)
+          -- A large menu must still find the highest-priority healing template.
+          local souls = {}
+          for name, general in pairs(Fk.generals) do
+            if general.kingdom == me.kingdom then souls[#souls + 1] = name end
+          end
+          table.sort(souls)
+          assert(#souls >= 16)
+          local many = table.slice(souls, 1, math.min(#souls, 48) + 1)
+          me:setMark('@[private]&ld__hun', {value = many})
+          me:setMark('ld__yigui_useds-turn', {})
+          me.hp = 1
+          healing = ask('PlayCard', {})
+          assert(hasSkillReply(healing, 'ld__yigui') and templateNames[healing.card.subcards[1]] == 'peach',
+            'Yigui menu search missed the high-value heal')
+          me:setMark('@[private]&ld__hun', {value = {soul}})
+          me:setMark('ld__yigui_cards', table.filter(templates, function(id) return templateNames[id] == 'peach' end))
+          assert(ask('PlayCard', {}) == '__cancel', 'Yigui must not heal with an incompatible soul')
+          assert(ask('AskForResponseCard', {'', 'jink', '', true, {}}) == '__cancel')
+          me:setMark('@[private]&ld__hun', 0)
+          me:setMark('ld__yigui_cards', 0)
+          me:setMark('ld__yigui_show', 0)
+          me:setMark('ld__yigui_useds-turn', 0)
+          me.kingdom, me.hp = oldKingdom, oldHp
+          room.status_skills[ProhibitSkill] = oldProhibits
+          room.setPlayerMark, room.findGenerals, room.getUniversalCards = nil, nil, nil
+          room.notifySkillInvoked, room.sendLog, room.returnToGeneralPile, room.addTableMark = nil, nil, nil, nil
+          me.broadcastSkillInvoke = nil
+          for _, id in ipairs(templates) do Fk.printed_cards[id], room.card_place[id] = nil, nil end
+
           local harm = {from = enemy, to = me, card = Fk:getCardById(cardId('overbearing'))}
           room.logic.getCurrentEvent = function()
             return {event = GameEvent.CardEffect, findParent = GameEvent.findParent, data = harm}
@@ -2002,6 +2099,49 @@ test('Quốc Chiến SmartAI plays or responds with every enabled card through L
         assert(type(top) == 'table' and #top[1] == 4)
         local chosen = Fk:getCardById(top[1][1])
         assert(chosen.suit ~= Card.Spade or chosen.number < 2 or chosen.number > 9)
+        local club = assert(table.find(Fk.cards, function(card)
+          return card.trueName == 'slash' and card.suit == Card.Club
+        end)).id
+        local diamond = assert(table.find(Fk.cards, function(card)
+          return card.trueName == 'slash' and card.suit == Card.Diamond
+        end)).id
+        local spade = assert(table.find(Fk.cards, function(card)
+          return card.trueName == 'slash' and card.suit == Card.Spade and card.number >= 2 and card.number <= 9
+        end)).id
+        local indulgence, supply = cardId('indulgence'), cardId('supply_shortage')
+        local function guanxing(cards, limits, capacities)
+          local data = {cards = {cards, {}}, names = {'Top', 'Bottom'}, capacities = capacities or {#cards, #cards},
+            limits = limits or {0, 0}, pattern = '.', poxi_type = '', is_free = true}
+          local reply = ask('AskForArrangeCards', data)
+          assert(validate.validateArrangement(data, reply), 'Guanxing returned invalid rows')
+          return reply
+        end
+        put(me, Player.Judge, {supply, indulgence, lightning})
+        local planned = guanxing({heart, club, diamond, spade, peach})
+        assert(planned[1][1] == diamond or planned[1][1] == peach)
+        assert(Fk:getCardById(planned[1][2]).suit == Card.Heart and planned[1][3] == club,
+          'Guanxing must reserve the heart and club for the subsequent delayed tricks')
+        -- All known outcomes are bad; leaving them at the bottom avoids
+        -- deliberately forcing an adverse delayed judgment.
+        put(me, Player.Judge, {indulgence})
+        planned = guanxing({club, spade, diamond})
+        assert(#planned[1] == 0 and #planned[2] == 3)
+        put(me, Player.Judge, {supply})
+        planned = guanxing({club, spade, diamond, heart}, {1, 1}, {3, 3})
+        assert(planned[1][1] == club and #planned[1] == 3 and #planned[2] == 1)
+        put(me, Player.Judge, {})
+        put(me, Player.Equip, {cardId('eight_diagram')})
+        planned = guanxing({club, spade, diamond, heart, peach})
+        assert(#planned[1] == 3 and #planned[2] == 2 and Fk:getCardById(planned[1][3]).color == Card.Red,
+          'Guanxing must preserve a red armor judgment after the two expected draws')
+        put(me, Player.Equip, {})
+        put(me, Player.Judge, {indulgence})
+        local oldSkills = me.player_skills
+        me.player_skills = {Fk.skills.hs__hongyan}
+        planned = guanxing({club, spade, diamond})
+        assert(planned[1][1] == spade, 'Hongyan turns a spade into a favorable heart judgment')
+        me.player_skills = oldSkills
+        put(me, Player.Judge, {})
 
         local opaque = 777777
         local gathered = ask('AskForPoxi', {type = 'AskForCardsChosen', cancelable = false,

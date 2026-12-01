@@ -648,8 +648,21 @@ local function visitViewAsCards(ai, name, visit)
         if index > 96 then break end
         if type(choice) == "string" then
           handler:update("Interaction", "1", "click", choice)
-          budget = perChoice
-          result = search()
+          if name == "ld__yigui" then
+            -- Each soul offers a single universal-card template. The generic
+            -- recursive budget can discard legal names when many souls exist.
+            local templates = ai:getEnabledCards()
+            table.sort(templates)
+            for _, id in ipairs(templates) do
+              ai:selectCard(id, true)
+              result = visitCurrentCard()
+              if result then break end
+              ai:selectCard(id, false)
+            end
+          else
+            budget = perChoice
+            result = search()
+          end
           if result then break end
         end
       end

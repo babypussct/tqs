@@ -1,0 +1,92 @@
+--- a/src/server/room/room.cpp
++++ b/src/server/room/room.cpp
+@@ -2,4 +2,5 @@
+
+ #include "server/room/room.h"
++#include "server/room/bot_model_names.h"
+ #include "server/room/lobby.h"
+ #include "server/room/room_manager.h"
+@@ -261,4 +262,18 @@
+ }
+
++namespace {
++std::string nextBotName(const std::vector<int> &players, UserManager &um) {
++  std::vector<std::string> usedNames;
++  for (auto connId : players) {
++    if (auto player = um.findPlayerByConnId(connId).lock()) {
++      usedNames.push_back(player->getScreenName());
++    }
++  }
++  // Use a separate RNG so cosmetic names never affect game randomness.
++  thread_local std::mt19937 random(std::random_device{}());
++  return Tqs::pickBotModelName(usedNames, random);
++}
++} // namespace
++
+ void Room::addRobot(ServerPlayer &player) {
+   if (player.getConnId() != m_owner_conn_id || isFull())
+@@ -266,5 +281,7 @@
+
+   auto &um = Server::instance().user_manager();
++  auto name = nextBotName(players, um);
+   auto &robot = um.createRobot();
++  robot.setScreenName(name);
+
+   addPlayer(robot);
+@@ -1232,5 +1249,7 @@
+ ServerPlayer &Room::addNpc() {
+   auto &um = Server::instance().user_manager();
++  auto name = nextBotName(players, um);
+   auto &robot = um.createRobot();
++  robot.setScreenName(name);
+
+   players.push_back(robot.getConnId());
+--- /dev/null
++++ b/src/server/room/bot_model_names.h
+@@ -0,0 +1,46 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++#pragma once
++
++#include <algorithm>
++#include <random>
++#include <string>
++#include <string_view>
++#include <vector>
++
++namespace Tqs {
++// Display aliases for local SmartAI bots, verified against provider releases
++// on 2026-12-01. Keep the full model and version in the server screen name.
++inline constexpr std::string_view botModelNames[] = {
++  "GPT-6.2 Astra", "GPT-6.2 Sol", "GPT-6.1 Terra", "GPT-6 Luna",
++  "GPT-5.6 Luna", "GPT-5.6 Sol", "GPT-5.6 Terra",
++  "Gemini 4 Argon", "Gemini 4 Carbon", "Gemini 4 Neon", "Gemini 4 Hydrogen",
++  "Gemini 3.8 Flash", "Gemini 3.1 Pro",
++  "Claude Opus 5.5", "Claude Sonnet 5.5", "Claude Haiku 5.5",
++  "Claude Fable 5.2", "Claude Mythos 5.2",
++  "DeepSeek V4 Pro", "DeepSeek V4.1 Flash",
++  "Grok 4.7", "Grok 4.6",
++  "Qwen4-Max", "Qwen3.8-Max",
++  "Kimi K3.1 Pro", "Kimi K3",
++  "GLM-5.4", "GLM-5.3", "Mistral Large 4", "Mistral Small 4",
++};
++
++inline std::string pickBotModelName(const std::vector<std::string> &usedNames,
++                                    std::mt19937 &random) {
++  const auto isUsed = [&](std::string_view name) {
++    return std::find(usedNames.begin(), usedNames.end(), name) != usedNames.end();
++  };
++  std::vector<std::string_view> available;
++  for (auto name : botModelNames) {
++    if (!isUsed(name)) available.push_back(name);
++  }
++  if (!available.empty()) {
++    std::uniform_int_distribution<size_t> choose(0, available.size() - 1);
++    return std::string(available[choose(random)]);
++  }
++  // Rooms normally have at most eight seats, but NPCs may extend this pool.
++  for (size_t suffix = 2;; ++suffix) {
++    auto name = "AI Bot " + std::to_string(suffix);
++    if (!isUsed(name)) return name;
++  }
++}
++} // namespace Tqs

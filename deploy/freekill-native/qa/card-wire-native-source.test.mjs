@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -213,5 +213,47 @@ test('native socket patches apply after the complete production patch sequence',
   assert.match(registryServer, /m_room_manager->destroy\(\);\s*m_user_manager->clear\(\);/u);
   execFileSync('patch', ['--dry-run', '--force', '--reverse', '-p1', '-d', source,
     '-i', registryPatch], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+
+  const botNamesPatch = path.join(patchDir, 'tqs-bot-model-names.patch');
+  applyPatch(source, botNamesPatch, true);
+  applyPatch(source, botNamesPatch);
+  const namedRoom = readFileSync(path.join(source, 'src/server/room/room.cpp'), 'utf8');
+  assert.match(namedRoom, /void Room::addRobot[\s\S]*?nextBotName\(players, um\)[\s\S]*?robot.setScreenName\(name\);\s*addPlayer\(robot\);/u);
+  assert.match(namedRoom, /ServerPlayer &Room::addNpc[\s\S]*?nextBotName\(players, um\)[\s\S]*?robot.setScreenName\(name\);\s*players.push_back/u);
+  for (const patchFile of [registryPatch, botNamesPatch]) {
+    execFileSync('patch', ['--dry-run', '--force', '--reverse', '-p1', '-d', source,
+      '-i', patchFile], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  }
+
+  const probe = path.join(root, 'bot-model-names.cpp');
+  writeFileSync(probe, `#include "server/room/bot_model_names.h"
+#include <cassert>
+#include <set>
+int main() {
+  const std::set<std::string> pool(std::begin(Tqs::botModelNames), std::end(Tqs::botModelNames));
+  assert(pool.size() == std::size(Tqs::botModelNames));
+  assert(pool.size() >= 8);
+  std::mt19937 random(20261201);
+  std::set<std::string> firstNames;
+  for (int room = 0; room < 100; ++room) {
+    std::vector<std::string> names{"Gemini 4 Carbon"};
+    for (int bot = 0; bot < 7; ++bot) {
+      auto name = Tqs::pickBotModelName(names, random);
+      assert(pool.contains(name));
+      assert(std::find(names.begin(), names.end(), name) == names.end());
+      if (bot == 0) firstNames.insert(name);
+      names.push_back(name);
+    }
+  }
+  assert(firstNames.size() > 1);
+  std::vector<std::string> full(pool.begin(), pool.end());
+  full.push_back("AI Bot 2");
+  assert(Tqs::pickBotModelName(full, random) == "AI Bot 3");
+}
+`);
+  const binary = path.join(root, 'bot-model-names');
+  execFileSync(process.env.CXX || 'c++', ['-std=c++20', '-Wall', '-Wextra', '-Werror',
+    '-I', path.join(source, 'src'), probe, '-o', binary], { encoding: 'utf8', stdio: 'pipe' });
+  execFileSync(binary, [], { encoding: 'utf8', stdio: 'pipe' });
 
 });

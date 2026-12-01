@@ -73,6 +73,77 @@ local function shelie(ai, original)
   return { remaining, gain }
 end
 
+-- Guanxing can see at most five cards. Evaluate the entire sequence because
+-- a card that safely resolves Lightning may be the only heart or club for
+-- the next delayed trick. The engine resolves the judging area in reverse.
+local function planGuanxing(ai, cards, minTop, maxTop)
+  local player = ai.player
+  if player.phase ~= Player.Start and player.phase ~= Player.RoundStart and player.phase ~= Player.Judge then return end
+  if #cards > 5 or minTop > maxTop then return end
+  local pending, judges = player:getCardIds("j"), {}
+  local hongyan = player:hasSkill("hs__hongyan")
+  for i = #pending, 1, -1 do
+    local delayed = player:getVirtualEquip(pending[i]) or Fk:getCardById(pending[i])
+    judges[#judges + 1] = delayed.name
+  end
+  local armor = table.find(player:getEquipCards(Card.SubtypeArmor), function(card)
+    return card.name == "eight_diagram"
+  end)
+  local function suit(card)
+    return hongyan and card.suit == Card.Spade and Card.Heart or card.suit
+  end
+  local best, bestScore
+  local function evaluate(top)
+    local score, draws = 0, 2
+    for index, name in ipairs(judges) do
+      local id = top[index]
+      if id then
+        local card = Fk:getCardById(id)
+        local color = suit(card)
+        if name == "indulgence" then
+          score = score + (color == Card.Heart and 120 or -120)
+        elseif name == "supply_shortage" then
+          local safe = color == Card.Club
+          score = score + (safe and 90 or -90)
+          if not safe then draws = 0 end
+        elseif name == "lightning" then
+          local safe = color ~= Card.Spade or card.number < 2 or card.number > 9
+          local weight = player.hp <= 3 and 240 or 150
+          score = score + (safe and weight or -weight)
+        end
+      end
+    end
+    for index = #judges + 1, #judges + draws do
+      if top[index] then score = score + drawValue(ai, top[index]) end
+    end
+    -- The armor's next judgment is conditional on a later Slash and Jink
+    -- request. Reserve a red card after the expected draw, if possible.
+    local reserve = top[#judges + draws + 1]
+    if armor and reserve then
+      local color = suit(Fk:getCardById(reserve))
+      score = score + ((color == Card.Heart or color == Card.Diamond) and 12 or -8)
+    end
+    -- Avoid leaving surplus cards above the unknown deck.
+    score = score - math.max(0, #top - #judges - draws - (armor and 1 or 0)) * 0.01
+    if bestScore == nil or score > bestScore then
+      best, bestScore = table.simpleClone(top), score
+    end
+  end
+  local function search(top, remaining)
+    if #top >= minTop then evaluate(top) end
+    if #top == maxTop then return end
+    for index, id in ipairs(remaining) do
+      local rest = table.simpleClone(remaining)
+      table.remove(rest, index)
+      top[#top + 1] = id
+      search(top, rest)
+      top[#top] = nil
+    end
+  end
+  search({}, cards)
+  return best
+end
+
 local function nextJudges(ai, cards, top, capacity)
   local player = ai.player
   if player.phase ~= Player.Start and player.phase ~= Player.RoundStart and player.phase ~= Player.Judge then return end
@@ -137,6 +208,23 @@ function Requests.arrange(ai, data)
   if data.prompt == "#xunxun" and #original == 2 then topIndex = 2 end
   if not topIndex or topIndex < 1 or topIndex > #original then topIndex = 1 end
   local priority = gainIndex and gainIndex <= #original and gainIndex or topIndex
+  if priority == topIndex and data.prompt ~= "#xunxun" and names[topIndex] == "Top" then
+    local bottomIndex = table.indexOf(names, "Bottom")
+    if #original == 1 or (#original == 2 and bottomIndex > 0 and bottomIndex ~= topIndex) then
+      local minTop = math.max(sizes[topIndex], bottomIndex > 0 and total - data.capacities[bottomIndex] or total)
+      local maxTop = math.min(data.capacities[topIndex], total - (bottomIndex > 0 and sizes[bottomIndex] or 0))
+      local planned = planGuanxing(ai, cards, minTop, maxTop)
+      if planned then
+        rows[topIndex] = planned
+        if bottomIndex > 0 then
+          rows[bottomIndex] = table.filter(cards, function(id) return not table.contains(planned, id) end)
+        end
+        if Requests.validateArrangement(data, rows) then return rows end
+        rows[topIndex] = {}
+        if bottomIndex > 0 then rows[bottomIndex] = {} end
+      end
+    end
+  end
   local order = { priority }
   for i = 1, #original do if i ~= priority then order[#order + 1] = i end end
   for _, i in ipairs(order) do
@@ -145,9 +233,8 @@ function Requests.arrange(ai, data)
   end
   if sum ~= total then return "" end
 
-  local top = rows[topIndex]
   if priority == topIndex and data.prompt ~= "#xunxun" and names[topIndex] == "Top" then
-    nextJudges(ai, cards, top, sizes[topIndex])
+    nextJudges(ai, cards, rows[topIndex], sizes[topIndex])
   end
   table.sort(cards, function(a, b)
     local av, bv = drawValue(ai, a), drawValue(ai, b)

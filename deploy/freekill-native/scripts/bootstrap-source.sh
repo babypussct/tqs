@@ -49,6 +49,7 @@ MAIN_SHUTDOWN_PATCH_FILE="$DEPLOY_DIR/$TQS_UPSTREAM_PATCH_MAIN_SHUTDOWN_PATH"
 ROUTER_BINDING_PATCH_FILE="$DEPLOY_DIR/$TQS_UPSTREAM_PATCH_ROUTER_BINDING_PATH"
 TASK_OWNERSHIP_PATCH_FILE="$DEPLOY_DIR/$TQS_UPSTREAM_PATCH_TASK_OWNERSHIP_PATH"
 REGISTRY_OWNERSHIP_PATCH_FILE="$DEPLOY_DIR/$TQS_UPSTREAM_PATCH_REGISTRY_OWNERSHIP_PATH"
+BOT_NAMES_PATCH_FILE="$DEPLOY_DIR/$TQS_UPSTREAM_PATCH_BOT_NAMES_PATH"
 TOOL_ROOT="${FREEKILL_TOOL_ROOT:-/opt/tqs-toolchain}"
 CMAKE_VERSION="4.1.1"
 CMAKE_ARCHIVE="$TOOL_ROOT/cmake-$CMAKE_VERSION-linux-x86_64.tar.gz"
@@ -70,6 +71,7 @@ CMAKE_SHA256="5a6c61cb62b38e153148a2c8d4af7b3d387f0c8c32b6dbceb5eb4af113efd65a"
 [[ -f "$ROUTER_BINDING_PATCH_FILE" ]] || die "Missing native router binding patch: $ROUTER_BINDING_PATCH_FILE"
 [[ -f "$TASK_OWNERSHIP_PATCH_FILE" ]] || die "Missing native task ownership patch: $TASK_OWNERSHIP_PATCH_FILE"
 [[ -f "$REGISTRY_OWNERSHIP_PATCH_FILE" ]] || die "Missing native registry ownership patch: $REGISTRY_OWNERSHIP_PATCH_FILE"
+[[ -f "$BOT_NAMES_PATCH_FILE" ]] || die "Missing bot model names patch: $BOT_NAMES_PATCH_FILE"
 printf '%s  %s\n' "$TQS_UPSTREAM_PATCH_CARD_WIRE_SNAPSHOT_SHA256" "$CARD_WIRE_SNAPSHOT_PATCH_FILE" | sha256sum -c --status || die "Card-wire snapshot compression patch digest mismatch"
 printf '%s  %s\n' "$TQS_UPSTREAM_PATCH_CLIENT_SOCKET_STREAM_SHA256" "$CLIENT_SOCKET_STREAM_PATCH_FILE" | sha256sum -c --status || die "Client socket stream patch digest mismatch"
 printf '%s  %s\n' "$TQS_UPSTREAM_PATCH_SOCKET_LIFECYCLE_SHA256" "$SOCKET_LIFECYCLE_PATCH_FILE" | sha256sum -c --status || die "Native socket lifecycle patch digest mismatch"
@@ -80,6 +82,7 @@ printf '%s  %s\n' "$TQS_UPSTREAM_PATCH_MAIN_SHUTDOWN_SHA256" "$MAIN_SHUTDOWN_PAT
 printf '%s  %s\n' "$TQS_UPSTREAM_PATCH_ROUTER_BINDING_SHA256" "$ROUTER_BINDING_PATCH_FILE" | sha256sum -c --status || die "Native router binding patch digest mismatch"
 printf '%s  %s\n' "$TQS_UPSTREAM_PATCH_TASK_OWNERSHIP_SHA256" "$TASK_OWNERSHIP_PATCH_FILE" | sha256sum -c --status || die "Native task ownership patch digest mismatch"
 printf '%s  %s\n' "$TQS_UPSTREAM_PATCH_REGISTRY_OWNERSHIP_SHA256" "$REGISTRY_OWNERSHIP_PATCH_FILE" | sha256sum -c --status || die "Native registry ownership patch digest mismatch"
+printf '%s  %s\n' "$TQS_UPSTREAM_PATCH_BOT_NAMES_SHA256" "$BOT_NAMES_PATCH_FILE" | sha256sum -c --status || die "Bot model names patch digest mismatch"
 
 install -d -m 0755 "$TOOL_ROOT"
 if [[ ! -x "$CMAKE_DIR/bin/cmake" ]]; then
@@ -265,6 +268,13 @@ if ! patch --dry-run --force --reverse -p1 -d "$SOURCE_DIR" < "$REGISTRY_OWNERSH
   patch --batch --forward -p1 -d "$SOURCE_DIR" < "$REGISTRY_OWNERSHIP_PATCH_FILE" >/dev/null
 fi
 printf 'Native registry ownership patch: %s\n' "$(basename "$REGISTRY_OWNERSHIP_PATCH_FILE")"
+
+if ! patch --dry-run --force --reverse -p1 -d "$SOURCE_DIR" < "$BOT_NAMES_PATCH_FILE" >/dev/null; then
+  patch --dry-run --batch --forward -p1 -d "$SOURCE_DIR" < "$BOT_NAMES_PATCH_FILE" >/dev/null ||
+    die "Bot model names patch does not apply cleanly to $actual_source"
+  patch --batch --forward -p1 -d "$SOURCE_DIR" < "$BOT_NAMES_PATCH_FILE" >/dev/null
+fi
+printf 'Bot model names patch: %s\n' "$(basename "$BOT_NAMES_PATCH_FILE")"
 
 export CC="${CC:-gcc-14}"
 export CXX="${CXX:-g++-14}"

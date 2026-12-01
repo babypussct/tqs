@@ -35,6 +35,22 @@ function Negotiation.advertise(client, mode)
   assert(type(client) == "table", "card wire capability requires a client")
   if mode ~= "new_heg_mode" then return false end
   if client.card_wire_capability_sent then return true end
+  -- ArrangeSeats can reuse the client and its players after GameOver.
+  -- The new server room has a fresh deck, including canonical IDs which
+  -- may still occupy a hand or discard area in the previous match.
+  -- Reset only completed matches, before either legacy or v1 deals begin.
+  if client.card_wire_match_ended then
+    client:initCardManager()
+    for _, player in ipairs(client.players) do
+      player.player_cards = {
+        [Player.Hand] = {}, [Player.Equip] = {}, [Player.Judge] = {},
+      }
+      player.special_cards = {}
+      player.virtual_equips = {}
+      player.card_tracker:initialize(player)
+    end
+    client.card_wire_match_ended = nil
+  end
   assert(client.client and type(client.client.notifyServer) == "function",
     "card wire capability transport is missing")
   client.client:notifyServer("PushRequest", encodeCapability())
@@ -71,6 +87,7 @@ function Negotiation.endMatch(client)
   client.card_wire_negotiated = nil
   client.card_wire_capability_sent = nil
   client.card_wire_request = nil
+  client.card_wire_match_ended = true
   if client.card_wire_refs then
     client.card_wire_refs:resetSession()
   end

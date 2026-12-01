@@ -51,8 +51,9 @@ verify_patch_input "$TQS_UPSTREAM_PATCH_MAIN_SHUTDOWN_PATH" "$TQS_UPSTREAM_PATCH
 verify_patch_input "$TQS_UPSTREAM_PATCH_ROUTER_BINDING_PATH" "$TQS_UPSTREAM_PATCH_ROUTER_BINDING_SHA256"
 verify_patch_input "$TQS_UPSTREAM_PATCH_TASK_OWNERSHIP_PATH" "$TQS_UPSTREAM_PATCH_TASK_OWNERSHIP_SHA256"
 verify_patch_input "$TQS_UPSTREAM_PATCH_REGISTRY_OWNERSHIP_PATH" "$TQS_UPSTREAM_PATCH_REGISTRY_OWNERSHIP_SHA256"
+verify_patch_input "$TQS_UPSTREAM_PATCH_BOT_NAMES_PATH" "$TQS_UPSTREAM_PATCH_BOT_NAMES_SHA256"
 verify_patch_input "$TQS_UPSTREAM_RUNTIME_SOURCE_PATCH_PATH" "$TQS_UPSTREAM_RUNTIME_SOURCE_PATCH_SHA256"
-printf '%s\n' 'Upstream baseline patch inputs: 12/12 SHA-256 digests verified'
+printf '%s\n' 'Upstream baseline patch inputs: 16/16 SHA-256 digests verified'
 
 OVERLAY_MARKER="$RUNTIME_DIR/.tqs-upstream-runtime-overlay"
 [[ -f "$OVERLAY_MARKER" ]] || die 'Production runtime overlay marker is missing'

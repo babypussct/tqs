@@ -1485,6 +1485,7 @@ const scenarioObservations: { command: string; requestId: number; reply: boolean
 type PublicBotAudit = {
   logs: string[];
   boardPlayers: string[];
+  botNames: string[];
 };
 
 type GeneralPairTelemetry = {
@@ -1507,7 +1508,7 @@ const publicSkillLog = /(?:phát động kỹ năng|đã phát động|sử dụ
 
 async function installPublicBotAudit(page: Page) {
   await page.evaluate(String.raw`(() => {
-    const audit = { logs: [], boardPlayers: [] };
+    const audit = { logs: [], boardPlayers: [], botNames: [] };
     const add = (list, value) => {
       const normalized = String(value || '').replace(/\s+/gu, ' ').trim();
       if (!normalized || normalized.length > 1000 || list.includes(normalized)) return;
@@ -1515,7 +1516,12 @@ async function installPublicBotAudit(page: Page) {
     };
     const record = () => {
       document.querySelectorAll('.board-logs li').forEach((node) => add(audit.logs, node.textContent));
-      document.querySelectorAll('.board-player-name').forEach((node) => add(audit.boardPlayers, node.textContent));
+      document.querySelectorAll('.board-player-name').forEach((node) => {
+        const name = node.getAttribute('title') || node.textContent;
+        add(audit.boardPlayers, name);
+        const playerId = Number(node.closest('[data-player-id]')?.getAttribute('data-player-id'));
+        if (playerId < 0) add(audit.botNames, name);
+      });
     };
     record();
     new MutationObserver(record).observe(document.body, { childList: true, characterData: true, subtree: true });
@@ -1524,14 +1530,14 @@ async function installPublicBotAudit(page: Page) {
 }
 
 async function readPublicBotAudit(page: Page): Promise<PublicBotAudit> {
-  return page.evaluate(String.raw`(() => window.__tqsPublicBotAudit || { logs: [], boardPlayers: [] })()`) as Promise<PublicBotAudit>;
+  return page.evaluate(String.raw`(() => window.__tqsPublicBotAudit || { logs: [], boardPlayers: [], botNames: [] })()`) as Promise<PublicBotAudit>;
 }
 
 function sanitizePublicAudit(audit: PublicBotAudit, accountNames: string[]) {
   const mask = (value: string) => accountNames.reduce((text, account) => text.split(account).join('[test-account]'), value);
   const logs = audit.logs.map(mask);
   const boardPlayers = [...new Set(audit.boardPlayers.map(mask))];
-  const botNames = boardPlayers.filter((name) => /bot|robot|máy|人机|机器人/iu.test(name));
+  const botNames = [...new Set(audit.botNames.map(mask))];
   const skillLogs = logs.filter((log) => publicSkillLog.test(log));
   return { logs, boardPlayers, botNames, skillLogs, botSkillLogs: [] as string[] };
 }

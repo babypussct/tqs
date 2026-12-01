@@ -223,6 +223,8 @@ editOnce(cupFile, '    c:addSubcard(Fk:currentRoom().draw_pile[1])', [
 updatePublicGeneralSource(core, '--apply');
 updateRequestVisibility(core, '--apply');
 const wireModules = [
+  ['ltk/client/card_wire_negotiation.lua', 'card-wire-client-negotiation.lua',
+    '011177584d8541fd6e5973c04463c25ba7e0182ed182fba16eb0da46ed6777df'],
   ['ltk/client/card_wire_refs.lua', 'card-wire-client-refs.lua',
     '924853d9f63f6dee5018a8c33d51c4d8fd474998d99895a06d95c6e46b36c709'],
   ['ltk/client/card_wire_moves.lua', 'card-wire-client-moves.lua',

@@ -1,5 +1,33 @@
 # CODEX_STATE — bàn giao công việc TQS
 
+## 01/12/2026 — Candidate phát hành Quan Tinh/Dịch Quỷ, rematch Card Wire và tên BOT
+
+- Phạm vi từ production `ace09192`: 4 AI Lua, 1 module negotiation Lua, patch native tên BOT và Web hiển thị tên; toàn bộ 15 patch và 14 pin package được đối chiếu. Build Linux x86_64 từ source pin, SHA-256 `165ddcec3518d731929e86576cec50303c42d1931dbfc7779c88e1d4a3fcded6`; Web build `49e89e0cd70949d42d5fb55ab358618df13462d8bcd06484763f30e24d81db11`, JS `index-C2OZ6t_G.js`, CSS `index-BTZGNGCT.css`.
+- PASS typecheck toàn repo, SmartAI 15/15, Prompt4 5/5, gameplay 16/16, QA contract 69/69 (Lua 5.4 PATH đúng), upstream-first-source 47/47, store 53/53, connection 34/34, Card Wire coverage 6/6, release 6/6 và Chrome/Lua player-piles/reconnect 2/2. Probe Wasmoon rematch legacy→v1, v1→v1, ArrangeSeats lặp và cold snapshot PASS trên promoted runtime. Build và diff check PASS.
+- Cold boot Linux cô lập PASS, engine sinh manifest đúng byte `ff58d3f119e8b5c5ce0df0ee9f1a7bb8` (5.595 mục), 5 Lua đổi; TCP/UDP 12/12 mỗi loại. Gateway cô lập trả bundle `848eddd22d838d01`, 5.345 tệp, ZIP SHA-256 `5bc4e61ad8db1437e299e5ac5af7a25bbf8805e3ef6cc345e366c69eec23a41a`; backup DB quick_check PASS. Gateway source khớp SHA production, HTML Shop tham chiếu đúng 8 asset đã đối chiếu SHA.
+- Evidence `scratch/evidence/production-release-20261201-next.q48Faq/`. Production vẫn là native `f4f45844` / Pages `f1b06a7f` tại thời điểm staging. Bước tiếp theo: commit/push, cutover có điều kiện phòng/connection trống và rollback, Pages Direct Upload, smoke hai URL; cập nhật kết quả thật. Chưa đóng gate ván tự nhiên Tả Từ/Gia Cát Lượng, rematch qua native/Chrome, tên BOT qua trận/reconnect và thiết bị thật.
+
+## 01/12/2026 — SmartAI Quan Tinh và Tả Từ (Dịch Quỷ)
+
+- `hegemony_requests.lua`: duyệt phương án Top/Bottom tối đa 5 lá ở đầu lượt, ưu tiên phán xét của chính AI theo thứ tự xử lý ngược vùng phán xét (Lạc Bất Tư Thục cần Cơ, Binh Lương Thốn Đoạn cần Tép, tránh Lôi Điện Bích 2–9), xét Hồng Nhan, chất lượng hai lá rút và dự trữ lá đỏ cho Bát Quái Trận. Giữ fallback cũ cho arrangement khác hoặc ngoài giới hạn. Dự trữ Bát Quái là dự đoán, phụ thuộc việc bài trên đỉnh có bị thay đổi sau đó.
+- `smart_ai.lua`, `hegemony_trigger.lua`, `hegemony_view_as.lua`: ưu tiên minh trí vị trí có Dịch Quỷ ở lời hỏi đầu lượt nếu chưa nhận Hồn; duyệt từng mẫu bài hợp lệ của mỗi Hồn trong menu riêng, sửa phân bổ ngân sách tìm kiếm từng lựa chọn làm bỏ sót mẫu hợp lệ; hạ chi phí tiêu Hồn khi bài tay cạn hoặc cần Đào cứu nguy, vẫn ưu tiên giữ Hồn cuối. Giữ luật thế lực, tên bài mỗi lượt và chi phí Hồn do handler/skill gốc quyết định. Kiểm tra Dịch Quỷ, Tịch Hồn và Quan Tinh trong `game/web/scripts/smart-ai-response.test.ts`; cập nhật đúng bốn hash Lua trong `runtime/flist.txt`.
+- PASS `test:smart-ai` 15/15, `test:prompt4` 5/5, `test:gameplay` 16/16, `test:qa-server-contract` 69/69 và `test:upstream-first-source` 47/47 (tổng 152/152). Upstream baseline PASS 14/14 package pin, 15/15 patch, 1/1 source digest, parity Hegemony 520 file + 4 compat + 42 AI + 1 shared. Source candidate kiểm upstream dùng thêm guard Card Wire của workstream đang chờ riêng; native candidate chỉ overlay bốn AI Lua trên runtime tham chiếu production. Log `scratch/evidence/guanxing-yigui-20261201.WPeHj1/`.
+- Native ARM64 loopback, runtime cô lập và DB mới, manifest MD5 `ffd259d67e14d37268dcb4fb3849717b`, 7 ghế/5 BOT, fixed roster/hand, Card Wire v1. Hai lượt fixture đầu lỗi chuẩn bị dữ liệu (Lua nhiều giá trị trả về và không tìm thấy Hồn Qun phù hợp trong pool); lượt cuối bật tùy chọn giữ mọi thế lực và chọn Hồn chưa nằm trong roster từ pool thật (179 tướng). `native-bounded3.log` PASS: Quan Tinh phán xét liên tiếp và dự trữ Bát Quái, lựa chọn minh trí, nhận hai Hồn, Dịch Quỷ hóa Đào khi 1 HP và tay trống, hiệu ứng hồi lên 2 HP và tiêu đúng một Hồn, ghi tên đã dùng. Hai client nhận GameOver; 9 quyết định, 0 invalid, 1 fallback CustomDialog, 0 traceback, 0 lỗi handler/projection/AI; shutdown exit 0, dọn thư mục QA và port PASS. Probe có điều khiển ở GameStart, chưa chứng minh full-match tự nhiên hay tái hiện chính xác triệu chứng trên production.
+- Candidate phát hành đã được build và staging ở mốc đầu tài liệu. Bước tiếp theo: chạy ván tự nhiên native với Tả Từ và Gia Cát Lượng, quan sát việc dùng Hồn tấn công/hỗ trợ và Tịch Hồn theo diễn biến trận nếu mở rộng nghiệm thu; đưa bốn Lua vào bundle khi có yêu cầu phát hành.
+
+## 01/12/2026 — Card Wire: lỗi chia bài khi vào trận mới
+
+- Tái hiện đúng `TQS_QA_CARD_WIRE_APPLY_DRAW_NEW_AREA` qua `ClientCallback` Wasmoon trên bản sao source production hiện hành. Sau GameOver, client dùng lại CardManager và vùng bài của trận trước; khi trận mới chia lại cùng ID vật lý, `replaceAnonymousDrawSlot` phát hiện vị trí cũ và từ chối MoveCards.
+- Sửa `deploy/freekill-native/qa/card-wire-client-negotiation.lua`: đánh dấu trận đã kết thúc, khởi tạo lại CardManager, vùng bài, trang bị ảo và tracker khi nhận ArrangeSeats của trận kế tiếp; giữ kiểm tra wire và cơ chế retire alias. ArrangeSeats lặp trong trận đang chơi không xóa bài. Thêm module negotiation vào danh sách promotion có kiểm hash nguồn cũ trong `deploy/freekill-native/scripts/promote-card-wire-v1.mjs`.
+- PASS probe `game/web/scripts/card-wire-browser-negotiation-probe.ts` trên runtime QA và bản sao production đã promotion, gồm legacy → v1 và v1 → v1 chia lại cùng ID, tracker/owner map sạch, ArrangeSeats lặp và cold reconnect/observe. PASS capability guard apply/check, promotion hai lần, so byte module với overlay, `test:upstream-first-source` 47/47, `typecheck:tools`, cú pháp Lua 5.4/Node và diff check. Đối chiếu cây package trước/sau promotion: chỉ module negotiation thay đổi. Evidence tại `scratch/evidence/card-wire-new-match-20261201.hDJxc1/`.
+- Candidate đã staging ở mốc đầu tài liệu; chưa chạy hai ván liên tiếp qua mạng native/Chrome. Bước tiếp theo: kiểm rematch thực tế trên runtime cô lập, sau đó đưa module Lua đã sửa vào manifest/bundle khi có yêu cầu phát hành.
+
+## 01/12/2026 — Tên BOT theo model AI
+
+- Thêm patch native `tqs-bot-model-names.patch` gồm 30 tên model AI đã công bố. `Room::addRobot` và `Room::addNpc` chọn ngẫu nhiên từ tên còn trống trong phòng, kể cả đối chiếu tên người chơi; đặt screen name trước khi gửi AddPlayer hoặc đăng ký NPC. RNG riêng cho tên, dùng tên dự phòng có số nếu pool cạn. Tên đầy đủ đi theo screen name sẵn có; thanh tên nhỏ ở bàn đấu rút gọn họ model, giữ phiên bản/biến thể. QA nhận BOT theo ID âm thay cho chuỗi tên.
+- PASS `node --test deploy/freekill-native/qa/card-wire-native-source.test.mjs` 3/3, gồm áp patch từ source pin và kiểm reverse của hai patch, C++ probe 100 phòng × 7 BOT, loại tên trùng với người chơi, độ đa dạng và pool cạn. PASS `node game/web/scripts/check-upstream-baseline.mjs` 14/14 package, 15/15 native patch và 1/1 runtime digest; `npm run typecheck:all`, Bash syntax và diff check. Lượt syntax native/QA server contract/gameplay bổ sung đã khởi chạy nhưng không xác nhận được kết quả vì công cụ poll báo `This tool call was blocked by OpenAI because we couldn't determine the safety status of the request.`
+- Native Linux đã build/link và cold boot PASS, Web đã build ở mốc đầu tài liệu; còn nghiệm thu tên BOT qua trận/reconnect trên Chrome/mobile. Bước tiếp theo: build native và web candidate, tạo phòng có 1–7 BOT, kiểm tên đồng nhất qua sảnh/trận/reconnect/GameOver và độ đọc trên màn hình hẹp trước khi phát hành theo yêu cầu riêng.
+
 ## 01/12/2026 — Phát hành toàn bộ thay đổi TQSVN
 
 - Phạm vi kể từ mốc production `d3486f91`: SmartAI trigger/thứ tự, Di Độc, Card Wire cho dấu dạng bảng, đồng bộ gender sau lộ tướng và gom sự kiện WebSocket cho React. Bao gồm toàn bộ 23 tệp đang thay đổi trước checkpoint. Không có delta nguồn gateway, Shop/API hay Pages Functions so với bản production tương ứng.
@@ -3180,20 +3208,38 @@ CP33 Pages candidate đã LIVE bounded: `https://tqsvn.pages.dev` phát hành so
 ## Ảnh chụp Git (tự động)
 
 <!-- CODEX_SNAPSHOT_START -->
-- Ghi lúc: 2026-12-01T08:37:51.441Z (UTC).
-- Nhánh: `main` · HEAD: `ace091921d09`.
-- File thay đổi hiển thị: 1 (đã ẩn tên file có thể nhạy cảm và không tính chính tài liệu này).
+- Ghi lúc: 2026-12-01T10:37:05.703Z (UTC).
+- Nhánh: `main` · HEAD: `98c57518cf34`.
+- File thay đổi hiển thị: 19 (đã ẩn tên file có thể nhạy cảm và không tính chính tài liệu này).
 
 ```text
+ M deploy/freekill-native/qa/card-wire-client-negotiation.lua
+ M deploy/freekill-native/qa/card-wire-native-source.test.mjs
+ M deploy/freekill-native/scripts/bootstrap-source.sh
+ M deploy/freekill-native/scripts/install-packages.sh
+ M deploy/freekill-native/scripts/promote-card-wire-v1.mjs
+ M deploy/freekill-native/scripts/verify-install.sh
+ M deploy/freekill-native/upstream-baseline.env
  M docs/CODEX_PLAN.md
+ M game/web/scripts/card-wire-browser-negotiation-probe.ts
+ M game/web/scripts/check-upstream-baseline.mjs
+ M game/web/scripts/multiplayer-e2e/run.ts
+ M game/web/scripts/smart-ai-response.test.ts
+ M game/web/src/PlayerPhotoPanel.tsx
+ M runtime/flist.txt
+ M runtime/packages/freekill-core/ltk/server/ai/hegemony_requests.lua
+ M runtime/packages/freekill-core/ltk/server/ai/hegemony_trigger.lua
+ M runtime/packages/freekill-core/ltk/server/ai/hegemony_view_as.lua
+ M runtime/packages/freekill-core/ltk/server/ai/smart_ai.lua
+?? deploy/freekill-native/patches/freekill-asio/tqs-bot-model-names.patch
 ```
 
 Ba commit gần nhất:
 
 ```text
+98c57518 Record verified December 1 production release
 ace09192 Release Quốc Chiến SmartAI, public player state and batched updates
 d3486f91 Complete Quốc Chiến SmartAI trigger and card decisions
-24d32d65 Verify production release and pin legacy SmartAI overlays
 ```
 
 > Ảnh chụp này chỉ phản ánh metadata Git lúc chạy lệnh. Để biết trạng thái **ngay bây giờ**, chạy `git status --short`; không suy diễn PASS từ danh sách file.
