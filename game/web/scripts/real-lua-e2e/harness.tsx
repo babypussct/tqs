@@ -17,7 +17,7 @@ import type { GameSession } from '../../src/gameAuth';
 import { VI_ADDITIONS } from '../../src/engine/vietnamese';
 import { GameConnection, type SocketHandlers } from '../../src/engine/connection';
 import { CLIENT_REPLY, PacketStream, PacketType, encodePacket, encodeTextArray, fromHex, toHex } from '../../src/engine/packet';
-import { useGameStore } from '../../src/store/gameStore';
+import { applyIncomingGameState, useGameStore } from '../../src/store/gameStore';
 import {
   getQaScenario,
   resolveQaScenario,
@@ -56,10 +56,14 @@ function currentSocket() {
   return socket;
 }
 
-function serverNotify(command: string, data: Uint8Array) {
-  currentSocket().handlers.onData(encodePacket({ requestId: -2,
+function serverNotification(command: string, data: Uint8Array) {
+  return encodePacket({ requestId: -2,
     type: PacketType.NOTIFICATION | PacketType.SRC_SERVER | PacketType.DEST_CLIENT,
-    command, data }));
+    command, data });
+}
+
+function serverNotify(command: string, data: Uint8Array) {
+  currentSocket().handlers.onData(serverNotification(command, data));
 }
 
 function serverCbor(source: string) {
@@ -197,19 +201,37 @@ const api = {
     const cards = conn.lua.eval<number[]>('return {table.unpack(ClientInstance.draw_pile, 1, 4)}');
     serverNotify('CardWireNegotiated', serverCbor("{protocol='TQS_HEG_CARD_WIRE',cardWireVersion=1,mode='new_heg_mode'}"));
     serverNotify('PrepareDrawPile', serverCbor('{count=4}'));
-    serverNotify('SetPlayerMark', serverCbor("{17, '@hs__luanji-turn', {'log_spade','log_heart'}}"));
-    serverNotify('SetPlayerMark', serverCbor("{-1, '@$os__shenyi', {'jink','fire__slash'}}"));
-    serverNotify('SetPlayerMark', serverCbor("{17, '@[private]&ld__hun', {value={'hs__caocao'}, players={17}}}"));
-    serverNotify('SetPlayerMark', serverCbor("{-1, '@[private]&ld__hun', {value={'anjiang','anjiang'}, players={}}}"));
-    serverNotify('SetPlayerMark', serverCbor("{17, '@@ofl_heg__tunchu_prohibit-turn', 1}"));
-    serverNotify('SetPlayerMark', serverCbor("{17, '@!!m_role_wild', 1}"));
-    serverNotify('MoveCards', serverCbor(`{{{to=-1,toArea=Card.PlayerSpecial,specialName='ld__dengai_field',
+    const packets = Array.from({ length: 64 }, (_, index) =>
+      serverNotification('PropertyUpdate', serverCbor(`{17, 'hp', ${index % 2 === 0 ? 4 : 3}}`)));
+    for (const source of [
+      "{17, '@hs__luanji-turn', {'log_spade','log_heart'}}",
+      "{-1, '@$os__shenyi', {'jink','fire__slash'}}",
+      "{17, '@[private]&ld__hun', {value={'hs__caocao'}, players={17}}}",
+      "{-1, '@[private]&ld__hun', {value={'anjiang','anjiang'}, players={}}}",
+      "{17, '@@ofl_heg__tunchu_prohibit-turn', 1}", "{17, '@!!m_role_wild', 1}",
+    ]) {
+      packets.push(serverNotification('SetPlayerMark', serverCbor(source)));
+    }
+    packets.push(serverNotification('MoveCards', serverCbor(`{{{to=-1,toArea=Card.PlayerSpecial,specialName='ld__dengai_field',
       moveReason=fk.ReasonPut,moveVisible=true,moveInfo={{cardId=${cards[0]},fromArea=Card.DrawPile}}},
       {to=17,toArea=Card.PlayerSpecial,specialName='yuji_sorcery',moveReason=fk.ReasonPut,moveVisible=true,
       moveInfo={{cardId=${cards[1]},fromArea=Card.DrawPile}}},
       {to=-1,toArea=Card.PlayerSpecial,specialName='$m_heg__qianxun',moveReason=fk.ReasonPut,moveVisible=false,
-      moveInfo={{cardId='h:fixture_hidden_pile',fromArea=Card.DrawPile}}}},1}`));
-    return cards;
+      moveInfo={{cardId='h:fixture_hidden_pile',fromArea=Card.DrawPile}}}},1}`)));
+    const delivery = new Uint8Array(packets.reduce((total, packet) => total + packet.byteLength, 0));
+    let offset = 0;
+    for (const packet of packets) {
+      delivery.set(packet, offset);
+      offset += packet.byteLength;
+    }
+    let publications = 0;
+    const unsubscribe = useGameStore.subscribe(() => { publications++; });
+    try {
+      currentSocket().handlers.onData(delivery);
+    } finally {
+      unsubscribe();
+    }
+    return { cards, publications, hp: useGameStore.getState().board.player[17]?.hp };
   },
   chooseSorcery: () => {
     const id = ++nextId;
@@ -1446,7 +1468,10 @@ async function boot() {
       files, username: 'browser-test', password: 'local-fixture', md5: 'local-fixture', uuid: 'local-fixture',
       wasmUrl: '/glue.wasm',
       openSocket: (handlers) => {
-        const socket: FixtureSocket = { handlers, sent: [], closed: false };
+        const socket: FixtureSocket = {
+          handlers: { ...handlers, onData: (bytes) => applyIncomingGameState(() => handlers.onData(bytes)) },
+          sent: [], closed: false,
+        };
         sockets.push(socket);
         return { send: (bytes) => socket.sent.push(bytes), close: () => { socket.closed = true; } };
       },

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { connectionProgress } from '../src/engine/connectionMessages';
 import { parseInitialGeneralPrompt } from '../src/engine/generalSelection';
-import { initialSnapshot, reduceUiEvent, useGameStore, type GameSnapshot } from '../src/store/gameStore';
+import { applyIncomingGameState, initialSnapshot, readGameState, reduceUiEvent, useGameStore, type GameSnapshot } from '../src/store/gameStore';
 import { MAX_BOARD_LOGS, isBoardFocusActive, relativeSeatOrder, serverSeatNumbers } from '../src/store/boardState';
 
 test('MoveFocus deadline and replacement control which seat is highlighted', () => {
@@ -1063,4 +1063,33 @@ test('Yingshis snapshots preserve order, revoke views and reject private card re
   }
   const observing = { ...state, roomIsObserver: true };
   assert.equal(show(observing).board, observing.board);
+});
+
+test('startup socket delivery projects properties in order and publishes one snapshot after Lua returns', () => {
+  const store = useGameStore.getState();
+  store.reset();
+  const snapshots: GameSnapshot[] = [];
+  const unsubscribe = useGameStore.subscribe((state) => snapshots.push(state));
+  try {
+    applyIncomingGameState(() => {
+      store.dispatch('SelfIdentity', 17);
+      store.dispatch('AddPlayer', [17, 'Fixture', 'avatar', true]);
+      store.dispatch('StartGame', null);
+      store.dispatch('ArrangeSeats', [17]);
+      for (let hp = 1; hp <= 60; hp++) {
+        store.dispatch('PropertyUpdate', [17, 'hp', hp]);
+        store.dispatch('PlayerPilesUpdate', [17, []]);
+      }
+      store.dispatch('SelfGenerals', [17, 'liubei', 'guanyu']);
+      assert.equal(readGameState().board.player[17].hp, 60);
+      assert.equal(snapshots.length, 0);
+    });
+    assert.equal(snapshots.length, 1);
+    assert.equal(snapshots[0].phase, 'playing');
+    assert.equal(snapshots[0].board.player[17].hp, 60);
+    assert.equal(snapshots[0].board.player[17].selfGeneral, 'liubei');
+  } finally {
+    unsubscribe();
+    store.reset();
+  }
 });

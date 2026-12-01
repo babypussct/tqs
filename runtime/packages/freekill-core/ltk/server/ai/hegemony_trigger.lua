@@ -194,7 +194,13 @@ local specializedInvoke = {
   end,
   yicheng = function(ai)
     local effect = eventData(ai, GameEvent.CardEffect) or eventData(ai, GameEvent.UseCard)
-    return effect and enemy(ai, effect.to or (effect.tos and effect.tos[1])) == true
+    local target = effect and (effect.to or (effect.tos and #effect.tos == 1 and effect.tos[1]))
+    if enemy(ai, target) then return true end
+    if not friend(ai, target) or not target:isWounded() or target.hp ~= 1 then return false end
+    return table.find(target:getCardIds("e"), function(id)
+      local card = target:getVirtualEquip(id) or Fk:getCardById(id)
+      return card.name == "silver_lion"
+    end) ~= nil
   end,
   hs__tieqi = function(ai)
     local effect = eventData(ai, GameEvent.CardEffect) or eventData(ai, GameEvent.UseCard)
@@ -470,17 +476,131 @@ function Trigger.hasInvokeProfile(name)
     name == "fenming" or name == "hs__ganglie" or name == "ld__zhiyu" or name == "tiandu"
 end
 
-local function tianxiangChoice(ai, target, choices)
-  if not enemy(ai, target) then return end
-  local damage = table.contains(choices, "hs__tianxiang_damage")
-  local loseHp = table.contains(choices, "hs__tianxiang_loseHp")
-  if damage and (not loseHp or target.hp <= 1 and (target.shield or 0) == 0) then
-    return "hs__tianxiang_damage"
+-- Value a known resource in the context of the owner's remaining defence.
+local function resourceCost(ai, card)
+  if ai.room:getCardArea(card) == Card.PlayerEquip then
+    return require("ltk.server.ai.equipment").replacementCost(ai, card)
   end
-  if loseHp then return "hs__tianxiang_loseHp" end
+  local value = math.max(15, 18 * ai:getCardValue(card, "keep_value"))
+  if card.trueName == "peach" or card.trueName == "analeptic" then
+    if ai.player.hp <= 2 then value = value + 100 end
+  elseif card.trueName == "jink" and ai.player.hp <= 2 then
+    local count = 0
+    for _, id in ipairs(ai.player:getCardIds("h")) do
+      if Fk:getCardById(id).trueName == "jink" then count = count + 1 end
+    end
+    if count <= 1 then value = value + 65 end
+  end
+  return value
+end
+
+-- A redirect deals one new point of normal damage, while losing HP bypasses
+-- shield and damage triggers. The damage branch also grants compensation.
+local function tianxiangChoice(ai, target, choices)
+  if not target or target == ai.player or target.dead then return end
+  local hostile = enemy(ai, target)
+  if not hostile and not friend(ai, target) then return end
+  local attitude = ai:getFactionAttitude(target)
+  local best, value
+  for _, choice in ipairs(choices) do
+    local score, survives
+    if choice == "hs__tianxiang_loseHp" then
+      score = ai:getBenefitOfEvents(function(logic)
+        logic:loseHp(target, 1, "hs__tianxiang", ai.player)
+        survives = logic:getProjectedProperty(target, "hp") > 0
+        logic.benefit = logic.benefit + (survives and 65 or -85) * attitude
+      end)
+    elseif choice == "hs__tianxiang_damage" then
+      score = ai:getBenefitOfEvents(function(logic)
+        local damage = eventData(ai, GameEvent.Damage)
+        logic:damage{from = damage and damage.from, to = target, damage = 1,
+          damageType = fk.NormalDamage, skillName = "hs__tianxiang"}
+        local hp = logic:getProjectedProperty(target, "hp")
+        survives = hp > 0
+        if survives then
+          logic.benefit = logic.benefit + 55 * math.max(0, math.min(5, target.maxHp - hp)) * attitude
+        else
+          logic.benefit = logic.benefit - 85 * attitude
+        end
+      end)
+      -- Spending the damage branch against a hostile shield is usually inefficient.
+      if hostile and (target.shield or 0) > 0 then score = score - 25 end
+    end
+    -- Preserve the shield-bypassing option for later when both branches are equivalent.
+    if score and (hostile or survives) and (not value or score > value or
+        score == value and choice == "hs__tianxiang_damage") then best, value = choice, score end
+  end
+  return best, value
+end
+
+local function jiemingValue(ai, target)
+  if not friend(ai, target) then return 0 end
+  local gain = math.min(target.maxHp, 5) - target:getHandcardNum()
+  if gain <= 0 then return 0 end
+  return gain * 10 + (target.hp <= 2 and 3 or 0) + (target:getHandcardNum() == 0 and 2 or 0) + (target == ai.player and 0.1 or 0)
+end
+
+local function worthTakingDamageCard(ai, card)
+  return card and (card.trueName == "peach" or card.trueName == "analeptic" or
+    ai:getCardValue(card, "keep_value") >= 4)
+end
+
+local function triggerOrder(ai, choices)
+  local damage = eventData(ai, GameEvent.Damage)
+  local judge = eventData(ai, GameEvent.Judge)
+  local function inProcessing(card)
+    return card and ai.room:getCardArea(card) == Card.Processing
+  end
+  local best, bestScore
+  for _, offered in ipairs(choices) do
+    if type(offered) ~= "string" then return end
+    local name = offered:match("^#skill_muti_trigger:::(.+):%d+$") or offered
+    local skill = Fk.skills[name]
+    local skeleton = skill and skill:getSkeleton()
+    local id = skeleton and skeleton.name
+    local score = 0
+    if skill and skill.event == fk.Damaged and damage and damage.to == ai.player then
+      if (id == "hs__jianxiong" or id == "ofl_heg__jianxiong") and
+          inProcessing(damage.card) and worthTakingDamageCard(ai, damage.card) then
+        score = 90
+      elseif id == "hs__jieming" then
+        local ownGain = jiemingValue(ai, ai.player)
+        local bestGain = ownGain
+        for _, target in ipairs(ai.room.alive_players) do
+          bestGain = math.max(bestGain, jiemingValue(ai, target))
+        end
+        -- Refill before acquiring other cards when the owner is the best recipient.
+        if ownGain > 0 and ownGain >= bestGain then
+          score = 100
+        elseif bestGain >= 20 then
+          score = 60 + bestGain / 10
+        end
+      elseif id == "hs__yiji" then
+        score = 40
+      elseif id == "ld__quanji" or id == "ol_heg__quanji" then
+        score = 20
+      end
+    elseif skill and (skill.event == fk.DamageInflicted or skill.event == fk.DetermineDamageInflicted) and
+        damage and damage.to == ai.player and damage.damage > 0 and not damage.prevented then
+      if skill.event == fk.DamageInflicted and id == "ld__qiuan" and damage.card and
+          table.find(Card:getIdList(damage.card), inProcessing) then
+        score = 90
+      elseif skill.event == fk.DetermineDamageInflicted then
+        if id == "m_heg__jiancai" and damage.damage >= ai.player.hp + (ai.player.shield or 0) then score = 80 end
+        if id == "hs__tianxiang" then score = 30 end
+      end
+    elseif skill and skill.event == fk.FinishJudge and judge and
+        judge.who == ai.player and inProcessing(judge.card) then
+      if id == "tiandu" then score = worthTakingDamageCard(ai, judge.card) and 80 or 40 end
+      if id == "tuntian" and judge.reason == "tuntian" then score = 60 end
+    end
+    if bestScore == nil or score > bestScore then best, bestScore = offered, score end
+  end
+  return best
 end
 
 function Trigger.choice(ai, name, choices, prompt)
+  if name == "trigger" and prompt == "#choose-trigger" then return triggerOrder(ai, choices) end
   if name == "hs__tianxiang" and type(prompt) == "string" then
     return tianxiangChoice(ai, promptPlayer(ai, prompt, 3), choices)
   end
@@ -545,8 +665,7 @@ function Trigger.choice(ai, name, choices, prompt)
   if name == "ofl_heg__jianxiong" or prompt == "#hs__jianxiong" then
     local damage = eventData(ai, GameEvent.Damage)
     local card = damage and damage.card
-    if card and (card.trueName == "peach" or card.trueName == "analeptic" or
-        ai:getCardValue(card, "keep_value") >= 4) then
+    if worthTakingDamageCard(ai, card) then
       local obtain = table.find(choices, function(choice)
         return choice == "hs__jianxiong-obtain" or
           (type(choice) == "string" and choice:startsWith("ofl_heg__jianxiong_prey:::"))
@@ -653,14 +772,37 @@ local function tianxiang(ai)
   if damage.from and not damage.from.dead and ai.player:getMark("hs__tianxiang_damage-turn") == 0 then
     choices[#choices + 1] = "hs__tianxiang_damage"
   end
-  return chooseJoint(ai, function(target, card)
-    local choice = tianxiangChoice(ai, target, choices)
-    if choice == "hs__tianxiang_loseHp" then return 9 - math.min(target.hp, 8) end
-    if choice == "hs__tianxiang_damage" and
-        (lethal or target.hp <= 1 or target:getLostHp() <= 1) then return 6 - math.min(target.hp, 5) end
-  end, function(card)
-    return lethal or card.trueName ~= "peach" and card.trueName ~= "analeptic"
-  end)
+  local bestCard, bestTarget, bestScore
+  local shield = math.min(ai.player.shield or 0, damage.damage)
+  local prevented = 180 * shield + 200 * (damage.damage - shield) + (lethal and 200 or 0)
+  for _, id in ipairs(ai:getEnabledCards()) do
+    local card = Fk:getCardById(id)
+    local cost = resourceCost(ai, card)
+    if lethal or card.trueName ~= "peach" and card.trueName ~= "analeptic" then
+      ai:selectCard(id, true)
+      for _, target in ipairs(ai:getEnabledTargets()) do
+        local choice, value
+        -- An ally can absorb damage in an emergency if the predicted branch keeps them alive.
+        if enemy(ai, target) or (lethal and friend(ai, target) and target.hp > 1) then
+          choice, value = tianxiangChoice(ai, target, choices)
+        end
+        if choice then
+          local compensation = enemy(ai, target) and choice == "hs__tianxiang_loseHp" and target.hp > 1 and
+            math.max(0, cost - 65) or 0
+          local score = prevented + value - cost - compensation - 35
+          if score > 0 and (not bestScore or score > bestScore or
+              score == bestScore and (id < bestCard or id == bestCard and target.id < bestTarget.id)) then
+            bestCard, bestTarget, bestScore = id, target, score
+          end
+        end
+      end
+      ai:selectCard(id, false)
+    end
+  end
+  if not bestCard then return "" end
+  ai:selectCard(bestCard, true)
+  ai:selectTarget(bestTarget, true)
+  return ai:doOKButton()
 end
 
 local function giveYiji(ai, extra)
@@ -668,6 +810,16 @@ local function giveYiji(ai, extra)
   local bestCard, bestTarget, bestScore
   local cards = ai:getEnabledCards()
   table.sort(cards)
+  local rescue, defence = 0, 0
+  local known = table.simpleClone(ai.player:getCardIds("h"))
+  for _, id in ipairs(extra.expand_pile) do
+    if not table.contains(known, id) then known[#known + 1] = id end
+  end
+  for _, id in ipairs(known) do
+    local card = Fk:getCardById(id)
+    if card.trueName == "peach" or card.trueName == "analeptic" then rescue = rescue + 1 end
+    if card.trueName == "jink" then defence = defence + 1 end
+  end
   for _, id in ipairs(cards) do
     if table.contains(extra.expand_pile, id) then
       local card = Fk:getCardById(id)
@@ -676,12 +828,15 @@ local function giveYiji(ai, extra)
         if target ~= ai.player and friend(ai, target) then
           local hand = target:getHandcardNum()
           local score
-          if card.trueName == "peach" and target.hp <= 2 and target.hp < ai.player.hp then
-            score = 10 - target.hp
-          elseif card.trueName == "jink" and target.hp <= 2 and hand == 0 then
-            score = 6 - target.hp
-          elseif card.trueName ~= "peach" and card.trueName ~= "analeptic" and
-              hand + 1 < ai.player:getHandcardNum() then
+          if card.trueName == "peach" then
+            if target.hp <= 2 and (target.hp < ai.player.hp or rescue > 1) then
+              score = 10 - target.hp
+            end
+          elseif card.trueName == "jink" then
+            if (ai.player.hp > 2 or defence > 1) and target.hp <= 2 and hand == 0 then
+              score = 6 - target.hp
+            end
+          elseif card.trueName ~= "analeptic" and hand + 1 < ai.player:getHandcardNum() then
             score = 2
           end
           if score and (not bestScore or score > bestScore or
@@ -750,19 +905,33 @@ local function judgeValue(ai, judge, card)
   end
 end
 
-local function retrial(ai)
+local function retrial(ai, exchange)
   local judge = eventData(ai, GameEvent.Judge)
   if not judge or not judge.card or not judge.who or type(judge.pattern) ~= "table" or
       next(judge.results or {}) then return "" end
   local current = judgeValue(ai, judge, judge.card)
   if not current then return "" end
-  return selectCards(ai, 1, function(card)
-    card = Fk:getCardById(card.id, true)
+  local impact = 135
+  if judge.reason == "lightning" then impact = 450
+  elseif judge.reason == "indulgence" then impact = 90 + 25 * math.min(6, judge.who:getHandcardNum())
+  elseif judge.reason == "supply_shortage" then impact = 110
+  end
+  local credit = exchange and math.max(0, 18 * ai:getCardValue(judge.card, "keep_value")) or 0
+  local best, bestScore
+  for _, id in ipairs(ai:getEnabledCards()) do
+    local original = Fk:getCardById(id, true)
+    local card = original
     if card.suit == Card.Spade and judge.who:hasShownSkill("hongyan") then
       card = Fk:cloneCard(card.name, Card.Heart, card.number)
     end
-    return judgeValue(ai, judge, card) - current >= 0.65
-  end)
+    local gain = judgeValue(ai, judge, card) - current
+    local score = gain * impact - resourceCost(ai, original) + credit
+    if gain >= 0.65 and score > 0 and (not bestScore or score > bestScore or
+        score == bestScore and id < best) then best, bestScore = id, score end
+  end
+  if not best then return "" end
+  ai:selectCard(best, true)
+  return ai:doOKButton()
 end
 
 local targetScores = {
@@ -810,9 +979,7 @@ local targetScores = {
       return 3 - ai.player:getLostHp()
     end
   end,
-  ["#jieming-choose"] = function(ai, target)
-    if friend(ai, target) then return math.min(target.maxHp, 5) - target:getHandcardNum() end
-  end,
+  ["#jieming-choose"] = jiemingValue,
   ["#ld__zhaoxin-choose"] = function(ai, target)
     if enemy(ai, target) then return target:getHandcardNum() + 1 end
   end,
@@ -827,6 +994,18 @@ local targetScores = {
   end,
   ["#ty_heg__zhuihuan-choose"] = function(ai, target)
     if friend(ai, target) then return 5 - math.min(target.hp, 4) end
+  end,
+  ["#os__zhenxi-ask"] = function(ai, target, prompt)
+    local source = promptPlayer(ai, prompt, 2)
+    if not source then return end
+    local value
+    for _, id in ipairs(source:getCardIds("ej")) do
+      if source:canMoveCardInBoardTo(target, id) then
+        local score = ai:scoreBoardMove(source, target, id)
+        if not value or score > value then value = score end
+      end
+    end
+    if value then return 10000 + value end
   end,
 }
 
@@ -948,7 +1127,7 @@ function Trigger.dashboard(ai, dashboard, extra, prompt)
     end
   end
   if dashboard == "choose_players_skill" and targetScores[key] then
-    return selectTarget(ai, function(target) return targetScores[key](ai, target) end, extra.num)
+    return selectTarget(ai, function(target) return targetScores[key](ai, target, prompt) end, extra.num)
   end
   if dashboard == "choose_players_skill" and extra.skillName == "ty_heg__gongxiu" then
     local draws = ai.player:getMark("ty_heg__gongxiu") == 1
@@ -962,7 +1141,7 @@ function Trigger.dashboard(ai, dashboard, extra, prompt)
     if key == "#hs__jushou-ask" then return selectCards(ai, 1) end
     if key == "#command2-give" then return selectCards(ai, extra.min_num) end
     if key == "#ld__zhengbi-give1" or key == "#ld__zhengbi-give2" then return selectCards(ai, extra.min_num) end
-    if key == "#ex__guicai-ask" or key == "#guidao-ask" then return retrial(ai) end
+    if key == "#ex__guicai-ask" or key == "#guidao-ask" then return retrial(ai, key == "#guidao-ask") end
     if key == "#ld__jiahe_damaged" then return "" end
     if key == "#ld__quanji-push" or key == "#ol_heg__quanji-ask" then
       return selectCards(ai, 1)

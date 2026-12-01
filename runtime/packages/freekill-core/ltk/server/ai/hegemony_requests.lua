@@ -230,9 +230,9 @@ function Requests.choosePoxi(ai, request)
   local groups, extra = request.data, request.extra_data or {}
   local method = Fk.poxi_methods[request.type]
   if type(groups) ~= "table" or not method then return "" end
+  local target = extra.to and ai.room:getPlayerById(extra.to)
   local limit = request.type == "heg__zhefu" and 1 or extra.min
   if request.type == "AskForCardsChosen" and request.cancelable then
-    local target = extra.to and ai.room:getPlayerById(extra.to)
     if not target or not ai:isEnemy(target) or
         not table.contains({"heg__yidu", "ol_ex__pojun", "ty_heg__shejian"}, extra.skillName) then return "" end
     limit = extra.max
@@ -240,13 +240,28 @@ function Requests.choosePoxi(ai, request)
   local visibility = extra.visible_data or {}
   local best, selection = {}, {}
   if not integer(limit) or limit < 1 then return "" end
+  local protect = target and (target == ai.player or ai:isFriend(target)) and extra.skillName == "yicheng"
+  local Equipment = protect and require "ltk.server.ai.equipment"
   for _, group in ipairs(groups) do
     if type(group) ~= "table" or type(group[2]) ~= "table" then return "" end
     for _, id in ipairs(group[2]) do
       local hidden = visibility[tostring(id)] == false
       if integer(id) and (not hidden or request.type == "AskForCardsChosen" and not extra.pattern) then
-        local value = hidden and 0 or drawValue(ai, id)
-        best[#best + 1] = { id = id, value = value }
+        local card = not hidden and Fk:getCardById(id) or nil
+        local value = card and drawValue(ai, id) or 0
+        if protect then
+          -- Moving an ally's cards out of play must preserve their defense.
+          -- Unknown hand slots can include a Dodge or a rescue card.
+          if hidden then
+            value = -6
+          elseif card and card.type == Card.TypeEquip then
+            value = -Equipment.publicLoss(card, target) / 20
+            if card.sub_type == Card.SubtypeArmor and value <= 0 then value = value - 4 end
+          else
+            value = -value
+          end
+        end
+        best[#best + 1] = { id = id, value = value, color = card and card.color }
       end
     end
   end
@@ -256,6 +271,29 @@ function Requests.choosePoxi(ai, request)
   table.sort(best, function(a, b)
     return a.value == b.value and a.order < b.order or a.value > b.value
   end)
+  if extra.skillName == "heg__yidu" and limit == 2 and extra.min == 1 then
+    -- One card always passes Yidu's color test. A second is useful only
+    -- when the request has already revealed both colors to this bot.
+    local chosen, score
+    for _, entry in ipairs(best) do
+      if Requests.validatePoxi(request, {entry.id}) then
+        chosen, score = {entry.id}, 1 + entry.value
+        break
+      end
+    end
+    for i, first in ipairs(best) do
+      if first.color == Card.Red or first.color == Card.Black then
+        for j = i + 1, #best do
+          local second = best[j]
+          local pair, value = {first.id, second.id}, 2 + first.value + second.value
+          if second.color == first.color and (not score or value > score) and Requests.validatePoxi(request, pair) then
+            chosen, score = pair, value
+          end
+        end
+      end
+    end
+    return chosen or ""
+  end
   for _, entry in ipairs(best) do
     if #selection >= limit then break end
     if method.card_filter(entry.id, selection, groups, extra) then

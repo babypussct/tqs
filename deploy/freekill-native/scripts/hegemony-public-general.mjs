@@ -53,7 +53,7 @@ function ServerRoomBase:notifyProperty(p, player, property)`,
     before: `  player[property] = value
   self:broadcastProperty(player, property)
 end`,
-    after: `  player[property] = value
+    legacy: `  player[property] = value
   self:broadcastProperty(player, property)
   if property == "role_shown" and value == true and publicGenerals and
       self:getSettings("gameMode") == "new_heg_mode" and
@@ -61,6 +61,18 @@ end`,
         (publicGenerals.deputyGeneral and publicGenerals.deputyGeneral == player.deputyGeneral)) then
     -- revealGeneral broadcasts kingdom before the faction is public.
     self:broadcastProperty(player, "kingdom")
+  end
+end`,
+    after: `  player[property] = value
+  self:broadcastProperty(player, property)
+  if property == "role_shown" and value == true and publicGenerals and
+      self:getSettings("gameMode") == "new_heg_mode" and
+      ((publicGenerals.general and publicGenerals.general == player.general) or
+        (publicGenerals.deputyGeneral and publicGenerals.deputyGeneral == player.deputyGeneral)) then
+    -- revealGeneral broadcasts kingdom and gender before the faction is public.
+    -- Republish both so client-side gender-dependent skill filters stay valid.
+    self:broadcastProperty(player, "kingdom")
+    self:broadcastProperty(player, "gender")
   end
 end`,
   },
@@ -106,21 +118,25 @@ end`,
 // Keep the earlier privacy guard able to check its own exact hunks.
 export function withoutPublicGeneralEdits(file, source) {
   for (const edit of edits.toReversed()) {
-    if (edit.file === file) source = source.replace(edit.after, edit.before);
+    if (edit.file === file) {
+      source = source.replace(edit.after, edit.before);
+      if (edit.legacy) source = source.replace(edit.legacy, edit.before);
+    }
   }
   return source;
 }
 
 export function updatePublicGeneralSource(core, mode) {
   const files = new Map();
-  for (const {file, before, after} of edits) {
+  for (const {file, before, after, legacy} of edits) {
     const target = path.join(core, file);
     assert.equal(fs.realpathSync(target), target, `Refusing symlink: ${target}`);
     const source = files.get(target) ?? fs.readFileSync(target, 'utf8');
     if (source.split(after).length === 2) continue;
     assert.equal(mode, '--apply', `Public general edit missing in ${file}`);
-    assert.equal(source.split(before).length, 2, `Public general source drift in ${file}`);
-    files.set(target, source.replace(before, after));
+    const from = legacy && source.includes(legacy) ? legacy : before;
+    assert.equal(source.split(from).length, 2, `Public general source drift in ${file}`);
+    files.set(target, source.replace(from, after));
   }
   for (const [target, source] of files) fs.writeFileSync(target, source);
 }

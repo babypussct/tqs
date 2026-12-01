@@ -1743,6 +1743,14 @@ test('Quốc Chiến SmartAI plays or responds with every enabled card through L
         assert(offers == 2 and #moves == 2)
         assert(moves[1].to == ally and #moves[1].ids == 1 and moves[1].ids[1] == peach)
         assert(moves[2].to == me and #moves[2].ids == 1 and moves[2].ids[1] == black)
+        me.hp, ally.hp = 1, 2
+        local defensive = cardId('jink')
+        moves, offers = {}, 0
+        room.getNCards = function() return {peach, defensive} end
+        Fk.skills.hs__yiji:getSkeleton().effect_spec_list[1][3].on_use(nil, nil, me, me, damage)
+        assert(offers == 1 and #moves == 1 and moves[1].to == me and #moves[1].ids == 2,
+          'Yiji must retain the last rescue and defence at critical HP')
+        me.hp, ally.hp = 3, 1
         room.getNCards, room.askToChooseCardsAndPlayers, room.moveCardTo = nil, nil, nil
 
         local readCards = enemy.getCardIds
@@ -1802,6 +1810,24 @@ test('Quốc Chiến SmartAI plays or responds with every enabled card through L
         put(me, Player.Hand, {heart, red})
         local replacement = retrial('ex__guicai', '.')
         assert(type(replacement) == 'table' and replacement.card.subcards[1] == heart)
+        local heartPeach = assert(table.find(Fk.cards, function(card)
+          return card.trueName == 'peach' and card.suit == Card.Heart
+        end)).id
+        me.hp = 1
+        put(me, Player.Hand, {heartPeach})
+        assert(retrial('ex__guicai', '.') == '__cancel', 'Keep rescue for a low-impact judgement')
+        local lightningHit = assert(table.find(Fk.cards, function(card)
+          return card.suit == Card.Spade and card.number >= 2 and card.number <= 9
+        end))
+        local originalJudge = judge
+        judge = JudgeData:new{who = ally, reason = 'lightning', pattern = '.|2~9|spade',
+          card = lightningHit, results = {}}
+        event.data = judge
+        replacement = retrial('ex__guicai', '.')
+        assert(type(replacement) == 'table' and replacement.card.subcards[1] == heartPeach,
+          'Spend rescue to prevent dangerous lightning on an ally')
+        judge, event.data, me.hp = originalJudge, originalJudge, 3
+        put(me, Player.Hand, {heart, red})
         judge.who = enemy
         assert(retrial('ex__guicai', '.') == '__cancel')
         judge.card = Fk:getCardById(heart)
@@ -1858,12 +1884,80 @@ test('Quốc Chiến SmartAI plays or responds with every enabled card through L
         assert(ask('AskForSkillInvoke', {'hs__tianxiang'}) == '1', 'accepted custom cost should confirm its reveal')
         room.current_cost_skill, me.isFakeSkill = nil, originalFakeSkill
         args.targets = {ally.id}
+        event.data.damage = 1
         assert(ask('AskForUseActiveSkill', {'ex__choose_skill', '#hs__tianxiang-choose', true, args}) == '__cancel')
-        me:setMark('hs__tianxiang_damage-turn', 1)
+        event.data.damage = 2
+        redirect = ask('AskForUseActiveSkill', {'ex__choose_skill', '#hs__tianxiang-choose', true, args})
+        assert(type(redirect) == 'table' and redirect.targets[1] == ally.id,
+          'Tianxiang can save the owner through a healthy ally in a lethal emergency')
+        ally.hp = 1
+        assert(ask('AskForUseActiveSkill', {'ex__choose_skill', '#hs__tianxiang-choose', true, args}) == '__cancel')
+        ally.hp = 3
+        args.targets = {enemy.id}
+        local heartPeach = assert(table.find(Fk.cards, function(card)
+          return card.trueName == 'peach' and card.suit == Card.Heart
+        end)).id
+        event.data.damage = 1
+        put(me, Player.Hand, {heartPeach})
+        assert(ask('AskForUseActiveSkill', {'ex__choose_skill', '#hs__tianxiang-choose', true, args}) == '__cancel',
+          'Tianxiang must conserve rescue for nonlethal damage')
+        event.data.damage = 2
+        put(me, Player.Hand, {heart, peach})
         local choices = {'hs__tianxiang_loseHp', 'hs__tianxiang_damage'}
         local final = ask('AskForChoices', {choices, choices, {1, 1}, false, 'hs__tianxiang',
           '#hs__tianxiang-choice::' .. enemy.id, false, true})
         assert(type(final) == 'table' and final[1] == 'hs__tianxiang_damage')
+        enemy.shield = 1
+        final = ask('AskForChoices', {choices, choices, {1, 1}, false, 'hs__tianxiang',
+          '#hs__tianxiang-choice::' .. enemy.id, false, true})
+        assert(type(final) == 'table' and final[1] == 'hs__tianxiang_loseHp',
+          'Tianxiang must bypass the shield when loss of HP is lethal')
+        enemy.shield = 0
+        me:setMark('hs__tianxiang_damage-turn', 1)
+        final = ask('AskForChoices', {{choices[1]}, {choices[1]}, {1, 1}, false, 'hs__tianxiang',
+          '#hs__tianxiang-choice::' .. enemy.id, false, true})
+        assert(type(final) == 'table' and final[1] == choices[1])
+        me:setMark('hs__tianxiang_damage-turn', 0)
+        -- Exercise the real skill callbacks through both decisions, then verify the effect contract.
+        local effect = Fk.skills.hs__tianxiang:getSkeleton().effect_spec_list[1][3]
+        local costData, redirected, discarded, drawn
+        local costEvent = {setCostData = function(_, _, value) costData = value end,
+          getCostData = function() return costData end}
+        event.data.preventDamage = function(data) data.prevented = true end
+        room.askToChooseCardsAndPlayers = function(_, player, params)
+          assert(player == me and params.skill_name == 'hs__tianxiang')
+          local reply = ask('AskForUseActiveSkill', {'ex__choose_skill', params.prompt, true, args})
+          assert(type(reply) == 'table')
+          return {players[reply.targets[1]]}, reply.card.subcards, true
+        end
+        room.throwCard = function(_, ids, skill, owner)
+          assert(owner == me and skill == 'hs__tianxiang')
+          discarded = ids[1]
+          put(me, Player.Hand, {peach})
+          room.card_place[discarded] = Card.DiscardPile
+        end
+        room.askToChoice = function(_, player, params)
+          assert(player == me)
+          local reply = ask('AskForChoices', {params.choices, params.choices, {1, 1}, false,
+            params.skill_name, params.prompt, false, true})
+          return reply[1]
+        end
+        local originalSetMark, originalDraw = room.setPlayerMark, enemy.drawCards
+        room.setPlayerMark = function(_, player, mark, value) player:setMark(mark, value) end
+        room.damage = function(_, data)
+          redirected = data
+          -- Model the target being rescued during the nested damage event.
+          enemy.hp = 1
+        end
+        enemy.drawCards = function(_, n) drawn = n end
+        assert(effect.on_cost(nil, costEvent, me, me, event.data))
+        effect.on_use(nil, costEvent, me, me, event.data)
+        assert(discarded == heart and event.data.prevented and redirected.to == enemy and redirected.damage == 1
+          and redirected.from == enemy and me:getMark('hs__tianxiang_damage-turn') == 1
+          and drawn == math.min(enemy:getLostHp(), 5))
+        room.askToChooseCardsAndPlayers, room.throwCard, room.askToChoice, room.damage = nil, nil, nil, nil
+        room.setPlayerMark, enemy.drawCards = originalSetMark, originalDraw
+        enemy.hp = 1
         me:setMark('hs__tianxiang_damage-turn', 0)
         event = {event = GameEvent.UseCard, data = {from = me, tos = {ally}, card = Fk:getCardById(black)},
           findParent = GameEvent.findParent}
@@ -1929,9 +2023,101 @@ test('Quốc Chiến SmartAI plays or responds with every enabled card through L
         assert(type(obtain) == 'table' and #obtain.cards == 0 and obtain.choice == 'get_all')
         return true
       end
+      local function triggerOrderAndPoxi()
+        local damaging = cardId('burning_camps')
+        local peach = cardId('peach')
+        me.maxHp, ally.maxHp, ally.hp = 3, 4, 1
+        put(me, Player.Hand, {})
+        put(ally, Player.Hand, {})
+        local damage = {damage = 1, from = enemy, to = me, card = Fk:getCardById(damaging)}
+        local damageEvent = {event = GameEvent.Damage, data = damage, findParent = GameEvent.findParent}
+        local current = damageEvent
+        room.logic.getCurrentEvent = function() return current end
+        local function order(choices)
+          local reply = ask('AskForChoices', {choices, choices, {1, 1}, false, 'trigger', '#choose-trigger'})
+          assert(type(reply) == 'table')
+          return reply[1]
+        end
+        local repeated = '#skill_muti_trigger:::hs__jianxiong:2'
+        room.card_place[damaging] = Card.Processing
+        assert(order({'hs__yiji', 'hs__jieming', repeated}) == repeated)
+        put(ally, Player.Hand, {peach, black, red})
+        assert(order({'hs__yiji', 'hs__jieming', repeated}) == 'hs__jieming',
+          'Jieming must refill the owner before gaining cards from other triggers')
+        put(ally, Player.Hand, {})
+        room.askToChoice = function(_, player, params)
+          assert(player == me)
+          local reply = ask('AskForChoices', {params.choices, params.choices, {1, 1}, true, '', params.prompt})
+          return reply[1]
+        end
+        room.obtainCard = function(_, player, card)
+          assert(player == me and card.id == damaging)
+          room.card_place[card.id] = Card.PlayerHand
+        end
+        Fk.skills.hs__jianxiong:getSkeleton().effect_spec_list[1][3].on_use(nil, nil, me, me, damage)
+        room.askToChoice, room.obtainCard = nil, nil
+        assert(order({'hs__yiji', 'hs__jieming', repeated}) == 'hs__jieming')
+        put(me, Player.Hand, {black, red, cardId('analeptic')})
+        put(ally, Player.Hand, {peach, damaging, cardId('jink')})
+        assert(order({'hs__yiji', 'hs__jieming', repeated}) == 'hs__yiji')
+        local field = assert(table.find(Fk.skills.tuntian.related_skills, function(skill)
+          return skill.event == fk.FinishJudge
+        end))
+        local judgement = JudgeData:new{who = me, reason = 'tuntian', pattern = '.|.|^heart',
+          card = Fk:getCardById(black), results = {'good'}}
+        current = {event = GameEvent.Judge, data = judgement, parent = damageEvent, findParent = GameEvent.findParent}
+        room.card_place[black] = Card.Processing
+        assert(order({'tiandu', field.name}) == field.name)
+        judgement.card = Fk:getCardById(peach)
+        room.card_place[peach] = Card.Processing
+        assert(order({field.name, 'tiandu'}) == 'tiandu')
+
+        local opaque = 777777
+        local poxi = {type = 'AskForCardsChosen', cancelable = true, data = {{'$Hand', {opaque, black}}},
+          extra_data = {skillName = 'heg__yidu', to = enemy.id, min = 1, max = 2,
+            visible_data = {[tostring(opaque)] = false}}}
+        local one = ask('AskForPoxi', poxi)
+        assert(type(one) == 'table' and #one == 1 and one[1] == black)
+        poxi.data[1][2] = {black, red, peach}
+        local pair = ask('AskForPoxi', poxi)
+        assert(type(pair) == 'table' and #pair == 2 and table.contains(pair, red) and table.contains(pair, peach))
+        poxi.extra_data.to = ally.id
+        assert(ask('AskForPoxi', poxi) == '__cancel')
+        local lion = cardId('silver_lion')
+        local protect = ask('AskForPoxi', {type = 'AskForCardsChosen', cancelable = false,
+          data = {{'$Hand', {peach, opaque}}, {'$Equip', {lion}}},
+          extra_data = {skillName = 'yicheng', to = ally.id, min = 1, max = 1,
+            visible_data = {[tostring(opaque)] = false}}})
+        assert(type(protect) == 'table' and protect[1] == lion)
+
+        local yidu = Fk.skills.heg__yidu
+        local effect = assert(table.find(yidu:getSkeleton().effect_spec_list, function(entry)
+          return entry[1] == fk.CardUseFinished
+        end))[3]
+        local selected
+        local cost = {setCostData = function(_, _, value) selected = value.tos end}
+        put(enemy, Player.Hand, {black})
+        room.askToChoosePlayers = function(_, player, params)
+          assert(player == me and #params.targets == 2)
+          local targets = table.map(params.targets, function(target) return target.id end)
+          local reply = ask('AskForUseActiveSkill', {'choose_players_skill', params.prompt, true, {
+            targets = targets, min_num = 1, num = 1, pattern = '', skillName = params.skill_name,
+          }})
+          return type(reply) == 'table' and {players[reply.targets[1]]} or {}
+        end
+        room.askToSkillInvoke = function(_, player, params)
+          assert(player == me)
+          return ask('AskForSkillInvoke', {params.skill_name, params.prompt}) == '1'
+        end
+        assert(effect.on_cost(nil, cost, me, me, {tos = {ally, enemy}}) and selected[1] == enemy)
+        assert(effect.on_cost(nil, cost, me, me, {tos = {enemy}}) and selected[1] == enemy)
+        assert(not effect.on_cost(nil, cost, me, me, {tos = {enemy}, damageDealt = {[enemy] = 1}}))
+        return true
+      end
       return {
         damageAndJudgeTriggersPass = damageAndJudgeTriggers(),
         remainingTriggerRequestsPass = remainingTriggerRequests(),
+        triggerOrderAndPoxiPass = triggerOrderAndPoxi(),
         remainingDelayedTricks = remaining.delayedTricksChooseByVisiblePressure,
         remainingArmorAndSlash = remaining.removesBlockingArmorBeforeSlash,
         remainingBoardTransfer = remaining.movesHarmfulJudgeFromAllyToEnemy,

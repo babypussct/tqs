@@ -1,5 +1,40 @@
 # CODEX_PLAN — đường đi đến Tam Quốc Sát mobile chơi được
 
+## 01/12/2026 — Phát hành toàn bộ thay đổi cuối ngày
+
+- [x] Kiểm phạm vi Git, pin, native promotion và build Web; chạy lại các gate liên quan, gồm SmartAI, store, connection, Card Wire, native source và Chrome/Lua player-piles + reconnect.
+- [x] Cold boot native candidate cô lập, 5.595 mục manifest, 6 Lua đổi, kiểm bundle và backup DB; so Shop và gateway với bản production.
+- [ ] Commit/push và cutover native, deploy Pages; xác minh manifest, asset, smoke sau phát hành và lưu evidence.
+- [ ] Nghiệm thu gameplay thực tế Kết Nhân/Ly Gián, luồng khởi trận từng báo React #185, và thiết bị thật.
+
+## 01/12/2026 — Mở rộng hồi quy chọn mục tiêu
+
+- [x] Rà predicate giới tính, thế lực; kiểm Kết Nhân, Ly Gián, Thư Hùng Song Cổ Kiếm và năm kỹ năng/bài theo thế lực bằng source thật.
+- [x] Chạy 16 tổ hợp giới tính, thứ tự lộ và wire; kiểm client packet, snapshot, úp/lật lại và thế lực wild. Candidate và promoted runtime 16/16, native source 47/47.
+- [ ] Nghiệm thu thao tác UI thực tế trên ván native/Chrome, ưu tiên Kết Nhân và Ly Gián; phát hành theo yêu cầu người dùng.
+
+## 01/12/2026 — Chọn mục tiêu Kết Nhân
+
+- [x] Tái hiện mất gender công khai sau lần lộ tướng đầu và sửa overlay phát lại property sau `role_shown`.
+- [x] Kiểm filter Kết Nhân thật với packet v1/legacy, thứ tự lộ chủ/phó, snapshot/observer, privacy guard, native source suite và promotion lặp.
+- [ ] Kiểm thao tác Kết Nhân trong ván native/Chrome và phát hành khi được yêu cầu.
+
+## 01/12/2026 — React #185 lúc khởi trận
+
+- [x] Gom cập nhật store theo lượt nhận WebSocket và kiểm thứ tự, snapshot riêng của Self, chồng bài và reconnect bằng test cục bộ.
+- [x] Kiểm trên Chrome và Lua WebAssembly với một lượt nhận chứa 64 lần cập nhật máu, 6 dấu và di chuyển bài. Store phát đúng một snapshot, giữ HP cuối và chọn được bài từ chồng riêng.
+- [ ] Tái hiện thao tác từ ca báo lỗi và nghiệm thu bằng một ván Quốc Chiến với Chrome QA.
+
+## 01/12/2026 — Phát hành trigger và triển khai tiếp
+
+- [x] Commit và push mốc `d3486f91`. Phát hành TQSVN Pages `66795c52` và native `2fb27199`. Kiểm bundle production, 18 Lua đổi, trình duyệt và tình trạng gateway.
+- [x] Xếp thứ tự giữa các trigger đã được engine đề nghị. Kiểm lại sau khi Gian Hùng nhận lá gây sát thương hoặc khi số bài cần bổ sung bằng Tiết Mệnh thay đổi. Kiểm phán xét lồng trong event sát thương.
+- [x] Mở rộng các lượt chọn theo mục đích nhận, bỏ hoặc giữ bài đã biết. Di Độc chọn một lá khi màu chưa rõ và cân nhắc cặp cùng màu khi đã thấy. Nghi Thành ưu tiên giữ phòng ngự cho đồng đội.
+- [x] Chạy trọn ván native 7 ghế với roster, seed và bài tay đã đối chiếu. GameOver tự nhiên trên 2 client và 1 Observer, 251 quyết định, 0 reply lỗi và 0 traceback.
+- [x] Xác định và bổ sung schema Card Wire cho dấu Quyền Biến gặp trong ván ngẫu nhiên. Bổ sung ba schema còn thiếu tìm thấy khi đối chiếu nguồn của dấu dạng bảng.
+- [x] Chạy đối chứng toàn ván sau sửa Card Wire với Tư Mã Ý. Callback Quyền Biến tạo dấu thật, 46 lượt và 392 quyết định, GameOver tự nhiên trên cả ba kết nối, 0 reply lỗi và 0 traceback.
+- [ ] Mở rộng ca kiểm từ trigger thực tế đã ghi nhận. Ưu tiên nhánh chưa kích hoạt như Thiên Hương và đối chiếu hiệu quả chọn bài theo từng lời hỏi.
+
 ## 01/12/2026 — Mở rộng quyết định trigger SmartAI Quốc Chiến
 
 - [x] Từ registry Quốc Chiến, nối 419 lời gọi trực tiếp trong callback trigger tới 25 dạng lời gọi Lua và request engine. Audit kiểm 77/77 ứng viên có lời hỏi kích hoạt mặc định đã có chiến thuật dùng chung hoặc đăng ký sẵn.
@@ -12,7 +47,9 @@
 - [x] Rà 45 hiệu ứng trong registry Quốc Chiến và các kỹ năng liên quan. Audit ghi 42 hiệu ứng sau sát thương, 2 đổi phán xét và 1 nhận bài sau phán xét. Cả 36 hiệu ứng có lời hỏi đầu vào đã có đường quyết định.
 - [x] Nối Di Kế qua từng lượt chọn bài và người nhận. Kiểm Thiên Đố theo chủ phán xét và vùng xử lý. Bổ sung lựa chọn nhận lợi ích, phản kích, trả phí, đổi phán xét và xác nhận lộ tướng.
 - [x] Kiểm callback thật của Di Kế và Thiên Đố, dashboard chọn bài của đổi phán xét, lựa chọn một mục qua `AskForChoices` và trao đổi bài qua `AskForPoxi`.
-- [ ] Khi nghiệm thu bot trọn ván, ghép seed và roster có Quách Gia, người đổi phán xét và kỹ năng phản kích. Đối chiếu việc phân bài qua nhiều lần chịu sát thương, quyền nhận lá cuối và hiệu quả đổi phán xét trên bàn thật.
+- [x] Ván native với roster và seed cố định ghi nhận Di Kế, Thiên Đố, Quỷ Đạo, Gian Hùng, Tiết Mệnh và Di Độc thực sự kích hoạt.
+- [x] Ván đối chứng có ba lần Di Kế, hai lần Thiên Đố và một lần Quỷ Tài. GameOver tự nhiên, 0 lỗi worker.
+- [ ] Đối chiếu theo từng lần phân bài, lá phán xét cuối và kết quả đổi phán xét. Số lần kỹ năng kích hoạt trong hai ván hiện chỉ xác nhận đường chạy.
 
 ## 30/11/2026 — Phát hành SmartAI và đồng bộ trạng thái Quốc Chiến
 

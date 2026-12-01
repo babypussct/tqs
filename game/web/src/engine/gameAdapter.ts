@@ -1,7 +1,7 @@
 import { isRecoverableTransportLoss, isRetryableSessionRefresh, isSessionRejection, SessionRecovery } from './recovery';
 import { loadGatewayBundle, type LoadedBundle } from './bundle';
 import { GameConnection, webSocketOpener } from './connection';
-import { useGameStore } from '../store/gameStore';
+import { applyIncomingGameState, readGameState, useGameStore } from '../store/gameStore';
 import { emptyBoard } from '../store/boardState';
 import { emptyGameplay, type GameplayItemType } from '../store/gameplayState';
 import { connectionProgress, connectionError, userFacingError } from './connectionMessages';
@@ -85,38 +85,42 @@ export class GameAdapter {
     let recovery: SessionRecovery;
     const endSession = (reason: unknown) => {
       recovery.stop();
-      useGameStore.getState().update({ phase: 'login', pendingRequest: null, skillInvoke: null, fakeSkills: [], regularSkills: [], initialGeneral: null, observers: [], roomIsObserver: false,
+      readGameState().update({ phase: 'login', pendingRequest: null, skillInvoke: null, fakeSkills: [], regularSkills: [], initialGeneral: null, observers: [], roomIsObserver: false,
         board: emptyBoard(), gameplay: emptyGameplay(), result: null,
-        progress: '', error: useGameStore.getState().error || connectionError(reason) });
+        progress: '', error: readGameState().error || connectionError(reason) });
     };
+    const openSocket = webSocketOpener((() => {
+      const url = new URL(`${this.gateway}/ws`, location.href);
+      url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+      return url.href;
+    })(), () => this.gameSession?.gatewayAdmission);
     const connection = new GameConnection({
       files: this.loaded.files, username: name, password: session.ticket,
       md5: this.loaded.manifest.md5,
       uuid: crypto.randomUUID(),
       wasmUrl: `${import.meta.env.BASE_URL}glue.wasm`,
-      openSocket: webSocketOpener((() => {
-        const url = new URL(`${this.gateway}/ws`, location.href);
-        url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-        return url.href;
-      })(), () => this.gameSession?.gatewayAdmission),
+      openSocket: (handlers) => openSocket({
+        ...handlers,
+        onData: (bytes) => applyIncomingGameState(() => handlers.onData(bytes)),
+      }),
       onUi: (command, data) => {
         if (generation !== this.generation) return;
         if (isSessionRejection(connection.getStatus(), command, data)) { serverRejected = true; recovery.stop(); }
-        const ownId = useGameStore.getState().ownId;
-        useGameStore.getState().dispatch(command,
+        const ownId = readGameState().ownId;
+        readGameState().dispatch(command,
           localPlayerDisplayEvent(command, data, ownId, localNameOverride));
       },
       onStatus: (status) => {
         if (generation !== this.generation) return;
-        useGameStore.getState().update({ connection: status, progress: connectionProgress(status) });
+        readGameState().update({ connection: status, progress: connectionProgress(status) });
         if (status.kind === 'online') {
           hadOnline = true;
           recovery.restored();
           // EnterLobby fires before GameConnection commits its online status.
           // The upstream Setup callback has already populated Self by now.
           const ownId = connection.lua.eval<number | null>('return Self and Self.id or nil');
-          useGameStore.getState().update({ ownId });
-          if (useGameStore.getState().phase === 'lobby') this.refreshRooms();
+          readGameState().update({ ownId });
+          if (readGameState().phase === 'lobby') this.refreshRooms();
         }
         if (status.kind === 'closed') {
           if (hadOnline && !serverRejected && isRecoverableTransportLoss(status.reason)) recovery.lost();
@@ -124,7 +128,7 @@ export class GameAdapter {
         }
       },
       onRequest: (request) => {
-        if (generation === this.generation) useGameStore.getState().update({ pendingRequest: request,
+        if (generation === this.generation) readGameState().update({ pendingRequest: request,
           ...(request?.command === 'AskForSkillInvoke' ? { skillInvoke: request.skillInvokePrompt ?? null } : {}),
           ...(!request ? { skillInvoke: null, initialGeneral: null, gameplay: emptyGameplay() } : {}) });
       },
@@ -137,7 +141,7 @@ export class GameAdapter {
     recovery = new SessionRecovery({
       waiting: (attempt) => {
         if (generation !== this.generation) return;
-        useGameStore.getState().update({ progress: `Mất kết nối. Đang thử khôi phục phiên (${attempt}/5)…`,
+        readGameState().update({ progress: `Mất kết nối. Đang thử khôi phục phiên (${attempt}/5)…`,
           pendingRequest: null, skillInvoke: null, fakeSkills: [], regularSkills: [], initialGeneral: null, gameplay: emptyGameplay(), board: emptyBoard() });
       },
       connect: (isCurrent) => {

@@ -807,10 +807,13 @@ local publicHegemonyLists = {
   ["@jianan_skills"] = function(name) return jiananSkills[name] end,
   ["@ld__xuanhuo_skills-turn"] = function(name) return xuanhuoSkills[name] end,
   ["@ol_heg__chenglue-turn"] = function(name) return suits[name] end,
+  ["@quanbian-phase"] = function(name) return suits[name] end,
   ["@ty_heg__zhente-turn"] = function(name) return colors[name] end,
   ["@xiongnve-turn"] = function(name) return kingdoms[name] end,
   ["@nos_heg__xiongnve_kingdom-phase"] = function(name) return kingdoms[name] end,
   ["@$ld__yigui-turn"] = registeredCardName,
+  ["heg__bingxin-turn"] = registeredCardName,
+  ["ld__xing_skills"] = function(name) return Fk and Fk.skills and Fk.skills[name] ~= nil end,
   ["@$os__shenyi"] = function(name)
     local card = Fk and Fk.all_card_types and Fk.all_card_types[name]
     return card and (card.type == Card.TypeBasic or card.type == Card.TypeTrick) and not card.is_derived
@@ -831,6 +834,10 @@ local function validatedMarkNames(value, mark, validate)
 end
 
 projectHegemonyMark = function(room, seat, physical, id, mark, value)
+  if mark == "@@ty_heg__mingfa_delay" then
+    if value == 0 then return 0, true end
+    return playerIdArray(room, value, mark .. " player ID list"), true
+  end
   -- Jueyong's server trigger records physical card IDs and their original
   -- users. Clients display the pile from projected card moves and snapshots.
   if mark == "jueyong" then return 0, true end

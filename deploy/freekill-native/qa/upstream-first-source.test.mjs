@@ -377,11 +377,13 @@ test('owner-only role, concealed general and marks use real physical socket proj
   assert.match(output, /PASS candidate direct owner-only physical: role\/general\/mark projected per socket, observer\/opponent isolation, projector\/CBOR abort, fail-closed opt-in, public and legacy paths; synthetic-only; native\/browser NOT RUN/u);
 });
 
-test('first reveal publishes only the revealed slot to opponents, observers and snapshots', () => {
+test('reveal and rehide synchronize public identity for eight skill and card predicates', () => {
   const output = runLua('hegemony-public-general-source-probe.lua', [path.dirname(coreRoot)]);
   for (const wire of ['1', 'legacy']) {
     for (const slot of ['general', 'deputyGeneral']) {
-      assert.ok(output.includes(`PASS wire=${wire} first=${slot} owner/opponent/observer/reconnect`));
+      for (const genders of ['1/2', '2/1', '1/1', '2/2']) {
+        assert.ok(output.includes(`PASS wire=${wire} first=${slot} owner/opponent/observer/reconnect; concealed pair, second reveal, rehide; gender=${genders}; eight predicates`));
+      }
     }
   }
 });

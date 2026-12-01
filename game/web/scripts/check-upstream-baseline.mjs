@@ -123,11 +123,12 @@ const legacyExceptions = new Map([
   ['utilevent/events/remove_general.lua', 'dfd313b468bba92e97b8e2f5a2cb908170c7857e5bc9e3da9e371d04ef89db02'],
   ['pkg/jin_zfxp/skills/liaoye.lua', 'c461786bf8fb44ed731857bad6010dcff2e0c5778ef7a1ca636f1a0af507aeb0'],
 ]);
-// Reviewed changes shipped in the SmartAI release. Undeclared Lua edits
+// Reviewed SmartAI compatibility changes. Undeclared Lua edits
 // still need to match the archived baseline byte-for-byte after normalization.
 const legacySmartAiOverlays = new Map([
   ['pkg/formation/skills/qiluan.lua', 'd305b4fb2ec6faaf60c5fc178fce3b4acf8c83a9359a8b99259ab5c1f774566e'],
   ['pkg/jin_zqdl/skills/shangshi.lua', '1d38abea171f02b1fdede87d3b81f2eaf8f2910f43a95eadc2e56d78c788dfc0'],
+  ['pkg/jin_zqdl/skills/yidu.lua', 'e63421cc7e1a2188709fa1406e9bbf2280844ec9091d8e104e08601e09e31b74'],
   ['pkg/lord_cards/skills/blood_seal.lua', '28176e35153ddb9e18cc47395861cf153bb66e614cebac4fcf1749d81d01cec9'],
   ['pkg/lord_cards/skills/dragon_phoenix.lua', '2d3029d456a1b39b2595dd1a1a788a4379e3191f73e9fb80e27a59ec094febf8'],
   ['pkg/lord_cards/skills/luminous_pearl.lua', '767a268cd6c1ae89ea7b5c63423490277d6a113e4f042a9373c92a02e333658c'],

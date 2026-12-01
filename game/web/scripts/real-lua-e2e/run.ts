@@ -209,7 +209,9 @@ try {
       assert.deepEqual(boardReply.luaErrors, []);
     }],
     [PLAYER_PILES_SCENARIO, async (p) => {
-      const cards = await p.evaluate(() => window.__tqsRealLuaE2e.beginPlayerPiles());
+      const { cards, publications, hp } = await p.evaluate(() => window.__tqsRealLuaE2e.beginPlayerPiles());
+      assert.equal(publications, 1, 'One socket delivery must publish one game snapshot');
+      assert.equal(hp, 3, 'The final PropertyUpdate must survive the mixed delivery');
       const own = p.getByRole('article', { name: 'browser-test (bạn)' });
       const opponent = p.getByRole('article', { name: 'Bot fixture' });
       await own.getByText('Ảo: 1', { exact: true }).waitFor();

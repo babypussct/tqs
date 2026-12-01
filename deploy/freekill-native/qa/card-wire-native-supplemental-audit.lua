@@ -252,9 +252,21 @@ local function metadata(command, value)
         end
         goto set_player_mark_done
       end
-      if mark == "naxiang" then
+      if mark == "naxiang" or mark == "@@ty_heg__mingfa_delay" then
         numberArray(item)
         for _, id in ipairs(item) do assert(id ~= 0) end
+        goto set_player_mark_done
+      end
+      if mark == "heg__bingxin-turn" or mark == "ld__xing_skills" then
+        stringArray(item)
+        goto set_player_mark_done
+      end
+      if mark == "@quanbian-phase" then
+        stringArray(item)
+        for _, suit in ipairs(item) do
+          assert(suit == "log_spade" or suit == "log_heart" or
+            suit == "log_club" or suit == "log_diamond")
+        end
         goto set_player_mark_done
       end
       if mark == "ol_heg__suchao-phase" then
@@ -291,7 +303,9 @@ local function metadata(command, value)
           playerReference(item[i])
         end
       end
-    elseif value[2] == "ol_heg__suchao-phase" or value[2] == "_extra_turn_count" or value[2] == "InvalidSkills" or
+    elseif value[2] == "ol_heg__suchao-phase" or value[2] == "_extra_turn_count" or
+        value[2] == "@@ty_heg__mingfa_delay" or value[2] == "heg__bingxin-turn" or
+        value[2] == "ld__xing_skills" or value[2] == "@quanbian-phase" or value[2] == "InvalidSkills" or
         value[2]:sub(1, #"InvalidSkills-") == "InvalidSkills-" then
       assert(item == 0)
     else scalar(item) end

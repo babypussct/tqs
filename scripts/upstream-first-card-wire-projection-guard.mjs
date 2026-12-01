@@ -77,6 +77,7 @@ if (fs.existsSync(target)) {
       '2038863e0d3b163d15636d14224378066a1f128e8b8228423003baae5867c7a0',
       '2c7963613b33e1c8719dee1d39fab3d0fccbc627270390b2eb88b3ba181ba87a',
       '7d81112770286b1f850f8a3e94baa0b74147ffb6e427dbbb53f3aaf6db94f74f',
+      'cd39cca4612f42ccf2d2b26b8bd846366934399e08a8f809fc27f459693dd9dc',
     ]);
     assert.ok(reviewedPriorRevisions.has(createHash('sha256').update(installed).digest('hex')),
       'candidate projector differs from reviewed previous revisions');

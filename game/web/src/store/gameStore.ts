@@ -426,9 +426,43 @@ interface GameActions {
   reset(): void;
 }
 
-export const useGameStore = create<GameSnapshot & GameActions>((set) => ({
-  ...initialSnapshot,
-  update: (patch) => set(patch),
-  dispatch: (command, data) => set((state) => reduceUiEvent(state, command, data)),
-  reset: () => set(initialSnapshot),
-}));
+type GameState = GameSnapshot & GameActions;
+
+let incomingState: GameState | undefined;
+
+export function readGameState(): GameState {
+  return incomingState ?? useGameStore.getState();
+}
+
+/** Publish the ordered UI projections of one socket delivery together, after Lua returns. */
+export function applyIncomingGameState(receive: () => void): void {
+  if (incomingState) {
+    receive();
+    return;
+  }
+  const previous = useGameStore.getState();
+  incomingState = previous;
+  try {
+    receive();
+  } finally {
+    const next = incomingState;
+    incomingState = undefined;
+    if (next !== previous) useGameStore.setState(next, true);
+  }
+}
+
+export const useGameStore = create<GameState>((set) => {
+  const apply = (reduce: (state: GameState) => GameState) => {
+    if (incomingState) incomingState = reduce(incomingState);
+    else set(reduce, true);
+  };
+  return {
+    ...initialSnapshot,
+    update: (patch) => apply((state) => ({ ...state, ...patch })),
+    dispatch: (command, data) => apply((state) => {
+      const next = reduceUiEvent(state, command, data);
+      return next === state ? state : { ...state, ...next };
+    }),
+    reset: () => apply((state) => ({ ...state, ...initialSnapshot })),
+  };
+});

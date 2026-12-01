@@ -1233,8 +1233,7 @@ local function replyToSelectionList(ai, data)
     return ""
   end
 
-  if min_num == 1 and max_num == 1 and type(data[5]) == "string" and
-    data[5] ~= "" then
+  if min_num == 1 and max_num == 1 and type(data[5]) == "string" then
     local skillName, prompt = data[5], data[6]
     local hegemony = ai:isHegemonyAI()
     if hegemony then
@@ -1248,6 +1247,7 @@ local function replyToSelectionList(ai, data)
     local original = ai.data
     ai.data = { choices, data[2], skillName, prompt }
     local ok, candidate, found = pcall(function()
+      if skillName == "" then return end
       local strategy = ai:findStrategyOfSkill(AI.ChoiceStrategy, skillName)
       local card = Fk.all_card_types[skillName]
       if not strategy and card and card.skill then

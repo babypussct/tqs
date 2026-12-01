@@ -25,7 +25,7 @@ yidu:addEffect(fk.CardUseFinished, {
     local targets = table.filter(data.tos, function (p)
       return not (data.damageDealt and data.damageDealt[p]) and not p:isKongcheng() and not p.dead
     end)
-    if #target > 1 then
+    if #targets > 1 then
       local to = room:askToChoosePlayers(player, {
         min_num = 1,
         max_num = 1,
@@ -38,7 +38,7 @@ yidu:addEffect(fk.CardUseFinished, {
         event:setCostData(self, {tos = to})
         return true
       end
-    elseif room:askToSkillInvoke(player, {
+    elseif #targets == 1 and room:askToSkillInvoke(player, {
       skill_name = yidu.name,
       prompt = "#heg__yidu-invoke::"..targets[1].id,
     }) then
