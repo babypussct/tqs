@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useDisplayText } from './engine/displayText';
-import { choices, objectValue } from './engine/gameplayInteraction';
+import { choices, objectValue, yiguiSoulPicker } from './engine/gameplayInteraction';
 import type { RequestInfo } from './engine/connection';
 import type { GameplayItem, GameplayItemType, GameplayScene } from './store/gameplayState';
 import type { RegularSkill } from './store/gameStore';
@@ -185,6 +185,21 @@ function InteractionPicker({ item, dispatch, direct, busy }: {
       <button type="button" key={`${typeof value}-${value}`} className="gameplay-choice"
         data-option-id={value} disabled={disabled} onClick={() => send('update', value)}>
         {typeof value === 'string' ? text(value) : `Lá bài ${index + 1}`}</button>)}</div>;
+  }
+  const soulPicker = yiguiSoulPicker(item);
+  if (soulPicker) {
+    return <div className="gameplay-options" role="group" aria-label="Chọn Hồn cho Dịch Quỷ">
+      {soulPicker.souls.map((soul) => {
+        const selected = single === soul && soulPicker.available.includes(soul);
+        return <button key={soul} type="button" className={`gameplay-choice ${selected ? 'selected' : ''}`}
+          aria-pressed={selected} disabled={disabled || !soulPicker.available.includes(soul)}
+          onClick={() => {
+            if (selected) return;
+            setSingle(soul);
+            send('update', soul);
+          }}>{text(soul)}</button>;
+      })}
+    </div>;
   }
   if (spec.type === 'ToBeDecided') {
     const refresh = objectValue(item.refresh_data);

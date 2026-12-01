@@ -29,6 +29,16 @@ function boundedJson(value: unknown, max: number): boolean {
   }
 }
 
+export function yiguiSoulPicker(item: GameplayItem) {
+  const spec = objectValue(item.spec);
+  if (spec?.type !== 'custom') return null;
+  const model = objectValue(objectValue(spec.qml)?.model);
+  if (model?.url !== 'packages/hegemony/qml/SkillGeneralCardName.qml') return null;
+  const prop = objectValue(model.prop);
+  const available = choices(prop?.choices);
+  return { available, souls: [...new Set([...choices(prop?.all_choices), ...available])] };
+}
+
 /** Prevent React from forwarding arbitrary interaction data to a live Lua request.
  * Lua still owns every rule and generates the authoritative response. */
 export function validInteractionAction(item: GameplayItem, action: string, data: unknown): boolean {
@@ -56,7 +66,9 @@ export function validInteractionAction(item: GameplayItem, action: string, data:
     return (typeof data === 'number' && Array.isArray(spec.ids) && spec.ids.includes(data)) ||
       included(data, spec.card_names);
   }
-  if (spec.type !== 'ToBeDecided') return false; // Never execute custom QML.
+  const soulPicker = yiguiSoulPicker(item);
+  if (soulPicker) return action === 'update' && included(data, soulPicker.available);
+  if (spec.type !== 'ToBeDecided') return false;
   const refresh = objectValue(item.refresh_data);
   if (!refresh) return false;
   const structured = objectValue(data);

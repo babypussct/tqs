@@ -165,6 +165,128 @@ test('Quốc Chiến SmartAI plays or responds with every enabled card through L
         return answer
       end
 
+      local function strategicCoalitions()
+        local fixtureRelation = ai.getFactionRelation
+        ai.getFactionRelation = SmartAI.getFactionRelation
+        local function board(kingdoms)
+          while #players > 3 do table.remove(players) end
+          for id, kingdom in ipairs(kingdoms) do
+            local seat = players[id] or Player:new()
+            players[id] = seat
+            seat.room, seat.id, seat.seat = room, id, id
+            seat.kingdom, seat.hp, seat.maxHp, seat.phase = kingdom, 3, 3, Player.Play
+            seat.general, seat.shield, seat.dead = 'anjiang', 0, false
+          end
+          room.alive_players = players
+          for id, seat in ipairs(players) do seat.next = players[id % #players + 1] end
+        end
+        local function protectsShu()
+          return ai:getFactionRelation(enemy).strategic == 'counterweight'
+        end
+        local peach, nullification = cardId('peach'), cardId('nullification')
+        local function counterIndulgence(target)
+          local effect = {card = Fk:getCardById(cardId('indulgence')), to = target}
+          room.logic.getCurrentEvent = function()
+            return {event = GameEvent.CardEffect, findParent = GameEvent.findParent, data = effect}
+          end
+          put(me, Player.Hand, {nullification})
+          local answer = ask('AskForUseCard', {'nullification', 'nullification',
+            '#AskForNullification::' .. target.id .. ':indulgence', true, {}})
+          room.logic.getCurrentEvent = nil
+          return answer
+        end
+        local function rescueShu()
+          return ask('AskForUseCard', {'peach', 'peach', '#AskForPeaches:2::1', true, {
+            analepticRecover = true, fix_targets = {enemy.id}, must_targets = {enemy.id},
+          }})
+        end
+
+        board({'wei', 'shu', 'wu', 'wu', 'wu', 'wu'})
+        enemy.hp = 1
+        assert(protectsShu() and not ai:isFriend(enemy) and not ai:isEnemy(enemy))
+        assert(ai:getFactionRelation(enemy).state == 'enemy' and me:isEnemy(enemy))
+        local dominant = players[6]
+        assert(ai:getFactionAttitude(dominant) < -1)
+        assert(SmartAI:new(dominant):getFactionAttitude(enemy) == -1)
+        put(me, Player.Hand, {black})
+        local attack = ask('PlayCard', {})
+        assert(type(attack) == 'table' and attack.card == black and attack.targets[1] == dominant.id,
+          'with Shu and Wu both in Slash range, target the dominant Wu seat')
+        local counter = counterIndulgence(enemy)
+        assert(type(counter) == 'table' and counter.card == nullification)
+        assert(counterIndulgence(dominant) == '__cancel')
+        enemy.hp = 0
+        put(me, Player.Hand, {peach})
+        local rescue = rescueShu()
+        assert(type(rescue) == 'table' and rescue.card == peach, 'save Shu with the legal Peach reply')
+        me.hp = 1
+        assert(rescueShu() == '__cancel', 'reserve Peach when the bot is at one HP')
+        me.hp, enemy.hp = 3, -1
+        assert(rescueShu() == '__cancel', 'one Peach would not save the temporary ally')
+
+        players[3].dead, players[4].dead = true, true
+        room.alive_players = {me, enemy, players[5], players[6]}
+        enemy.hp = 0
+        put(me, Player.Hand, {peach})
+        assert(not protectsShu() and ai:isEnemy(enemy) and rescueShu() == '__cancel')
+        assert(counterIndulgence(enemy) == '__cancel')
+        enemy.hp = 1
+        put(me, Player.Hand, {black})
+        local resumed = ask('PlayCard', {})
+        assert(type(resumed) == 'table' and resumed.targets[1] == enemy.id,
+          'resume ordinary targeting after the Wu majority collapses')
+
+        board({'wei', 'shu', 'wu', 'wu', 'wu', 'wu', 'wei', 'shu'})
+        assert(protectsShu(), '4-2-2 can be dominant without an absolute majority')
+        players[5].kingdom, players[6].kingdom = 'unknown', 'unknown'
+        assert(not protectsShu(), 'do not presume the faction of concealed seats')
+
+        board({'wei', 'shu', 'wu', 'wu', 'wu', 'wei', 'shu'})
+        assert(not protectsShu(), 'ordinary resources on 3-2-2 are insufficient')
+        players[3].general = 'ld__lordsunquan'
+        assert(protectsShu(), 'a public lord can tip a borderline position')
+        local Logic = require 'ltk.server.ai.logic'
+        local lord, regular = players[3], players[4]
+        lord.hp, regular.hp = 1, 1
+        lord.shield, regular.shield = 3, 3
+        local strikeLord, strikeRegular = Logic:new(ai), Logic:new(ai)
+        strikeLord:setPlayerProperty(lord, 'hp', 0)
+        strikeRegular:setPlayerProperty(regular, 'hp', 0)
+        assert(strikeLord.benefit > strikeRegular.benefit, 'forcing a dominant lord into dying is more valuable')
+        lord.hp, regular.hp, lord.shield, regular.shield = 3, 3, 0, 0
+        players[3].general = 'anjiang'
+        for index = 3, 5 do players[index].shield = 2 end
+        assert(protectsShu(), 'public shields can make a plurality decisive')
+        for index = 3, 5 do
+          local seat = players[index]
+          seat.kingdom, seat.role = 'wild', 'independent' .. index
+        end
+        assert(not protectsShu(), 'independent wild seats do not form a bloc')
+
+        board({'wei', 'shu', 'wu', 'wu', 'wu', 'wu', 'wei', 'wei', 'shu', 'wu'})
+        put(me, Player.Hand, {black})
+        enemy.hp = 1
+        assert(#room.alive_players == 10 and protectsShu(), '5-3-2 favors a coalition at ten seats')
+        local tenSeatAttack = ask('PlayCard', {})
+        assert(type(tenSeatAttack) == 'table' and tenSeatAttack.card == black
+          and tenSeatAttack.targets[1] == players[10].id, 'Slash Wu across the ten-seat ring')
+        players[9].kingdom = 'unknown'
+        assert(not protectsShu(), 'a hidden tenth participant can prevent a confident plurality')
+        players[9].kingdom = 'shu'
+        players[3].kingdom = 'wei'
+        assert(#room.alive_players == 10 and not protectsShu() and ai:isEnemy(enemy),
+          'resume ordinary hostility at 4-4-2 while all ten seats remain alive')
+        local tenSeatResumed = ask('PlayCard', {})
+        assert(type(tenSeatResumed) == 'table' and tenSeatResumed.targets[1] == enemy.id,
+          'Slash the vulnerable enemy once the coalition ends at ten seats')
+
+        board({'wei', 'shu', 'wei'})
+        ai.getFactionRelation = fixtureRelation
+        put(me, Player.Hand, {})
+        return true
+      end
+      local strategicCoalitionsPass = strategicCoalitions()
+
       me.player_skills = {Fk.skills.qingguo}
       put(me, Player.Hand, {red, black})
       local response = ask('AskForResponseCard', {'', 'jink', '', true, {}})
@@ -2255,6 +2377,7 @@ test('Quốc Chiến SmartAI plays or responds with every enabled card through L
         return true
       end
       return {
+        strategicCoalitionsPass = strategicCoalitionsPass,
         damageAndJudgeTriggersPass = damageAndJudgeTriggers(),
         remainingTriggerRequestsPass = remainingTriggerRequests(),
         triggerOrderAndPoxiPass = triggerOrderAndPoxi(),

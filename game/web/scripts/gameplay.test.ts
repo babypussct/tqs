@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { GameConnection, type SocketHandlers } from '../src/engine/connection';
-import { validInteractionAction } from '../src/engine/gameplayInteraction';
+import { validInteractionAction, yiguiSoulPicker } from '../src/engine/gameplayInteraction';
 import { CLIENT_REPLY, PacketStream, PacketType, encodePacket } from '../src/engine/packet';
 import { emptyGameplay, getGameplayItem, reduceGameplay, type GameplayItem } from '../src/store/gameplayState';
 
@@ -100,6 +100,21 @@ test('standard Lua interactions validate action, choice, range, and direct send'
   assert.equal(validInteractionAction(direct, 'finish', 'not-offered'), false);
   assert.equal(validInteractionAction(item({ type: 'optionbox', options: ['a'] }), 'finish', 'a'), false);
   assert.equal(validInteractionAction(item({ type: 'custom', qml: 'malicious' }), 'update', 'foo'), false);
+});
+
+test('Yigui accepts only available souls from the pinned general picker', () => {
+  const model = {
+    url: 'packages/hegemony/qml/SkillGeneralCardName.qml',
+    prop: { choices: ['available'], all_choices: ['unavailable', 'available'], default_choice: 'ld__yigui-chooce' },
+  };
+  const picker = item({ type: 'custom', qml: { model } });
+  assert.deepEqual(yiguiSoulPicker(picker), { available: ['available'], souls: ['unavailable', 'available'] });
+  assert.equal(validInteractionAction(picker, 'update', 'available'), true);
+  assert.equal(validInteractionAction(picker, 'update', 'unavailable'), false);
+  assert.equal(validInteractionAction(picker, 'update', 'ld__yigui-chooce'), false);
+  assert.equal(validInteractionAction(picker, 'finish', 'available'), false);
+  assert.equal(validInteractionAction(item({ type: 'custom', qml: { model: { ...model, url: 'other.qml' } } }),
+    'update', 'available'), false);
 });
 
 test('dynamic Lua interactions preserve identifiers, selection constraints and finish payloads', () => {

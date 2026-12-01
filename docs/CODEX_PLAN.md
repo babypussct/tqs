@@ -1,5 +1,22 @@
 # CODEX_PLAN — đường đi đến Tam Quốc Sát mobile chơi được
 
+## 01/12/2026 — Phát hành SmartAI và bộ chọn Hồn
+
+- [x] Rà source web/Lua, chặn cập nhật lặp khi bấm Hồn đang chọn, chạy test, build production và cold boot native cô lập.
+- [ ] Push, cutover native, deploy Pages và kiểm smoke production.
+
+## 01/12/2026 — SmartAI cân bằng thế lực Quốc Chiến
+
+- [x] Nhận diện phe áp đảo theo quân số và tài nguyên công khai, tính quân chủ, ghế ẩn và quan hệ phe thực tế.
+- [x] Áp dụng liên minh tạm thời trong chấm mục tiêu, Đào, Vô Giải và giá trị hấp hối. Trở lại đánh bình thường sau khi lợi ích liên minh biến mất. Regression qua handler Lua PASS.
+- [x] Kiểm handler Lua trên bàn đủ 10 ghế, gồm 5–3–2, một ghế chưa lộ và chuyển sang 4–4–2.
+- [ ] Đối chứng trong ván native cô lập với thế lực đổi theo diễn biến trận.
+
+## 01/12/2026 — Bộ chọn Hồn Dịch Quỷ trên web
+
+- [x] Hỗ trợ bộ chọn Hồn Dịch Quỷ trên web và kiểm hợp đồng cập nhật Lua bằng regression gameplay.
+- [ ] QA Chrome trong ván thật, cả lượt đánh và yêu cầu dùng bài.
+
 ## 01/12/2026 — Phát hành tiếp ba workstream
 
 - [x] Đối chiếu phạm vi production, 14 pin/15 patch; build Linux native và Web, 5 Lua thay đổi, kiểm tự động và probe Wasmoon, Chrome/Lua player-piles/reconnect.

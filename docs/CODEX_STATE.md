@@ -1,5 +1,24 @@
 # CODEX_STATE — bàn giao công việc TQS
 
+## 01/12/2026 — Chuẩn bị phát hành SmartAI và bộ chọn Hồn
+
+- Rà mã web và Lua. Bấm lại Hồn đang chọn giữ nguyên bài/mục tiêu đang chuẩn bị vì web không gửi lại cập nhật khiến Lua chạy lại bước thiết lập tương tác. Khi đổi Hồn, Lua vẫn lọc lại lá và mục tiêu theo luật.
+- PASS SmartAI 15/15, gameplay 17/17, Prompt4 5/5, QA contract 69/69, upstream-first-source 47/47, store 53/53, connection 34/34, Card Wire 6/6, release 6/6 và typecheck toàn repo. Build production PASS trên snapshot upstream pin với Firebase cùng origin và gateway `/gateway`. Build ID `f4e34d696a9a840c0c8670cddea195f16dc719b8502d47243e958930385e66fd`.
+- Linux cold boot cô lập PASS: manifest `d98d687dd02579dcb15fc654816c1b67` khớp 5.595 mục, đối chiếu 3 Lua, TCP/UDP 12/12 mỗi loại. Đối chiếu binary production với artifact đã xác minh ở đợt trước và tái sử dụng vì nguồn native không đổi. Evidence `scratch/evidence/coalitions-release-20261201.pqY8p9/`.
+- Bước tiếp theo là cutover native và upload Pages rồi chạy smoke. Ván native theo diễn biến và ván Chrome dùng Hồn vẫn là gate QA riêng.
+
+## 01/12/2026 — SmartAI cân bằng thế lực Quốc Chiến
+
+- SmartAI đánh giá lại tương quan sau mỗi quyết định theo số ghế sống, máu, khiên, số bài, số trang bị và quân chủ đã lộ. Cả đa số và phe dẫn đầu trên bàn phân mảnh đều có thể áp đảo. Ghế ẩn được tính vào khả năng đối trọng; phân nhóm theo quan hệ của luật, kể cả Dã Tâm Gia và Cấu Nghịch. Trạng thái phe thật giữ riêng với điểm đồng minh tạm thời.
+- Phe yếu ưu tiên gây áp lực lên phe áp đảo và giữ ghế đối trọng bằng Đào hoặc Vô Giải phù hợp. Bot giữ Đào khi bản thân còn 1 máu hoặc cần nhiều hơn một Đào để đưa đối trọng ra khỏi hấp hối. Điểm mô phỏng tính thêm khả năng làm tan phe áp đảo bằng cách đưa quân chủ vào hấp hối và rủi ro mất đối trọng. Khi ưu thế biến mất, quan hệ chiến thuật tự hết.
+- PASS SmartAI 15/15 (handler Lua PlayCard/AskForUseCard, 4–1–1 chuyển sang 2–1–1, 4–2–2, 3–2–2 có quân chủ, ghế ẩn và Dã Tâm Gia độc lập), Prompt4 5/5, QA contract 69/69, gameplay 17/17, typecheck tools. Upstream-first-source 47/47 trên snapshot cách ly của runtime phát hành trước. Cập nhật ba hash Lua trong `runtime/flist.txt`. Log tại `scratch/evidence/smart-ai-coalitions-20261201.zFBkma/`.
+- Kiểm đến giới hạn 10 ghế của Quốc Chiến: fixture 5–3–2 chọn Sát vào phe áp đảo qua vòng ghế 1–10; khi một ghế chưa lộ, bot tạm dừng liên minh; khi thành 4–4–2 với đủ 10 người sống, bot quay lại đánh mục tiêu yếu. SmartAI 15/15 PASS, log `scratch/evidence/smart-ai-coalitions-20261201.zFBkma/test-smart-ai-ten-seats.log`.
+- Bước tiếp theo của QA là đối chứng qua ván native cô lập với tình huống cùng cấu hình nhưng thế lực đổi theo diễn biến. Bộ kiểm hiện tại xác nhận quyết định có kiểm luật trong fixture, chưa có kết quả full-match native hoặc hiệu quả tỷ lệ thắng.
+
+## 01/12/2026 — Bộ chọn Hồn Dịch Quỷ trên web
+
+- Web nhận diện bộ chọn Hồn `SkillGeneralCardName.qml` của Lua, hiển thị Hồn và chỉ gửi cập nhật với Hồn được phép. Sửa tại `GameplayControls.tsx` và `gameplayInteraction.ts`. Gameplay 17/17, typecheck web/tools và git diff --check PASS. Chưa deploy hoặc chạy ván Chrome; bước tiếp theo là thử chọn Hồn, lá và mục tiêu trong lượt đánh và yêu cầu dùng bài.
+
 ## 01/12/2026 — Production Quan Tinh/Dịch Quỷ, rematch Card Wire và tên BOT
 
 - Phạm vi từ production `ace09192`: 4 AI Lua, 1 module negotiation Lua, patch native tên BOT và Web hiển thị tên; toàn bộ 15 patch và 14 pin package được đối chiếu. Build Linux x86_64 từ source pin, SHA-256 `165ddcec3518d731929e86576cec50303c42d1931dbfc7779c88e1d4a3fcded6`; Web build `49e89e0cd70949d42d5fb55ab358618df13462d8bcd06484763f30e24d81db11`, JS `index-C2OZ6t_G.js`, CSS `index-BTZGNGCT.css`.
@@ -3211,20 +3230,28 @@ CP33 Pages candidate đã LIVE bounded: `https://tqsvn.pages.dev` phát hành so
 ## Ảnh chụp Git (tự động)
 
 <!-- CODEX_SNAPSHOT_START -->
-- Ghi lúc: 2026-12-01T10:59:22.822Z (UTC).
-- Nhánh: `main` · HEAD: `136fdc7af6cf`.
-- File thay đổi hiển thị: 1 (đã ẩn tên file có thể nhạy cảm và không tính chính tài liệu này).
+- Ghi lúc: 2026-12-01T11:27:49.943Z (UTC).
+- Nhánh: `main` · HEAD: `663084ebcd7f`.
+- File thay đổi hiển thị: 9 (đã ẩn tên file có thể nhạy cảm và không tính chính tài liệu này).
 
 ```text
  M docs/CODEX_PLAN.md
+ M game/web/scripts/gameplay.test.ts
+ M game/web/scripts/smart-ai-response.test.ts
+ M game/web/src/GameplayControls.tsx
+ M game/web/src/engine/gameplayInteraction.ts
+ M runtime/flist.txt
+ M runtime/packages/freekill-core/ltk/server/ai/faction_inference.lua
+ M runtime/packages/freekill-core/ltk/server/ai/logic.lua
+ M runtime/packages/freekill-core/ltk/server/ai/smart_ai.lua
 ```
 
 Ba commit gần nhất:
 
 ```text
+663084eb Record Linux native bot and skill QA pass
 136fdc7a Record verified Hegemony production release
 1c650944 Improve Hegemony AI, rematch card state and bot names
-98c57518 Record verified December 1 production release
 ```
 
 > Ảnh chụp này chỉ phản ánh metadata Git lúc chạy lệnh. Để biết trạng thái **ngay bây giờ**, chạy `git status --short`; không suy diễn PASS từ danh sách file.

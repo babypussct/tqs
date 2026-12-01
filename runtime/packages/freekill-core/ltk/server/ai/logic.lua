@@ -107,6 +107,12 @@ function AIGameLogic:setPlayerProperty(player, key, value)
   end
   local relation = self.ai:getFactionRelation(player)
   self.benefit = self.benefit + benefit * relation.attitude
+  -- Crossing into dying risks losing a counterweight or breaking the
+  -- dominant faction through its lord. Rescue can still change the outcome.
+  if key == "hp" and relation.dyingValue then
+    local before, after = orig <= 0 and 1 or 0, value <= 0 and 1 or 0
+    self.benefit = self.benefit + (after - before) * relation.dyingValue
+  end
   -- Unknown allegiance is genuinely uncertain. Avoid selecting an unseen
   -- seat as an arbitrary zero-score target when there is no public evidence.
   -- The penalty fades as observations accumulate and never changes legality.

@@ -76,6 +76,80 @@ local function lookup(room, id)
   return room:getPlayerById(id)
 end
 
+-- Board strength uses public resources with bounded weights. Each surviving
+-- seat still has value at zero HP because it can be rescued and take turns.
+local function publicStrength(player, lord)
+  local hand = player:getHandcardNum()
+  local equipment = #player:getCardIds("e")
+  return 2 + 0.5 * math.min(5, math.max(0, player.hp)) +
+    0.35 * math.min(6, hand) + 0.4 * math.min(3, player.shield) +
+    0.35 * math.min(4, equipment) + (lord and 1.5 or 0)
+end
+
+function FactionInference:strategicRelation(target)
+  local ai = self.ai
+  local seats = ai.room and ai.room.alive_players
+  if not seats or #seats < 4 or ai.player.dead or target.dead then return end
+
+  local groups, totalStrength, hiddenCount, hiddenStrength = {}, 0, 0, 0
+  for _, seat in ipairs(seats) do
+    local kingdom = knownKingdom(ai, seat)
+    -- The game identifies a revealed lord by the public main general.
+    local lord = kingdom and type(seat.general) == "string" and seat.general:find("lord", 1, true)
+    local strength = publicStrength(seat, lord)
+    totalStrength = totalStrength + strength
+    if not kingdom and seat ~= ai.player then
+      hiddenCount = hiddenCount + 1
+      hiddenStrength = hiddenStrength + strength
+    else
+      local friendly = seat == ai.player or ai.player:isFriend(seat)
+      -- Use the game relation between revealed seats. Separate independent
+      -- wild factions and groups split by Gouni even when their labels match.
+      local group = table.find(groups, function(candidate)
+        return candidate.friendly == friendly and table.every(candidate.seats, function(member)
+          if member == ai.player or seat == ai.player then return friendly end
+          return member:isFriend(seat)
+        end)
+      end)
+      if not group then
+        group = { seats = {}, strength = 0, friendly = friendly }
+        groups[#groups + 1] = group
+      end
+      group.seats[#group.seats + 1] = seat
+      group.strength = group.strength + strength
+      if lord then group.lord = seat end
+    end
+  end
+
+  for _, group in ipairs(groups) do
+    local count = #group.seats
+    if not group.friendly and count >= 2 then
+      local rivalCount, rivalStrength = 0, 0
+      for _, rival in ipairs(groups) do
+        if rival ~= group then
+          rivalCount = math.max(rivalCount, #rival.seats)
+          rivalStrength = math.max(rivalStrength, rival.strength)
+        end
+      end
+      local rest = totalStrength - group.strength
+      local superior = count > #seats / 2 and group.strength > 1.15 * rest
+      -- A strong plurality can dominate a fractured table. Stress-test it
+      -- against all unrevealed seats joining the strongest possible rival.
+      local strongPlurality = (count >= 3 or group.lord) and count >= rivalCount + hiddenCount and
+        group.strength > 1.6 * (rivalStrength + hiddenStrength) and group.strength > 0.75 * rest
+      if superior or strongPlurality then
+        if table.contains(group.seats, target) then
+          if group.lord == target then return "dominant", 120 end
+          return "dominant"
+        end
+        if table.every(group.seats, function(member) return not member:isFriend(target) end) then
+          return "counterweight", -120
+        end
+      end
+    end
+  end
+end
+
 function FactionInference:relation(target)
   local ai = self.ai
   if not target or not ai.player then
@@ -88,8 +162,13 @@ function FactionInference:relation(target)
   -- In that case the core rule can account for gouni, wild and faction caps.
   if knownKingdom(ai, target) and type(ai.player.isFriend) == "function" then
     local friend = ai.player:isFriend(target)
+    local strategic, dyingValue
+    if not friend then strategic, dyingValue = self:strategicRelation(target) end
+    local attitude = friend and 1 or -1
+    if strategic == "counterweight" then attitude = 0.4 end
+    if strategic == "dominant" then attitude = -1.25 end
     return { state = friend and "friend" or "enemy", confidence = 1,
-      probabilities = {}, attitude = friend and 1 or -1 }
+      probabilities = {}, attitude = attitude, strategic = strategic, dyingValue = dyingValue }
   end
 
   self:sync()

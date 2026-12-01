@@ -1799,7 +1799,11 @@ function SmartAI:handleAskForUseCard(data)
     local id = promptPart(prompt, 1) == "#AskForPeachesSelf" and self.player.id or
       (extra_data.must_targets and extra_data.must_targets[1]) or peachTargetId(prompt)
     local target = safePlayerById(self.room, id)
-    if not target or not self:shouldProtect(target) then return "" end
+    local relation = target and self:getFactionRelation(target)
+    if not relation or not self:shouldProtect(target, relation) then return "" end
+    -- Avoid spending a rescue on a temporary partner when we are also
+    -- vulnerable or the first Peach alone cannot pull them out of dying.
+    if relation.strategic == "counterweight" and (self.player.hp <= 1 or target.hp < 0) then return "" end
     local reply = respondWithPhysicalCard(self, pattern, function(card)
       return target == self.player and card.trueName == "analeptic" and 1 or 0
     end)
@@ -2003,7 +2007,8 @@ end
 ---@param target ServerPlayer
 function SmartAI:isEnemy(target)
   if not self:isHegemonyAI() then return not self.player:isFriend(target) end
-  return self:getFactionRelation(target).state == "enemy"
+  local relation = self:getFactionRelation(target)
+  return relation.state == "enemy" and relation.strategic ~= "counterweight"
 end
 
 function SmartAI:isHegemonyAI()
@@ -2026,10 +2031,10 @@ function SmartAI:getFactionAttitude(target)
   return self:getFactionRelation(target).attitude
 end
 
---- Conserves rescue and nullification cards for confirmed or well-supported allies.
-function SmartAI:shouldProtect(target)
-  local relation = self:getFactionRelation(target)
-  if relation.state == "friend" then return true end
+--- Protect allies and temporary partners when doing so advances our position.
+function SmartAI:shouldProtect(target, relation)
+  relation = relation or self:getFactionRelation(target)
+  if relation.state == "friend" or relation.strategic == "counterweight" then return true end
   if relation.state ~= "unknown" or relation.confidence < 0.6 then return false end
   local mine = self.player.kingdom
   if mine == "unknown" and type(self.player.getMark) == "function" then
