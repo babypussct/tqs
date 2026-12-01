@@ -1,5 +1,11 @@
 # CODEX_PLAN — đường đi đến Tam Quốc Sát mobile chơi được
 
+## 02/12/2026 — Phát hành toàn bộ SmartAI tiêu ký, âm thanh và giao diện
+
+- [x] Commit/push 34 file `e37bce7e`; build đúng pin, typecheck, unit 165/165, QA server 69/69, audit source 47/47, Chrome 46/46, Lua 76/76, auth popup và PWA 1.940 MP3 PASS.
+- [x] Cold boot và gateway staging, cutover native `ec661462`, Pages Direct Upload `37ee0c16`, smoke cả hai URL, byte bốn Lua, DB/service/cleanup, Shop/gateway parity PASS. Catalog và ba MP3 đại diện khớp byte; SW range offline PASS, origin HTTP 200 với Range mẫu.
+- [ ] Nghiệm thu tiêu ký trong ván native cô lập, OAuth thực và gameplay trọn ván, PWA/audio trên thiết bị iOS/Android thật.
+
 ## 01/12/2026 — Kiểm nút và giao diện Quốc Chiến
 
 - [x] Kiểm chạm và hành vi nút tải/đăng nhập, tìm và vào phòng, cấu hình và bắt đầu, chọn chủ/phó, bài/mục tiêu/kỹ năng, GameOver và phòng chờ bằng Chrome/fixture Lua.

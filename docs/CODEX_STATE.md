@@ -1,5 +1,14 @@
 # CODEX_STATE — bàn giao công việc TQS
 
+## 02/12/2026 — Phát hành toàn bộ SmartAI tiêu ký, âm thanh và giao diện Quốc Chiến
+
+- Source `e37bce7e9d7d1e69c5bb7a215236ef99066e703e` (34 file) đã commit/push `origin/main`. Phạm vi gồm SmartAI dùng Âm Dương Ngư, Tiên Phong, Châu Liên Bích Hợp, Dã Tâm Gia; audio nguồn FreeKill/PWA và các cải thiện đăng nhập, sảnh, thao tác trận và GameOver. Không có delta nguồn Shop, gateway hoặc native C++ từ release trước; Shop kiểm 8/8 asset, gateway source SHA-256 `b27fc988e4299e82bd5699ab0ce613f7c70a0fa3fccd94e21ec6e7fcf8b196a3` trước/sau cutover.
+- Build đúng 14 pin với upstream cô lập. Web `0.5.25`, build/SW `0fea41c4d6c1571da3728d9934cd01466c8305618ea9f487bb37b9d356532d0e`, JS `index-DfjIR_8w.js`, CSS `index-CMfSSeUK.css`. Typecheck all, 165/165 unit, QA server contract 69/69, upstream-first-source 47/47, Chrome 46/46, Chrome/Wasmoon 76/76, auth popup fixture và PWA offline 1.940/1.940 decode + range 206/416 PASS. Lua 5.4 syntax PASS. Lượt QA contract đầu thiếu lua5.4 trong PATH; rerun PASS. Audit đầu dùng đường dẫn chưa đúng quy ước candidate-runtime; đổi tên thư mục audit và rerun PASS. Auth fixture có cảnh báo proxy healthz localhost nhưng runner PASS. Vite cảnh báo chunk JS khoảng 3,94 MB (gzip 953 KB).
+- Native `tqsvn-native-release-ec661462`, MD5 `ec661462d04e3d7883ca61b5f0cc92cf`, 5.596 mục. Manifest production baseline cộng đúng delta bốn Lua (`ai.lua`, `hegemony_marks.lua`, `hegemony_requests.lua`, `smart_ai.lua`) giữ overlay đã triển khai; SHA-256 binary `165ddcec3518d731929e86576cec50303c42d1931dbfc7779c88e1d4a3fcded6` khớp bản trước. Cold boot Linux cô lập, DB mới, Lua 5.4, TCP/UDP 12/12 mỗi loại, backup DB và gateway staging PASS. Bundle `67132fc5b811514a`, 5.346 file, Card Wire v1, ZIP SHA-256 `d635fe8393437acab48f7b4e200594cc78871c1a51abb73c317e13168ba63a6d`.
+- Cutover native PASS sau kiểm tra 0 trận và 0 kết nối native; elapsed 22.112 ms, challenge và gateway local/public PASS, invocation gateway/tunnel giữ nguyên. Native, gateway, tunnel active, listener 9527, DB users/game cả current và rollback quick_check PASS, QA exclusion và cleanup cổng/thư mục boot QA PASS, ổ còn 23G. Giữ rollback native `d98d687d` và backup DB đã kiểm trong staging được bảo vệ.
+- Pages Direct Upload `https://37ee0c16.tqsvn.pages.dev`, alias `https://tqsvn.pages.dev`; deploy 4.400 file (1.752 upload mới), Functions compiled. Cả hai URL smoke PASS HTML/version/JS/CSS/SW byte-match, gateway health/manifest/ZIP SHA-256, cả bốn Lua byte-match, OAuth helper 200, session thiếu auth 401. Chrome headless 390×844 hiện đúng build/bundle, 0 page error. Catalog 1.940 audio và ba MP3 đại diện mỗi URL byte-match. Python HTTP client đầu gặp 403; curl PASS. Origin trả HTTP 200 toàn bộ MP3 với request Range tại các mẫu đã kiểm; range 206/416 của SW offline đã PASS. Giữ rollback Pages `e6e35a6a`.
+- Evidence `scratch/evidence/full-release-20261202.ebIEq8/` gồm log build/test, `native-boot.log`, `gateway-stage.log`, `native-cutover.log`, `pages-deploy.log`, hai smoke, `services.log`, `audio-production-rerun.log`, `shop-post-release.log`, `gateway-post-release.log`, `remote-cleanup.log`. Hạng mục mở: ván native thực tế dùng tiêu ký, OAuth tài khoản thật và gameplay trọn ván với candidate này, PWA iOS/Android vật lý và audio khi khóa màn hình/chuyển app/reconnect. Audio nguồn tăng khoảng 85,65 MB; voice riêng tướng còn giới hạn Card Wire v1. Bước tiếp theo chạy QA native cô lập theo tiêu ký và nghiệm thu thiết bị thật.
+
 ## 01/12/2026 — Rà giao diện và thao tác Quốc Chiến từ tải game đến kết quả
 
 - Sửa vùng chạm và bố cục đăng nhập trên màn hình thấp. Nút Google nằm trước minh họa ở 320×568. Chuyển chuyển động sang ảnh để nút Đổi Võ Tướng đứng yên. Hộp hướng dẫn/hỗ trợ dùng dialog chung, hỗ trợ Escape và trả focus. Nút bật/tắt hiệu ứng âm thanh ở tải game và đăng nhập cùng điều khiển SoundManager trong phiên.
@@ -3260,52 +3269,20 @@ CP33 Pages candidate đã LIVE bounded: `https://tqsvn.pages.dev` phát hành so
 ## Ảnh chụp Git (tự động)
 
 <!-- CODEX_SNAPSHOT_START -->
-- Ghi lúc: 2026-12-01T16:40:46.120Z (UTC).
-- Nhánh: `main` · HEAD: `45e73f035b1e`.
-- File thay đổi hiển thị: 33 (đã ẩn tên file có thể nhạy cảm và không tính chính tài liệu này).
+- Ghi lúc: 2026-12-01T17:21:33.240Z (UTC).
+- Nhánh: `main` · HEAD: `e37bce7e9d7d`.
+- File thay đổi hiển thị: 1 (đã ẩn tên file có thể nhạy cảm và không tính chính tài liệu này).
 
 ```text
  M docs/CODEX_PLAN.md
- M game/web/scripts/auth-popup-e2e/run.ts
- M game/web/scripts/browser-e2e/harness.tsx
- M game/web/scripts/browser-e2e/run.ts
- M game/web/scripts/build-service-worker.mjs
- M game/web/scripts/card-effects.test.ts
- M game/web/scripts/connection-messages.test.ts
- M game/web/scripts/pwa-e2e/run.ts
- M game/web/scripts/real-lua-e2e/run.ts
- M game/web/scripts/smart-ai-response.test.ts
- M game/web/src/App.tsx
- M game/web/src/BattleMusicControl.tsx
- M game/web/src/BootScreen.tsx
- M game/web/src/CardVfxOverlay.tsx
- M game/web/src/GameBoardScreen.tsx
- M game/web/src/GameResultPanel.tsx
- M game/web/src/LobbyScreen.tsx
- M game/web/src/LoginScreen.tsx
- M game/web/src/engine/connectionMessages.ts
- M game/web/src/engine/gameAdapter.ts
- M game/web/src/engine/hostLua.ts
- M game/web/src/engine/webAudioSfx.ts
- M game/web/src/store/cardVfxState.ts
- M game/web/src/store/nativeVfxEvents.ts
- M game/web/src/styles.css
- M game/web/vite.config.ts
- M runtime/flist.txt
- M runtime/packages/freekill-core/ltk/server/ai/ai.lua
- M runtime/packages/freekill-core/ltk/server/ai/hegemony_requests.lua
- M runtime/packages/freekill-core/ltk/server/ai/smart_ai.lua
-?? game/web/scripts/native-audio-assets.ts
-?? game/web/src/EffectSoundToggle.tsx
-?? runtime/packages/freekill-core/ltk/server/ai/hegemony_marks.lua
 ```
 
 Ba commit gần nhất:
 
 ```text
+e37bce7e Release Hegemony mark AI, native audio and mobile UI improvements
 45e73f03 Record verified SmartAI and soul picker production release
 571a7256 Balance Hegemony AI factions and enable web soul selection
-663084eb Record Linux native bot and skill QA pass
 ```
 
 > Ảnh chụp này chỉ phản ánh metadata Git lúc chạy lệnh. Để biết trạng thái **ngay bây giờ**, chạy `git status --short`; không suy diễn PASS từ danh sách file.
