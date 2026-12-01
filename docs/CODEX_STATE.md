@@ -8,7 +8,7 @@
 - Source phát hành `1c650944abf4bd5fb113ac2d1281ecd3d0d31285` đã commit/push `origin/main`. Native cutover sang `tqsvn-native-release-ff58d3f1` PASS sau hai lần kiểm không có trận đang chạy và không có kết nối native trước restart. Challenge production, manifest local/public, SHA binary, SQLite quick_check đều PASS; gateway và tunnel giữ invocation, cả ba unit active. Dọn staging và cổng QA PASS, giữ release rollback `tqsvn-native-release-f4f45844` cùng backup DB đã kiểm; VM còn 1.048.637.440 byte trống sau cleanup.
 - Cloudflare Pages Direct Upload production `https://961f0097.tqsvn.pages.dev` (alias `https://tqsvn.pages.dev`), web version `0.5.25`, build/SW và JS/CSS như trên. Hai URL PASS HTML/version/JS/CSS/SW, gateway health, manifest, ZIP SHA-256, byte cả 5 Lua, OAuth helper 200, API session thiếu xác thực 401. Chrome headless 390×844 đúng build/bundle, 0 lỗi trang. Rollback Pages `f1b06a7f`. Gateway source đang chạy SHA-256 `b27fc988e4299e82bd5699ab0ce613f7c70a0fa3fccd94e21ec6e7fcf8b196a3` khớp nguồn; 8 asset Shop khớp bản trước. Hai thành phần không có thay đổi cần deploy lại.
 - Evidence `scratch/evidence/production-release-20261201-next.q48Faq/`: `native-cutover.log`, `pages-deploy.log`, `smoke-deployment.log`, `smoke-alias.log`, `services.log`, `remote-cleanup.log`, `gateway-source-verify.log`, `shop-asset-verify.log` và các log test trước release.
-- QA bổ sung trên đúng binary Linux, DB mới: readiness/manifest PASS, ba kết nối test đăng nhập thành công, nhưng CreateRoom không nhận EnterRoom trước timeout (`native-bot-and-skill.log`); chưa tới AddRobot hoặc chạy skill. Không thấy traceback/worker/AI errors, container cô lập đã dọn. Chưa xác định nguyên nhân timeout. Bước tiếp theo: kiểm luồng CreateRoom của fixture, ván tự nhiên Tả Từ/Gia Cát Lượng, rematch qua native/Chrome, tên BOT qua trận/reconnect và thiết bị thật. Các gate gameplay này vẫn mở, smoke production đã PASS theo phạm vi trên.
+- QA bổ sung trên đúng binary Linux phát hành, DB mới: hai lượt đầu dùng runtime bind mount từ host, readiness/manifest/login PASS nhưng CreateRoom timeout trước EnterRoom (`native-bot-and-skill.log`, `native-bot-and-skill-retry.log`). Lượt thứ ba dùng runtime trên filesystem guest trong container, binary mount chỉ đọc và FIFO stdin, cùng manifest byte-exact; runner exit 0, readiness/manifest/DB, ba login, host lobby refresh, năm BOT tên khác nhau và đồng nhất trên hai client, chia bài Card Wire v1 bảy ghế và bounded GameOver đều PASS. Marker kỹ năng PASS cho Quan Tinh, phán xét, Bát Quái, minh trí, hồi máu và tiêu đúng một Hồn; 1 GameStart, 1 GameOver, 0 traceback, Broken pipe, ai_exception, handler_error và request_projection. Container QA đã dọn, cổng 19681/19000 giải phóng. Evidence `scratch/evidence/production-release-20261201-next.q48Faq/native-bot-and-skill-linuxfs.log` và runner `.py` tương ứng. Hai timeout được vượt qua bằng cách đổi môi trường fixture; chưa cô lập nguyên nhân ở mức filesystem/worker. Bước tiếp theo: ván tự nhiên Tả Từ/Gia Cát Lượng, rematch qua native/Chrome, tên BOT qua trận/reconnect và thiết bị thật. Smoke production đã PASS; fixture bổ sung chỉ xác nhận phạm vi bounded và lobby trên Linux cô lập.
 
 ## 01/12/2026 — SmartAI Quan Tinh và Tả Từ (Dịch Quỷ)
 
@@ -16,7 +16,7 @@
 - `smart_ai.lua`, `hegemony_trigger.lua`, `hegemony_view_as.lua`: ưu tiên minh trí vị trí có Dịch Quỷ ở lời hỏi đầu lượt nếu chưa nhận Hồn; duyệt từng mẫu bài hợp lệ của mỗi Hồn trong menu riêng, sửa phân bổ ngân sách tìm kiếm từng lựa chọn làm bỏ sót mẫu hợp lệ; hạ chi phí tiêu Hồn khi bài tay cạn hoặc cần Đào cứu nguy, vẫn ưu tiên giữ Hồn cuối. Giữ luật thế lực, tên bài mỗi lượt và chi phí Hồn do handler/skill gốc quyết định. Kiểm tra Dịch Quỷ, Tịch Hồn và Quan Tinh trong `game/web/scripts/smart-ai-response.test.ts`; cập nhật đúng bốn hash Lua trong `runtime/flist.txt`.
 - PASS `test:smart-ai` 15/15, `test:prompt4` 5/5, `test:gameplay` 16/16, `test:qa-server-contract` 69/69 và `test:upstream-first-source` 47/47 (tổng 152/152). Upstream baseline PASS 14/14 package pin, 15/15 patch, 1/1 source digest, parity Hegemony 520 file + 4 compat + 42 AI + 1 shared. Source candidate kiểm upstream dùng thêm guard Card Wire của workstream đang chờ riêng; native candidate chỉ overlay bốn AI Lua trên runtime tham chiếu production. Log `scratch/evidence/guanxing-yigui-20261201.WPeHj1/`.
 - Native ARM64 loopback, runtime cô lập và DB mới, manifest MD5 `ffd259d67e14d37268dcb4fb3849717b`, 7 ghế/5 BOT, fixed roster/hand, Card Wire v1. Hai lượt fixture đầu lỗi chuẩn bị dữ liệu (Lua nhiều giá trị trả về và không tìm thấy Hồn Qun phù hợp trong pool); lượt cuối bật tùy chọn giữ mọi thế lực và chọn Hồn chưa nằm trong roster từ pool thật (179 tướng). `native-bounded3.log` PASS: Quan Tinh phán xét liên tiếp và dự trữ Bát Quái, lựa chọn minh trí, nhận hai Hồn, Dịch Quỷ hóa Đào khi 1 HP và tay trống, hiệu ứng hồi lên 2 HP và tiêu đúng một Hồn, ghi tên đã dùng. Hai client nhận GameOver; 9 quyết định, 0 invalid, 1 fallback CustomDialog, 0 traceback, 0 lỗi handler/projection/AI; shutdown exit 0, dọn thư mục QA và port PASS. Probe có điều khiển ở GameStart, chưa chứng minh full-match tự nhiên hay tái hiện chính xác triệu chứng trên production.
-- Bốn Lua đã phát hành trong `1c650944` / native `ff58d3f1`, đối chiếu byte production PASS. Bước tiếp theo: chạy ván tự nhiên native với Tả Từ và Gia Cát Lượng, quan sát việc dùng Hồn tấn công/hỗ trợ và Tịch Hồn theo diễn biến trận.
+- Bốn Lua đã phát hành trong `1c650944` / native `ff58d3f1`, đối chiếu byte production PASS. Bounded fixture cũng PASS trên đúng binary Linux phát hành với DB mới, Card Wire v1, bảy ghế và GameOver (evidence `native-bot-and-skill-linuxfs.log` tại mục release trên). Bước tiếp theo: chạy ván tự nhiên native với Tả Từ và Gia Cát Lượng, quan sát việc dùng Hồn tấn công/hỗ trợ và Tịch Hồn theo diễn biến trận.
 
 ## 01/12/2026 — Card Wire: lỗi chia bài khi vào trận mới
 
@@ -29,7 +29,7 @@
 
 - Thêm patch native `tqs-bot-model-names.patch` gồm 30 tên model AI đã công bố. `Room::addRobot` và `Room::addNpc` chọn ngẫu nhiên từ tên còn trống trong phòng, kể cả đối chiếu tên người chơi; đặt screen name trước khi gửi AddPlayer hoặc đăng ký NPC. RNG riêng cho tên, dùng tên dự phòng có số nếu pool cạn. Tên đầy đủ đi theo screen name sẵn có; thanh tên nhỏ ở bàn đấu rút gọn họ model, giữ phiên bản/biến thể. QA nhận BOT theo ID âm thay cho chuỗi tên.
 - PASS `node --test deploy/freekill-native/qa/card-wire-native-source.test.mjs` 3/3, gồm áp patch từ source pin và kiểm reverse của hai patch, C++ probe 100 phòng × 7 BOT, loại tên trùng với người chơi, độ đa dạng và pool cạn. PASS `node game/web/scripts/check-upstream-baseline.mjs` 14/14 package, 15/15 native patch và 1/1 runtime digest; `npm run typecheck:all`, Bash syntax và diff check. Lượt syntax native/QA server contract/gameplay bổ sung đã khởi chạy nhưng không xác nhận được kết quả vì công cụ poll báo `This tool call was blocked by OpenAI because we couldn't determine the safety status of the request.`
-- Native Linux build/link, cold boot và Web build PASS, đã phát hành `1c650944` / native `ff58d3f1` / Pages `961f0097`. Bước tiếp theo: tạo phòng có 1–7 BOT, kiểm tên đồng nhất qua sảnh/trận/reconnect/GameOver và độ đọc trên màn hình hẹp. Fixture bổ sung chưa qua CreateRoom nên gate này vẫn mở.
+- Native Linux build/link, cold boot và Web build PASS, đã phát hành `1c650944` / native `ff58d3f1` / Pages `961f0097`. Fixture Linux bổ sung tạo phòng và thêm năm BOT thành công, cả năm tên khác nhau, hai client nhận cùng tên; bảy ghế chia bài v1 và bounded GameOver PASS. Bước tiếp theo: kiểm đầy đủ 1–7 BOT và tên qua trận/reconnect/GameOver trên Chrome/mobile, độ đọc trên màn hình hẹp. Evidence `native-bot-and-skill-linuxfs.log` tại mục release trên.
 
 ## 01/12/2026 — Phát hành toàn bộ thay đổi TQSVN
 
@@ -3211,8 +3211,8 @@ CP33 Pages candidate đã LIVE bounded: `https://tqsvn.pages.dev` phát hành so
 ## Ảnh chụp Git (tự động)
 
 <!-- CODEX_SNAPSHOT_START -->
-- Ghi lúc: 2026-12-01T10:51:30.317Z (UTC).
-- Nhánh: `main` · HEAD: `1c650944abf4`.
+- Ghi lúc: 2026-12-01T10:59:22.822Z (UTC).
+- Nhánh: `main` · HEAD: `136fdc7af6cf`.
 - File thay đổi hiển thị: 1 (đã ẩn tên file có thể nhạy cảm và không tính chính tài liệu này).
 
 ```text
@@ -3222,9 +3222,9 @@ CP33 Pages candidate đã LIVE bounded: `https://tqsvn.pages.dev` phát hành so
 Ba commit gần nhất:
 
 ```text
+136fdc7a Record verified Hegemony production release
 1c650944 Improve Hegemony AI, rematch card state and bot names
 98c57518 Record verified December 1 production release
-ace09192 Release Quốc Chiến SmartAI, public player state and batched updates
 ```
 
 > Ảnh chụp này chỉ phản ánh metadata Git lúc chạy lệnh. Để biết trạng thái **ngay bây giờ**, chạy `git status --short`; không suy diễn PASS từ danh sách file.

@@ -5,14 +5,15 @@
 - [x] Đối chiếu phạm vi production, 14 pin/15 patch; build Linux native và Web, 5 Lua thay đổi, kiểm tự động và probe Wasmoon, Chrome/Lua player-piles/reconnect.
 - [x] Cold boot staging cô lập, 5.595 manifest entries, TCP/UDP 12/12 mỗi loại; backup DB và bundle candidate PASS; gateway và Shop parity PASS.
 - [x] Commit/push `1c650944`, native cutover `ff58d3f1` có rollback, Pages Direct Upload `961f0097`, smoke hai URL và checkpoint release. Production manifest, bundle, 5 Lua, web asset, DB, dịch vụ và cleanup PASS; Shop/gateway parity PASS.
-- [ ] Nghiệm thu ván tự nhiên Quan Tinh/Dịch Quỷ, rematch native/Chrome, tên BOT qua trận/reconnect và thiết bị thật. Fixture Linux bổ sung PASS boot/manifest/login, timeout tại CreateRoom; chưa tới AddRobot/skill.
+- [x] QA bổ sung trên đúng binary Linux phát hành, DB mới và runtime trong guest filesystem: tạo phòng, 5 BOT tên duy nhất khớp hai client, chia bài v1 bảy ghế, bounded Quan Tinh/Dịch Quỷ và GameOver PASS; không traceback/lỗi AI/handler, cleanup và cổng QA PASS. Hai lượt bind mount timeout CreateRoom; lượt guest filesystem thành công.
+- [ ] Nghiệm thu ván tự nhiên Quan Tinh/Dịch Quỷ, rematch native/Chrome, tên BOT qua trận/reconnect và thiết bị thật.
 
 ## 01/12/2026 — SmartAI Quan Tinh và Tả Từ (Dịch Quỷ)
 
 - [x] Quan Tinh xét phán xét nhiều lá, Hồng Nhan, hai lá rút, dự trữ Bát Quái và giới hạn Top/Bottom; giữ fallback cũ cho arrangement khác.
 - [x] Tả Từ chủ động minh trí để nhận Hồn, duyệt mẫu bài từng Hồn, cân bằng chi phí Hồn; giữ quy tắc mục tiêu, tên bài và tiêu Hồn gốc.
 - [x] 152/152 test tự động, parity upstream, bốn hash Lua, native bounded 7 ghế/5 BOT: phán xét, Bát Quái, minh trí, nhận Hồn, hóa Đào/hồi máu/tiêu Hồn, GameOver và cleanup PASS.
-- [x] Phát hành bốn Lua, đối chiếu byte production PASS (`1c650944` / native `ff58d3f1`).
+- [x] Phát hành bốn Lua, đối chiếu byte production PASS (`1c650944` / native `ff58d3f1`); chạy lại bounded fixture trên binary Linux phát hành, bảy ghế và GameOver PASS.
 - [ ] Mở rộng nghiệm thu ván tự nhiên native với hai tướng, quan sát tấn công/hỗ trợ và Tịch Hồn.
 
 ## 01/12/2026 — Card Wire: lỗi chia bài khi vào trận mới
@@ -28,7 +29,8 @@
 - [x] Pool 30 model, chọn ngẫu nhiên không trùng tên trong phòng tại native, hiển thị tên gọn trên bàn đấu và cập nhật nhận diện BOT trong QA.
 - [x] Kiểm patch source 3/3, C++ probe 100 phòng × 7 BOT, pool cạn, parity pin, typecheck toàn repo và Bash syntax.
 - [x] Build native/web, cold boot Linux và phát hành `1c650944` / native `ff58d3f1` / Pages `961f0097`.
-- [ ] Kiểm phòng thật trên Chrome/mobile, reconnect và GameOver; fixture Linux chưa qua CreateRoom.
+- [x] Fixture Linux trên binary phát hành xác nhận năm BOT tên duy nhất trong sảnh và đồng nhất giữa hai client; chia bài bảy ghế và bounded GameOver PASS.
+- [ ] Kiểm đủ 1–7 BOT, tên qua trận/reconnect/GameOver trên Chrome/mobile và độ đọc màn hình hẹp.
 
 ## 01/12/2026 — Phát hành toàn bộ thay đổi cuối ngày
 
