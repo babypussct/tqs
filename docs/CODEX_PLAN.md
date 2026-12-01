@@ -3,7 +3,7 @@
 ## 01/12/2026 — Phát hành SmartAI và bộ chọn Hồn
 
 - [x] Rà source web/Lua, chặn cập nhật lặp khi bấm Hồn đang chọn, chạy test, build production và cold boot native cô lập.
-- [ ] Push, cutover native, deploy Pages và kiểm smoke production.
+- [x] Push `571a7256`, cutover native `d98d687d`, deploy Pages `e6e35a6a` và kiểm smoke production trên cả hai URL, Chrome headless và byte của 3 Lua. TQSShop và gateway parity PASS.
 
 ## 01/12/2026 — SmartAI cân bằng thế lực Quốc Chiến
 

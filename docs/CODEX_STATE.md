@@ -1,11 +1,13 @@
 # CODEX_STATE — bàn giao công việc TQS
 
-## 01/12/2026 — Chuẩn bị phát hành SmartAI và bộ chọn Hồn
+## 01/12/2026 — Production SmartAI và bộ chọn Hồn
 
 - Rà mã web và Lua. Bấm lại Hồn đang chọn giữ nguyên bài/mục tiêu đang chuẩn bị vì web không gửi lại cập nhật khiến Lua chạy lại bước thiết lập tương tác. Khi đổi Hồn, Lua vẫn lọc lại lá và mục tiêu theo luật.
 - PASS SmartAI 15/15, gameplay 17/17, Prompt4 5/5, QA contract 69/69, upstream-first-source 47/47, store 53/53, connection 34/34, Card Wire 6/6, release 6/6 và typecheck toàn repo. Build production PASS trên snapshot upstream pin với Firebase cùng origin và gateway `/gateway`. Build ID `f4e34d696a9a840c0c8670cddea195f16dc719b8502d47243e958930385e66fd`.
 - Linux cold boot cô lập PASS: manifest `d98d687dd02579dcb15fc654816c1b67` khớp 5.595 mục, đối chiếu 3 Lua, TCP/UDP 12/12 mỗi loại. Đối chiếu binary production với artifact đã xác minh ở đợt trước và tái sử dụng vì nguồn native không đổi. Evidence `scratch/evidence/coalitions-release-20261201.pqY8p9/`.
-- Bước tiếp theo là cutover native và upload Pages rồi chạy smoke. Ván native theo diễn biến và ván Chrome dùng Hồn vẫn là gate QA riêng.
+- Source `571a72564de706c64af951a6e67df187bd4f70a5` đã push `origin/main`. Cutover native `tqsvn-native-release-d98d687d` PASS sau hai lần kiểm không có trận đang diễn ra và kiểm không có kết nối native. Production challenge TCP, SQLite quick_check, dịch vụ và cleanup PASS. Gateway và tunnel phục vụ liên tục. Giữ native rollback `ff58d3f1` cùng backup SQLite đã kiểm.
+- Cloudflare Pages Direct Upload [e6e35a6a](https://e6e35a6a.tqsvn.pages.dev) và [alias production](https://tqsvn.pages.dev) PASS HTML, JS `index-DEYMMBoT.js`, CSS, version và SW byte-match. Gateway health, manifest, ZIP SHA-256 `b1f24454d2de1cc476b9edd55126f711f00553f4321be278124375d8ec6d7dbc`, bundle `12124313bf9866c2` (5.345 tệp), byte 3 Lua, OAuth helper 200 và API session thiếu xác thực 401 đều PASS. Chrome headless 390×844 thấy đúng build/bundle, 0 lỗi trang. Pages rollback `961f0097`.
+- TQSShop khớp cả tám asset của bản đang chạy và gateway khớp SHA-256 source. Phạm vi phát hành từ `1c650944` chỉ có web TQSVN và Lua. Bước QA tiếp theo là ván native theo diễn biến và chọn Hồn trong ván Chrome, gồm lượt đánh và yêu cầu dùng bài.
 
 ## 01/12/2026 — SmartAI cân bằng thế lực Quốc Chiến
 
@@ -3230,28 +3232,20 @@ CP33 Pages candidate đã LIVE bounded: `https://tqsvn.pages.dev` phát hành so
 ## Ảnh chụp Git (tự động)
 
 <!-- CODEX_SNAPSHOT_START -->
-- Ghi lúc: 2026-12-01T11:27:49.943Z (UTC).
-- Nhánh: `main` · HEAD: `663084ebcd7f`.
-- File thay đổi hiển thị: 9 (đã ẩn tên file có thể nhạy cảm và không tính chính tài liệu này).
+- Ghi lúc: 2026-12-01T11:30:15.641Z (UTC).
+- Nhánh: `main` · HEAD: `571a72564de7`.
+- File thay đổi hiển thị: 1 (đã ẩn tên file có thể nhạy cảm và không tính chính tài liệu này).
 
 ```text
  M docs/CODEX_PLAN.md
- M game/web/scripts/gameplay.test.ts
- M game/web/scripts/smart-ai-response.test.ts
- M game/web/src/GameplayControls.tsx
- M game/web/src/engine/gameplayInteraction.ts
- M runtime/flist.txt
- M runtime/packages/freekill-core/ltk/server/ai/faction_inference.lua
- M runtime/packages/freekill-core/ltk/server/ai/logic.lua
- M runtime/packages/freekill-core/ltk/server/ai/smart_ai.lua
 ```
 
 Ba commit gần nhất:
 
 ```text
+571a7256 Balance Hegemony AI factions and enable web soul selection
 663084eb Record Linux native bot and skill QA pass
 136fdc7a Record verified Hegemony production release
-1c650944 Improve Hegemony AI, rematch card state and bot names
 ```
 
 > Ảnh chụp này chỉ phản ánh metadata Git lúc chạy lệnh. Để biết trạng thái **ngay bây giờ**, chạy `git status --short`; không suy diễn PASS từ danh sách file.
