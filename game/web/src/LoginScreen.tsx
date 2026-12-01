@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { GameAdapter } from './engine/gameAdapter';
 import { useGameStore } from './store/gameStore';
 import HeroSpotlight from './HeroSpotlight';
+import SystemDialog from './SystemDialog';
+import EffectSoundToggle from './EffectSoundToggle';
 import { completeGameGoogleRedirect, createGameSessionForCurrentUser, gameGoogleLoginMode, GameAccessError, logoutGame, prepareGameAuth, signInAndCreateGameSession, watchGameUser } from './gameAuth';
 import { userFacingError } from './engine/connectionMessages';
 
@@ -15,7 +17,6 @@ export default function LoginScreen({ adapter, run, busy }: LoginScreenProps) {
   const [gameUser, setGameUser] = useState<import('firebase/auth').User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [activeModal, setActiveModal] = useState<'guide' | 'support' | 'access' | null>(null);
-  const [audioMuted, setAudioMuted] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const [accessIssue, setAccessIssue] = useState<'pending' | 'suspended' | null>(null);
 
@@ -79,7 +80,7 @@ export default function LoginScreen({ adapter, run, busy }: LoginScreenProps) {
         <button
           type="button"
           className="sg-icon-btn"
-          title="Binh Thư (Sắp ra mắt)"
+          title="Binh Thư Tân Thủ"
           onClick={() => setActiveModal('guide')}
         >
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -88,25 +89,7 @@ export default function LoginScreen({ adapter, run, busy }: LoginScreenProps) {
           </svg>
         </button>
 
-        <button
-          type="button"
-          className="sg-icon-btn"
-          title={audioMuted ? 'Bật âm thanh' : 'Tắt âm thanh'}
-          onClick={() => setAudioMuted(!audioMuted)}
-        >
-          {audioMuted ? (
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
-              <line x1="23" y1="9" x2="17" y2="15"/>
-              <line x1="17" y1="9" x2="23" y2="15"/>
-            </svg>
-          ) : (
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
-              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
-            </svg>
-          )}
-        </button>
+        <EffectSoundToggle />
 
         <button
           type="button"
@@ -131,8 +114,6 @@ export default function LoginScreen({ adapter, run, busy }: LoginScreenProps) {
 
       {/* MAIN CONTENT AREA */}
       <div className="sg-main-content">
-        <HeroSpotlight />
-
         {/* AUTH BOX */}
         <section className="panel sg-panel sg-auth-box" aria-labelledby="login-title">
           <h2 id="login-title" className="sg-auth-title">Cổng Doanh Trại</h2>
@@ -253,15 +234,9 @@ export default function LoginScreen({ adapter, run, busy }: LoginScreenProps) {
                   </button>
                 )}
 
-                <span
-                  className="sg-forgot-link"
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => setActiveModal('access')}
-                  onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setActiveModal('access')}
-                >
+                <button type="button" className="sg-forgot-link" onClick={() => setActiveModal('access')}>
                   Cần hỗ trợ lệnh bài truy cập?
-                </span>
+                </button>
               </div>
             </>
           )}
@@ -278,76 +253,33 @@ export default function LoginScreen({ adapter, run, busy }: LoginScreenProps) {
             </div>
           </details>
         </section>
+        <HeroSpotlight />
       </div>
 
-      {/* MODAL: ACCESS HELP */}
       {activeModal === 'access' && (
-        <div className="sg-modal-backdrop open" onClick={() => setActiveModal(null)}>
-          <div className="sg-dialog-card" onClick={(e) => e.stopPropagation()}>
-            <h3 className="sg-dialog-title">Lệnh Bài Chiến Trường</h3>
-            <div className="sg-dialog-desc">
-              <p style={{ margin: '0 0 10px 0' }}>
-                Trò chơi sử dụng tài khoản Google để bảo đảm tính thống nhất cho hồ sơ tướng lĩnh của chúa công.
-              </p>
-              <p style={{ margin: 0 }}>
-                Chiến trường hiện đang mở thử nghiệm nội bộ. Nếu tài khoản của bạn đang chờ cấp quyền hoặc cần kích hoạt tham chiến, xin hãy liên hệ <strong>Quân Sư Hỗ Trợ</strong> để nhận lệnh bài vào chơi.
-              </p>
-            </div>
-            <div className="sg-dialog-actions">
-              <button
-                type="button"
-                className="sg-dialog-btn-gold"
-                onClick={() => setActiveModal(null)}
-              >
-                Đã hiểu
-              </button>
-            </div>
-          </div>
-        </div>
+        <SystemDialog title="Lệnh Bài Chiến Trường" close={() => setActiveModal(null)}>
+          <p>Đăng nhập bằng tài khoản Google để kiểm tra quyền tham gia Quốc Chiến.</p>
+          <p>Nếu tài khoản đang chờ cấp quyền hoặc bị tạm dừng, hãy liên hệ ban điều hành.</p>
+          <button type="button" className="button secondary" onClick={() => setActiveModal('support')}>
+            Gặp Quân Sư Hỗ Trợ
+          </button>
+        </SystemDialog>
       )}
-
-      {/* MODAL: GUIDE */}
       {activeModal === 'guide' && (
-        <div className="sg-modal-backdrop open" onClick={() => setActiveModal(null)}>
-          <div className="sg-dialog-card" onClick={(e) => e.stopPropagation()}>
-            <h3 className="sg-dialog-title">Binh Thư Tân Thủ</h3>
-            <div className="sg-dialog-desc">
-              <p style={{ margin: '0 0 10px 0', color: '#ffe699', fontWeight: 600 }}>
-                Thư viện tra cứu tướng & lá bài: <em>Đang biên tập (Sắp ra mắt)</em>
-              </p>
-              <p style={{ margin: '0 0 8px 0' }}>
-                Tam Quốc Sát Quốc Chiến là chế độ chiến thuật đồng đội theo 4 thế lực: <strong>Nguỵ · Thục · Ngô · Quần</strong>.
-              </p>
-              <p style={{ margin: 0 }}>
-                Mỗi chúa công xuất chinh với 2 võ tướng cùng phe (Chủ tướng và Phó tướng). Hãy phối hợp cùng đồng minh cùng thế lực để tiêu diệt các phe khác và thống nhất thiên hạ!
-              </p>
-            </div>
-            <div className="sg-dialog-actions">
-              <button type="button" className="sg-dialog-btn-gold" onClick={() => setActiveModal(null)}>
-                Đã hiểu binh pháp
-              </button>
-            </div>
-          </div>
-        </div>
+        <SystemDialog title="Binh Thư Tân Thủ" close={() => setActiveModal(null)}>
+          <p>Vào hoặc tạo phòng Quốc Chiến. Khi bắt đầu, chọn hai tướng trong các cặp hợp lệ,
+            rồi xác nhận vị trí chủ tướng và phó tướng.</p>
+          <p>Trong trận, xem lời nhắc để biết khi nào có thể chọn bài, mục tiêu hoặc dùng kỹ năng.
+            Các tướng ẩn sẽ lộ khi được minh trí theo luật.</p>
+        </SystemDialog>
       )}
-
-      {/* MODAL: SUPPORT */}
       {activeModal === 'support' && (
-        <div className="sg-modal-backdrop open" onClick={() => setActiveModal(null)}>
-          <div className="sg-dialog-card" onClick={(e) => e.stopPropagation()}>
-            <h3 className="sg-dialog-title">Quân Sư Hỗ Trợ</h3>
-            <p className="sg-dialog-desc">
-              Để nhận lệnh bài tham chiến hoặc khi gặp khó khăn về kết nối, quý chúa công hãy liên hệ với ban điều hành qua cộng đồng Tam Quốc Sát để được kích hoạt tài khoản nhanh nhất.
-            </p>
-            <div className="sg-dialog-actions">
-              <button type="button" className="sg-dialog-btn-gold" onClick={() => setActiveModal(null)}>
-                Đóng
-              </button>
-            </div>
-          </div>
-        </div>
+        <SystemDialog title="Quân Sư Hỗ Trợ" close={() => setActiveModal(null)}>
+          <p>Nếu gặp lỗi kết nối, hãy kiểm tra mạng rồi mở lại trò chơi.
+            Khi liên hệ ban điều hành qua cộng đồng Tam Quốc Sát, hãy gửi nội dung lỗi và phiên bản
+            hiển thị ở cuối màn hình.</p>
+        </SystemDialog>
       )}
-
 
       <span className="sg-visually-hidden">Phiên bản: Thử nghiệm</span>
     </div>

@@ -237,6 +237,12 @@ export function LobbyScreen({ adapter, run, busy }: {
   busy: boolean;
 }) {
   const rooms = useGameStore((s) => s.rooms);
+  const [roomSearch, setRoomSearch] = useState('');
+  const query = roomSearch.trim().toLocaleLowerCase('vi');
+  const visibleRooms = query ? rooms.filter((room) =>
+    room.name.toLocaleLowerCase('vi').includes(query) ||
+    String(room.id) === query.replace(/^#/, ''),
+  ) : rooms;
   const [roomName, setRoomName] = useState('Quốc Chiến Mobile');
   const [capacity, setCapacity] = useState(4);
   const [timeout, setTimeoutSeconds] = useState(30);
@@ -302,6 +308,7 @@ export function LobbyScreen({ adapter, run, busy }: {
 
   const create = (event: FormEvent) => {
     event.preventDefault();
+    if (busy || !validPool) return;
     run(() => adapter.createRoom(roomName, capacity, timeout, disabledPacks, disabledGenerals, qaScenario?.modeSettings));
   };
 
@@ -392,6 +399,21 @@ export function LobbyScreen({ adapter, run, busy }: {
                 </div>
               </div>
 
+              <button
+                className="sg-create-btn button primary"
+                type="submit"
+                disabled={busy || !validPool}
+                aria-describedby={createDisabledReason ? 'create-room-help' : undefined}
+                title={createDisabledReason ?? 'Tạo phòng Quốc Chiến'}
+              >
+                Tạo phòng Quốc Chiến
+              </button>
+              {createDisabledReason && (
+                <p id="create-room-help" className="sg-create-disabled-hint" role="status">
+                  {createDisabledReason}
+                </p>
+              )}
+
               {/* Tactical Wooden Toggles Pool Accordion */}
               <details className="sg-pool-details pool-editor sg-create-pool" open>
                 <summary className="sg-pool-summary-line">
@@ -426,21 +448,6 @@ export function LobbyScreen({ adapter, run, busy }: {
                   <p className="notice error-notice">Không tải được danh sách tướng và bài. Hãy thử vào lại sảnh.</p>
                 )}
               </details>
-
-              <button
-                className="sg-create-btn button primary"
-                type="submit"
-                disabled={busy || !validPool}
-                aria-describedby={createDisabledReason ? 'create-room-help' : undefined}
-                title={createDisabledReason ?? 'Tạo phòng Quốc Chiến'}
-              >
-                Tạo phòng Quốc Chiến
-              </button>
-              {createDisabledReason && (
-                <p id="create-room-help" className="sg-create-disabled-hint" role="status">
-                  {createDisabledReason}
-                </p>
-              )}
             </form>
           </section>
 
@@ -466,9 +473,17 @@ export function LobbyScreen({ adapter, run, busy }: {
               </button>
             </div>
 
-            {rooms.length ? (
+            {rooms.length > 0 && (
+              <div className="sg-form-col sg-room-search">
+                <label className="sg-field-label" htmlFor="room-search">Tìm phòng</label>
+                <input id="room-search" className="sg-text-input" type="search"
+                  placeholder="Tên phòng hoặc #mã phòng" value={roomSearch}
+                  onChange={(event) => setRoomSearch(event.target.value)} />
+              </div>
+            )}
+            {visibleRooms.length ? (
               <ul className="room-list sg-room-cards-list">
-                {rooms.map((room) => (
+                {visibleRooms.map((room) => (
                   <LobbyRoomRow
                     room={room}
                     key={room.id}
@@ -480,7 +495,7 @@ export function LobbyScreen({ adapter, run, busy }: {
               </ul>
             ) : (
               <p className="sg-empty-state muted" role="status">
-                <span aria-hidden="true">◌ </span>Chưa có phòng khả dụng. Bạn có thể tạo phòng mới.
+                {rooms.length ? 'Không tìm thấy phòng phù hợp.' : 'Chưa có phòng khả dụng. Bạn có thể tạo phòng mới.'}
               </p>
             )}
           </section>

@@ -14,6 +14,7 @@ import {
   cardAudioUrlCandidates,
   equipSkillAudioUrlCandidates,
   nativeSoundPathCandidates,
+  selectNativeVoice,
   soundManager,
   SoundManager,
 } from '../src/engine/webAudioSfx';
@@ -447,9 +448,23 @@ test('card and equipment use audio plays once in either server/log arrival order
     equipment.playCardUseSound('blade', { equipType: 'weapon' });
     equipment.playNativeSoundPath('./audio/card/common/weapon');
     assert.deepEqual(played, ['/audio/card/common/weapon.mp3']);
+
+    played.length = 0;
+    equipment.playNativeSoundPath('./audio/card/common/weapon', undefined, false);
+    equipment.playNativeSoundPath('./audio/card/common/weapon', undefined, false);
+    assert.deepEqual(played, ['/audio/card/common/weapon.mp3', '/audio/card/common/weapon.mp3']);
   } finally {
     globalThis.Audio = previousAudio;
   }
+});
+
+test('native voice indexing matches FreeKill even with unnumbered and noncontiguous variants', () => {
+  const files = ['/packages/hegemony/audio/skill/example.mp3', '/packages/hegemony/audio/skill/example1.mp3', '/packages/hegemony/audio/skill/example3.mp3'];
+  assert.equal(selectNativeVoice(files, 'example'), files[1]);
+  assert.equal(selectNativeVoice(files, 'example', 0), files[0]);
+  assert.equal(selectNativeVoice(files, 'example', 3), files[2]);
+  assert.equal(selectNativeVoice(files, 'example', 2), undefined);
+  assert.equal(selectNativeVoice([files[0], files[2]], 'example'), files[0]);
 });
 
 test('native Indicate fan-out and sequential target chains are handled exactly', () => {
@@ -482,6 +497,12 @@ test('LogEvent projects Damage, PlaySound, LoseHP, and ChangeMaxHp', () => {
   assert.deepEqual(projectNativeVfx('LogEvent', { type: 'ChangeMaxHp', to: 3, num: -1 }),
     [{ kind: 'losemaxhp', targetPlayerId: 3 }]);
   assert.deepEqual(projectNativeVfx('LogEvent', { type: 'ChangeMaxHp', to: 3, num: 1 }), []);
+  assert.deepEqual(projectNativeVfx('LogEvent', { type: 'ChangeMaxHp', player: 3, num: -1 }),
+    [{ kind: 'losemaxhp', targetPlayerId: 3 }]);
+  assert.deepEqual(projectNativeVfx('LogEvent', { type: 'PlaySkillSound', name: 'wusheng', i: 2, general: 'private', deputy: 'private' }),
+    [{ kind: 'skill_sound', name: 'wusheng', index: 2 }]);
+  assert.deepEqual(projectNativeVfx('LogEvent', { type: 'Death', to: 3 }),
+    [{ kind: 'death_sound', targetPlayerId: 3 }]);
   assert.deepEqual(projectNativeVfx('LogEvent', { type: 'Damage', to: '2' }), []);
   assert.equal(parseVfxFromGameLog('#Damage:1:2:1:fire:fire_attack'), null);
   const next = reduceUiEvent(initialSnapshot, 'LogEvent', { type: 'Damage', to: -2, damageType: 'fire_damage', damageNum: 2 });

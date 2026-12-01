@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef } from 'react';
+import type { BoardPlayer } from './boardState';
 import type { NativeVfxEvent } from './nativeVfxEvents';
 import { soundManager } from '../engine/webAudioSfx';
 
@@ -49,6 +50,7 @@ export interface ImpactVfxEvent {
   kind: ImpactVfxKind;
   createdAt: number;
   damageAmount?: number;
+  damageType?: 'normal_damage' | 'fire_damage' | 'thunder_damage' | 'ice_damage';
 }
 
 export interface TargetingLine {
@@ -629,7 +631,7 @@ export function useCardVfx() {
     }
   }, [triggerAvatarReaction]);
 
-  const processNativeEvents = useCallback((events: NativeVfxEvent[]) => {
+  const processNativeEvents = useCallback((events: NativeVfxEvent[], players: Record<number, BoardPlayer>, getSkillExtension?: (name: string) => string, playSounds = true) => {
     for (const event of events) {
       if (event.sequence <= lastNativeSequence.current) continue;
       lastNativeSequence.current = event.sequence;
@@ -642,18 +644,25 @@ export function useCardVfx() {
         triggerCombatImpact({ targetPlayerId: event.targetPlayerId,
           kind: event.damageType === 'fire_damage' ? 'fire_slash'
             : event.damageType === 'thunder_damage' ? 'thunder_slash' : 'slash',
-          damageAmount: event.damageNum });
+          damageAmount: event.damageNum, damageType: event.damageType });
         triggerAvatarReaction(event.targetPlayerId, 'hit-shake');
         triggerDamagePop(event.targetPlayerId, event.damageNum, event.sequence);
       } else if (event.kind === 'sound') {
-        soundManager.playNativeSoundPath(event.path);
+        if (playSounds) soundManager.playNativeSoundPath(event.path);
+      } else if (event.kind === 'skill_sound' && playSounds) {
+        let extension: string | undefined;
+        try { extension = getSkillExtension?.(event.name); } catch { /* Registry may be unavailable during recovery. */ }
+        soundManager.playNamedVoice('skill', event.name, extension, event.index);
+      } else if (event.kind === 'death_sound' && playSounds) {
+        const player = players[event.targetPlayerId];
+        if (player?.general) soundManager.playNamedVoice('death', player.general, player.generalExtension ?? undefined);
       } else if (event.kind === 'losehp') {
-        soundManager.playLoseHpSound();
+        if (playSounds) soundManager.playLoseHpSound();
         if (event.targetPlayerId) {
           triggerAvatarReaction(event.targetPlayerId, 'hit-shake');
         }
       } else if (event.kind === 'losemaxhp') {
-        soundManager.playLoseMaxHpSound();
+        if (playSounds) soundManager.playLoseMaxHpSound();
         if (event.targetPlayerId) {
           triggerAvatarReaction(event.targetPlayerId, 'hit-shake');
         }

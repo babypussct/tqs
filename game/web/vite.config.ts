@@ -4,6 +4,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import path from 'node:path';
 import fs from 'node:fs';
 import { zipSync } from 'fflate';
+import { collectNativeAudio } from './scripts/native-audio-assets';
 import { BASELINE_PACKAGE_NAMES, loadUpstreamFiles, resolveUpstreamRoot } from './scripts/upstream-packages';
 
 const runtimeRoot = path.resolve(__dirname, '../../runtime');
@@ -73,6 +74,25 @@ function collectRuntimeMediaAssetPaths(): string[] {
 }
 
 const runtimeMediaAssetPaths = collectRuntimeMediaAssetPaths();
+let nativeAudio: Map<string, Buffer> | undefined;
+function getNativeAudio() {
+  return nativeAudio ??= collectNativeAudio(upstreamRoot);
+}
+function audioCatalog(assets: Map<string, Buffer>) {
+  const files = new Set([...assets.keys(), ...runtimeMediaAssetPaths.filter(file => file.endsWith('.mp3'))]);
+  const publicRoot = path.resolve(__dirname, 'public');
+  const walk = (directory: string) => {
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      const file = path.join(directory, entry.name);
+      if (entry.isDirectory()) walk(file);
+      else if (entry.isFile() && file.endsWith('.mp3')) {
+        files.add(path.relative(publicRoot, file).split(path.sep).join('/'));
+      }
+    }
+  };
+  walk(publicRoot);
+  return JSON.stringify([...files].sort().map(file => '/' + file));
+}
 
 type CatalogCard = {
   name?: unknown;
@@ -131,6 +151,11 @@ const servePackagesPlugin: Plugin = {
           return;
         }
       }
+      if (req.url?.split('?')[0] === '/audio-catalog.json') {
+        res.setHeader('Content-Type', 'application/json');
+        res.end(audioCatalog(getNativeAudio()));
+        return;
+      }
       if (req.url && req.url.startsWith('/packages/')) {
         const encodedPath = req.url.slice(1).split('?')[0];
         let relativePath: string;
@@ -140,6 +165,14 @@ const servePackagesPlugin: Plugin = {
           res.statusCode = 400;
           res.end('Invalid asset path');
           return;
+        }
+        if (/^packages\/[A-Za-z0-9_-]+\/audio\/[A-Za-z0-9_/-]+\.mp3$/.test(relativePath)) {
+          const original = getNativeAudio().get(relativePath);
+          if (original) {
+            res.setHeader('Content-Type', 'audio/mpeg');
+            res.end(original);
+            return;
+          }
         }
         const filePath = path.resolve(runtimeRoot, relativePath);
         const relativeToRuntime = path.relative(runtimeRoot, filePath);
@@ -158,7 +191,11 @@ const servePackagesPlugin: Plugin = {
     });
   },
   generateBundle() {
-    const mediaPaths = [...new Set([...nativeCardAssetPaths, ...runtimeMediaAssetPaths])];
+    const originalAudio = getNativeAudio();
+    for (const [fileName, source] of originalAudio) this.emitFile({ type: 'asset', fileName, source });
+    this.emitFile({ type: 'asset', fileName: 'audio-catalog.json', source: audioCatalog(originalAudio) });
+    const mediaPaths = [...new Set([...nativeCardAssetPaths, ...runtimeMediaAssetPaths])]
+      .filter(file => !originalAudio.has(file));
     for (const relativePath of mediaPaths) {
       const filePath = path.resolve(runtimeRoot, relativePath);
       if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {

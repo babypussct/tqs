@@ -3,8 +3,7 @@
  *
  * Integrates authentic upstream FreeKill audio assets (damage impacts, card play voices,
  * equipment equip sounds, wine drinking SFX, iron chain sounds) while preserving
- * a 100% resilient Web Audio API synthesizer fallback mechanism when external audio
- * files are unavailable, muted, or running in headless testing environments.
+ * optional synthesized effects when external audio files are unavailable.
  */
 
 export type SfxName =
@@ -183,12 +182,125 @@ export function nativeSoundPathCandidates(rawPath: string): string[] {
   return candidates;
 }
 
+/** Match QmlBackend::playSound: index -1 samples contiguous clips from 1. */
+export function selectNativeVoice(files: readonly string[], stem: string, index = -1): string | undefined {
+  const find = (suffix: string) => files.find(file => file.endsWith(`/${stem}${suffix}.mp3`));
+  if (index !== -1) return find(index === 0 ? '' : String(index));
+  const numbered: string[] = [];
+  for (let i = 1; ; i++) {
+    const file = find(String(i));
+    if (!file) break;
+    numbered.push(file);
+  }
+  return numbered.length ? numbered[Math.floor(Math.random() * numbered.length)] : find('');
+}
+
 export class SoundManager {
   private ctx: AudioContext | null = null;
   private enabled = true;
   private useNativeAudio = true;
   private customAudioMap: Partial<Record<SfxName, string>> = {};
   private recentSoundTimes = new Map<string, number>();
+  private buffers = new Map<string, Promise<AudioBuffer>>();
+  private activeSources = new Set<AudioBufferSourceNode>();
+  private pendingResume: Promise<void> | null = null;
+  private catalog: Promise<string[]> | null = null;
+
+  /** Safari installed PWAs require resume() inside a real user gesture. */
+  public installUnlock(): () => void {
+    void this.loadCatalog().catch(() => {});
+    const unlock = (event: Event) => {
+      if (!event.isTrusted || !this.enabled || document.hidden) return;
+      const ctx = this.getContext();
+      if (ctx && ctx.state !== 'running') this.resumeContext(ctx, true);
+    };
+    const stop = () => {
+      for (const source of this.activeSources) {
+        try { source.stop(); } catch { /* already finished */ }
+      }
+    };
+    const restore = () => {
+      if (document.hidden) stop();
+      else if (this.ctx && this.enabled) this.resumeContext(this.ctx);
+    };
+    const gestures = ['pointerup', 'touchend', 'keydown', 'click'];
+    for (const name of gestures) document.addEventListener(name, unlock, true);
+    document.addEventListener('visibilitychange', restore);
+    window.addEventListener('pageshow', restore);
+    window.addEventListener('pagehide', stop);
+    return () => {
+      for (const name of gestures) document.removeEventListener(name, unlock, true);
+      document.removeEventListener('visibilitychange', restore);
+      window.removeEventListener('pageshow', restore);
+      window.removeEventListener('pagehide', stop);
+    };
+  }
+
+  private resumeContext(ctx: AudioContext, trusted = false) {
+    if (ctx.state === 'running' || ctx.state === 'closed' || (this.pendingResume && !trusted)) return;
+    const attempt = ctx.resume();
+    this.pendingResume = attempt;
+    void attempt.catch(() => {}).finally(() => {
+      if (this.pendingResume === attempt) this.pendingResume = null;
+    });
+  }
+
+  private loadCatalog(): Promise<string[]> {
+    if (!this.catalog) {
+      const loading = fetch('/audio-catalog.json').then(async response => {
+        if (!response.ok) throw new Error('Audio catalog unavailable');
+        const files: unknown = await response.json();
+        if (!Array.isArray(files) || !files.every(file => typeof file === 'string' && /^\/(?:packages\/[A-Za-z0-9_-]+\/)?audio\/[A-Za-z0-9_/-]+\.mp3$/.test(file))) {
+          throw new Error('Invalid audio catalog');
+        }
+        return files as string[];
+      });
+      this.catalog = loading;
+      void loading.catch(() => { if (this.catalog === loading) this.catalog = null; });
+    }
+    return this.catalog;
+  }
+
+  public playNamedVoice(kind: 'skill' | 'death', name: string, extension?: string, index = -1) {
+    const stem = safeAudioPart(name);
+    const owner = safeAudioPart(extension);
+    if (!stem || !this.enabled || !this.useNativeAudio) return;
+    const createdAt = Date.now();
+    void this.loadCatalog().then(files => {
+      if (Date.now() - createdAt > 1000 || document.hidden) return;
+      const matches = files.filter(file => {
+        const parts = file.split('/');
+        if (parts.length !== 6 || parts[1] !== 'packages' || parts[3] !== 'audio' || parts[4] !== kind) return false;
+        if (owner && parts[2] !== owner) return false;
+        const base = parts[5].slice(0, -4);
+        return base === stem || (base.startsWith(stem) && /^\d+$/.test(base.slice(stem.length)));
+      });
+      if (!owner && new Set(matches.map(file => file.split('/')[2])).size !== 1) return;
+      const selected = selectNativeVoice(matches, stem, index);
+      if (selected) this.playAudioCandidates([selected]);
+    }).catch(() => {});
+  }
+
+  private loadBuffer(ctx: AudioContext, url: string): Promise<AudioBuffer> {
+    const cached = this.buffers.get(url);
+    if (cached) {
+      this.buffers.delete(url);
+      this.buffers.set(url, cached);
+      return cached;
+    }
+    const loading = fetch(url).then(response => {
+      if (!response.ok || response.headers.get('content-type')?.includes('text/html')) {
+        throw new Error('Audio asset unavailable');
+      }
+      return response.arrayBuffer();
+    }).then(bytes => ctx.decodeAudioData(bytes));
+    this.buffers.set(url, loading);
+    if (this.buffers.size > 64) this.buffers.delete(this.buffers.keys().next().value!);
+    void loading.catch(() => {
+      if (this.buffers.get(url) === loading) this.buffers.delete(url);
+    });
+    return loading;
+  }
 
   constructor() {
     this.registerDefaultNativeAudio();
@@ -211,6 +323,8 @@ export class SoundManager {
    * Automatically maps authentic FreeKill upstream audio assets from public directory.
    */
   private registerDefaultNativeAudio() {
+    this.registerCustomAudio('draw', '/audio/system/draw.mp3');
+    this.registerCustomAudio('fly', '/audio/system/fly1.mp3');
     this.registerCustomAudio('chain', '/audio/system/chain.mp3');
     this.registerCustomAudio('slash', '/audio/system/normal_damage.mp3');
     this.registerCustomAudio('fire_slash', '/audio/system/fire_damage.mp3');
@@ -232,16 +346,14 @@ export class SoundManager {
     const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return null;
 
-    if (!this.ctx) {
+    if (!this.ctx || this.ctx.state === 'closed') {
       try {
+        this.buffers.clear();
+        this.pendingResume = null;
         this.ctx = new AudioCtx();
       } catch {
         return null;
       }
-    }
-
-    if (this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
     }
 
     return this.ctx;
@@ -249,6 +361,11 @@ export class SoundManager {
 
   public setEnabled(enable: boolean) {
     this.enabled = enable;
+    if (!enable) {
+      for (const source of this.activeSources) {
+        try { source.stop(); } catch { /* already finished */ }
+      }
+    }
   }
 
   public isEnabled(): boolean {
@@ -285,27 +402,18 @@ export class SoundManager {
     else this.customAudioMap = {};
   }
 
-  /**
-   * Tries to play a registered custom audio file. Returns true if played, false if fallback is needed.
-   */
-  public tryPlayCustomAudio(name: SfxName): boolean {
+  /** Schedule a custom clip; missing media can fall back asynchronously. */
+  public tryPlayCustomAudio(name: SfxName, onMissing?: () => void): boolean {
     if (!this.enabled) return true;
     if (!this.useNativeAudio) return false;
     const url = this.customAudioMap[name];
-    if (!url || typeof Audio === 'undefined') return false;
-    try {
-      const audio = new Audio(url);
-      audio.play().catch(() => {});
-      return true;
-    } catch {
-      return false;
-    }
+    return url ? this.playAudioCandidates([url], onMissing) : false;
   }
 
-  /** Try native URLs in order and invoke the resilient fallback only after all fail. */
+  /** Try each source once. An autoplay denial is not a missing asset. */
   private playAudioCandidates(urls: string[], onMissing?: () => void): boolean {
-    if (!this.enabled) return true;
-    if (!this.useNativeAudio || typeof Audio === 'undefined') {
+    if (!this.enabled || (typeof document !== 'undefined' && document.hidden)) return true;
+    if (!this.useNativeAudio) {
       onMissing?.();
       return false;
     }
@@ -314,37 +422,59 @@ export class SoundManager {
       onMissing?.();
       return false;
     }
+    const ctx = this.getContext();
+    const createdAt = Date.now();
+    const current = () => this.enabled && Date.now() - createdAt < 3000 &&
+      (typeof document === 'undefined' || !document.hidden);
+    if (ctx) {
+      // Once unlocked, decoded source clips can play on server notifications
+      // without needing a new HTML media element/user activation each time.
+      void (async () => {
+        if (ctx.state !== 'running' && this.pendingResume) {
+          await Promise.race([this.pendingResume.catch(() => {}), new Promise<void>(resolve => setTimeout(resolve, 1000))]);
+        }
+        for (const url of candidates) {
+          if (!current() || ctx.state !== 'running') return;
+          let buffer: AudioBuffer;
+          try { buffer = await this.loadBuffer(ctx, url); } catch { continue; }
+          if (!current() || ctx.state !== 'running') return;
+          const source = ctx.createBufferSource();
+          source.buffer = buffer;
+          source.connect(ctx.destination);
+          this.activeSources.add(source);
+          source.onended = () => { this.activeSources.delete(source); source.disconnect(); };
+          source.start();
+          return;
+        }
+        if (current()) onMissing?.();
+      })().catch(() => {});
+      return true;
+    }
+    if (typeof Audio === 'undefined') {
+      onMissing?.();
+      return false;
+    }
 
     let index = 0;
-    let settled = false;
     const tryNext = () => {
-      if (settled) return;
+      if (!current()) return;
       const url = candidates[index++];
-      if (!url) {
+      if (!url) { onMissing?.(); return; }
+      let settled = false;
+      const next = (error?: unknown) => {
+        if (settled) return;
         settled = true;
-        onMissing?.();
-        return;
-      }
-      let audio: HTMLAudioElement;
-      try {
-        audio = new Audio(url);
-        const next = () => {
-          if (settled) return;
-          tryNext();
-        };
-        audio.onerror = next;
-        const playResult = audio.play();
-        if (playResult && typeof playResult.then === 'function') {
-          playResult.then(() => {
-            settled = true;
-          }).catch(next);
-        } else {
-          // Test doubles and older WebViews may not return the play Promise.
-          settled = true;
-        }
-      } catch {
+        if (error instanceof Error && error.name === 'NotAllowedError') return;
         tryNext();
-      }
+      };
+      try {
+        const audio = new Audio(url);
+        audio.onerror = () => next();
+        const playback = audio.play();
+        if (playback && typeof playback.then === 'function') {
+          playback.then(() => { settled = true; }).catch(next);
+        } else settled = true;
+      } catch (error) { next(error); }
     };
     tryNext();
     return true;
@@ -385,14 +515,14 @@ export class SoundManager {
    * ./audio/card/common/weapon, ./packages/hegemony/audio/card/male/known_both,
    * ./packages/standard_cards/audio/card/axe).
    */
-  public playNativeSoundPath(rawPath: string, onMissing?: () => void): boolean {
+  public playNativeSoundPath(rawPath: string, onMissing?: () => void, deduplicate = true): boolean {
     const trimmed = (rawPath || '').trim().replace(/^\.?\//, '').replace(/\.mp3$/i, '');
     const cardMatch = trimmed.match(/audio\/card\/(male|female)\/([A-Za-z0-9_-]+)$/);
-    if (cardMatch) {
+    if (deduplicate && cardMatch) {
       if (this.shouldSuppressDuplicate(`card:${cardMatch[2]}`, 300)) return true;
     }
     const equipMatch = trimmed.match(/audio\/card\/common\/(weapon|armor|horse)$/);
-    if (equipMatch) {
+    if (deduplicate && equipMatch) {
       if (this.shouldSuppressDuplicate(`equip:${equipMatch[1]}`, 300)) return true;
     }
     const candidates = nativeSoundPathCandidates(rawPath);
@@ -411,7 +541,6 @@ export class SoundManager {
    * Plays recast sound (iron_chain, known_both, fight_together, part_ways).
    */
   public playRecastSound(): boolean {
-    if (this.tryPlayCustomAudio('recast')) return true;
     return this.playNativeSoundPath('/audio/system/recast.mp3', () => this.playCardPlaySound());
   }
 
@@ -420,37 +549,24 @@ export class SoundManager {
    */
   public playDamageSound(damageType = 'normal_damage', damageNum = 1) {
     if (!this.enabled) return;
-    const sfxKey: SfxName = damageType.includes('thunder')
-      ? 'thunder_damage'
-      : damageType.includes('fire')
-      ? 'fire_damage'
-      : damageType.includes('ice')
-      ? 'ice_damage'
-      : 'damage';
-
-    if (this.useNativeAudio && typeof Audio !== 'undefined') {
-      const suffix = damageNum > 1 ? '2' : '';
-      const candidates = [
-        `/audio/system/${damageType}${suffix}.mp3`,
-        ...(damageType.includes('ice') ? [`/audio/system/normal_damage${suffix}.mp3`] : []),
-      ];
-      this.playAudioCandidates(candidates, () => {
-        if (this.tryPlayCustomAudio(sfxKey)) return;
-        this.playSlashSound(damageType.includes('thunder') ? 'thunder' : damageType.includes('fire') ? 'fire' : 'normal');
-      });
-      return;
-    }
-
-    if (this.tryPlayCustomAudio(sfxKey)) return;
-    this.playSlashSound(damageType.includes('thunder') ? 'thunder' : damageType.includes('fire') ? 'fire' : 'normal');
+    const type = damageType.includes('thunder') ? 'thunder' : damageType.includes('fire') ? 'fire' : 'normal';
+    const source = damageType === 'ice_damage' ? damageType : `${type}_damage`;
+    const suffix = damageNum > 1 ? '2' : '';
+    const candidates = [`/audio/system/${source}${suffix}.mp3`, `/audio/system/${source}.mp3`];
+    if (source === 'ice_damage') candidates.push(`/audio/system/normal_damage${suffix}.mp3`);
+    this.playAudioCandidates(candidates, () => this.synthesizeSlashSound(type));
   }
 
   /** Tiếng lướt bài / rút bài nhẹ nhàng (Card swish/draw) */
   public playCardPlaySound() {
-    if (this.tryPlayCustomAudio('card_play')) return;
+    if (this.tryPlayCustomAudio('card_play', () => this.synthesizeCardPlaySound())) return;
+    this.synthesizeCardPlaySound();
+  }
+
+  private synthesizeCardPlaySound() {
 
     const ctx = this.getContext();
-    if (!ctx) return;
+    if (!ctx || ctx.state !== 'running') return;
     const now = ctx.currentTime;
 
     const osc = ctx.createOscillator();
@@ -476,43 +592,46 @@ export class SoundManager {
   }
 
   public playFlySound() {
-    if (this.tryPlayCustomAudio('fly')) return;
+    if (this.tryPlayCustomAudio('fly', () => this.playCardPlaySound())) return;
     this.playCardPlaySound();
   }
 
   public playDrawSound() {
-    if (this.tryPlayCustomAudio('draw')) return;
+    if (this.tryPlayCustomAudio('draw', () => this.playCardPlaySound())) return;
     this.playCardPlaySound();
   }
 
   public playChainSound() {
-    if (this.tryPlayCustomAudio('chain')) return;
+    if (this.tryPlayCustomAudio('chain', () => this.playSlashSound('normal'))) return;
     this.playNativeSoundPath('/audio/system/chain.mp3', () => this.playSlashSound('normal'));
   }
 
   public playEquipSound(subType: 'weapon' | 'armor' | 'horse') {
     if (this.shouldSuppressDuplicate(`equip:${subType}`, 300)) return;
-    if (this.tryPlayCustomAudio(subType)) return;
+    if (this.tryPlayCustomAudio(subType, () => this.playCardPlaySound())) return;
     this.playAudioCandidates([`/audio/card/common/${subType}.mp3`], () => this.playCardPlaySound());
   }
 
   public playLoseHpSound() {
-    if (this.tryPlayCustomAudio('losehp')) return;
+    if (this.tryPlayCustomAudio('losehp', () => this.playSlashSound('normal'))) return;
     this.playNativeSoundPath('/audio/system/losehp.mp3', () => this.playSlashSound('normal'));
   }
 
   public playLoseMaxHpSound() {
-    if (this.tryPlayCustomAudio('losemaxhp')) return;
+    if (this.tryPlayCustomAudio('losemaxhp', () => this.playLoseHpSound())) return;
     this.playNativeSoundPath('/audio/system/losemaxhp.mp3', () => this.playLoseHpSound());
   }
 
   /** Tiếng vung đao / chém trúng kim loại (Slash attack impact) */
   public playSlashSound(type: 'normal' | 'fire' | 'thunder' = 'normal') {
     const sfxKey: SfxName = type === 'fire' ? 'fire_slash' : type === 'thunder' ? 'thunder_slash' : 'slash';
-    if (this.tryPlayCustomAudio(sfxKey)) return;
+    if (this.tryPlayCustomAudio(sfxKey, () => this.synthesizeSlashSound(type))) return;
+    this.synthesizeSlashSound(type);
+  }
 
+  private synthesizeSlashSound(type: 'normal' | 'fire' | 'thunder') {
     const ctx = this.getContext();
-    if (!ctx) return;
+    if (!ctx || ctx.state !== 'running') return;
     const now = ctx.currentTime;
 
     // Noise buffer for sword cut whoosh
@@ -563,10 +682,14 @@ export class SoundManager {
     if (gender) {
       this.playCardVoice('jink', gender);
     }
-    if (this.tryPlayCustomAudio('jink')) return;
+    if (this.tryPlayCustomAudio('jink', () => this.synthesizeJinkSound())) return;
+    this.synthesizeJinkSound();
+  }
+
+  private synthesizeJinkSound() {
 
     const ctx = this.getContext();
-    if (!ctx) return;
+    if (!ctx || ctx.state !== 'running') return;
     const now = ctx.currentTime;
 
     const osc = ctx.createOscillator();
@@ -592,10 +715,14 @@ export class SoundManager {
     if (gender) {
       this.playCardVoice('peach', gender);
     }
-    if (this.tryPlayCustomAudio('peach')) return;
+    if (this.tryPlayCustomAudio('peach', () => this.synthesizePeachSound())) return;
+    this.synthesizePeachSound();
+  }
+
+  private synthesizePeachSound() {
 
     const ctx = this.getContext();
-    if (!ctx) return;
+    if (!ctx || ctx.state !== 'running') return;
     const now = ctx.currentTime;
 
     const notes = [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6 arpeggio
@@ -623,10 +750,14 @@ export class SoundManager {
     if (gender) {
       this.playCardVoice('analeptic', gender);
     }
-    if (this.tryPlayCustomAudio('analeptic')) return;
+    if (this.tryPlayCustomAudio('analeptic', () => this.synthesizeAnalepticSound())) return;
+    this.synthesizeAnalepticSound();
+  }
+
+  private synthesizeAnalepticSound() {
 
     const ctx = this.getContext();
-    if (!ctx) return;
+    if (!ctx || ctx.state !== 'running') return;
     const now = ctx.currentTime;
 
     const osc = ctx.createOscillator();
@@ -656,10 +787,14 @@ export class SoundManager {
     if (gender) {
       this.playCardVoice('thunder__slash', gender);
     }
-    if (this.tryPlayCustomAudio('thunder_slash')) return;
+    if (this.tryPlayCustomAudio('thunder_slash', () => this.synthesizeThunderSound())) return;
+    this.synthesizeThunderSound();
+  }
+
+  private synthesizeThunderSound() {
 
     const ctx = this.getContext();
-    if (!ctx) return;
+    if (!ctx || ctx.state !== 'running') return;
     const now = ctx.currentTime;
 
     const bufferSize = ctx.sampleRate * 0.45;
@@ -693,10 +828,14 @@ export class SoundManager {
     if (gender) {
       this.playCardVoice('nullification', gender);
     }
-    if (this.tryPlayCustomAudio('nullification')) return;
+    if (this.tryPlayCustomAudio('nullification', () => this.synthesizeNullifySound())) return;
+    this.synthesizeNullifySound();
+  }
+
+  private synthesizeNullifySound() {
 
     const ctx = this.getContext();
-    if (!ctx) return;
+    if (!ctx || ctx.state !== 'running') return;
     const now = ctx.currentTime;
 
     const osc = ctx.createOscillator();

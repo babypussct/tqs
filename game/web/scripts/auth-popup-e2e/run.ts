@@ -21,7 +21,7 @@ try {
   if (!baseURL) throw new Error('Missing Vite URL');
   const browser = await chromium.launch({ executablePath: chrome, headless: true });
   try {
-    const page = await browser.newPage({ baseURL, viewport: { width: 390, height: 844 } });
+    const page = await browser.newPage({ baseURL, viewport: { width: 320, height: 568 }, hasTouch: true });
     await page.addInitScript(() => {
       const state = window as Window & {
         __authPopupProbe?: { active: boolean; url: string };
@@ -37,11 +37,49 @@ try {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto('/auth-e2e.html');
+    const guide = page.getByRole('button', { name: 'Binh Thư Tân Thủ' });
+    await guide.tap();
+    await page.getByRole('dialog', { name: 'Binh Thư Tân Thủ' }).waitFor();
+    await page.keyboard.press('Escape');
+    assert.equal(await page.getByRole('dialog').count(), 0);
+    assert.equal(await guide.evaluate((element) => document.activeElement === element), true);
+    await page.getByRole('button', { name: 'Quân Sư Hỗ Trợ' }).tap();
+    await page.getByRole('dialog', { name: 'Quân Sư Hỗ Trợ' }).getByRole('button', { name: 'Đóng' }).tap();
+    await page.getByRole('button', { name: 'Cần hỗ trợ lệnh bài truy cập?' }).focus();
+    await page.keyboard.press('Space');
+    await page.getByRole('dialog', { name: 'Lệnh Bài Chiến Trường' })
+      .getByRole('button', { name: 'Gặp Quân Sư Hỗ Trợ' }).tap();
+    await page.getByRole('dialog', { name: 'Quân Sư Hỗ Trợ' }).getByRole('button', { name: 'Đóng' }).tap();
+    const audioEnabled = () => page.evaluate(async () => {
+      const source = '/src/engine/webAudioSfx.ts';
+      return (await import(source)).soundManager.isEnabled();
+    });
+    await page.getByRole('button', { name: 'Tắt hiệu ứng âm thanh' }).tap();
+    assert.equal(await audioEnabled(), false);
+    await page.getByRole('button', { name: 'Bật hiệu ứng âm thanh' }).tap();
+    assert.equal(await audioEnabled(), true);
+    await page.getByRole('button', { name: 'Đổi Võ Tướng' }).tap();
+    await page.getByRole('img', { name: 'Thần · Triệu Vân' }).waitFor();
+    const help = page.getByText('Chơi mượt hơn từ Màn hình chính', { exact: true });
+    await help.tap();
+    await page.getByText('Android (Chrome):', { exact: true }).waitFor();
+    await help.tap();
+    assert.equal(await page.getByText('Android (Chrome):', { exact: true }).isVisible(), false);
+    console.log('PASS Login controls: guide, support, access, sound engine, hero and install help at 320×568');
     const button = page.getByRole('button', { name: 'Tiếp tục với Google' });
     await button.waitFor({ timeout: 15_000 });
     await assert.doesNotReject(() => button.waitFor({ state: 'visible' }));
     await page.waitForFunction(() => !(document.querySelector('.sg-btn-hero') as HTMLButtonElement)?.disabled);
-    await button.click();
+    await page.evaluate(() => {
+      document.scrollingElement?.scrollTo(0, 0);
+      document.querySelector('.shell')?.scrollTo(0, 0);
+      document.querySelector('.sg-login-canvas')?.scrollTo(0, 0);
+    });
+    const primary = await button.boundingBox();
+    const footer = await page.locator('.tqs-status-footer').boundingBox();
+    assert.ok(primary && footer && primary.y >= 0 && primary.y + primary.height <= footer.y,
+      'The primary login button must fit above the fixed footer on a short phone');
+    await button.tap();
     await page.waitForFunction(() => !!(window as any).__authPopupProbe, null, { timeout: 15_000 });
     const probe = await page.evaluate(() => (window as any).__authPopupProbe as {
       active: boolean; url: string;
@@ -50,6 +88,16 @@ try {
     assert.match(probe.url, /\/__\/auth\/handler/);
     await page.getByRole('alert').getByText('Không mở được cửa sổ đăng nhập Google.', { exact: false })
       .waitFor({ timeout: 15_000 });
+    await page.evaluate(async () => {
+      const source = '/src/store/gameStore.ts';
+      (await import(source)).useGameStore.getState().update({ phase: 'boot', error: 'Lỗi kiểm thử tải dữ liệu' });
+    });
+    await page.getByRole('button', { name: 'Tắt hiệu ứng âm thanh' }).tap();
+    assert.equal(await audioEnabled(), false);
+    await page.getByRole('button', { name: 'Thử lại', exact: true }).tap();
+    await page.getByRole('button', { name: 'Bật hiệu ứng âm thanh' }).tap();
+    assert.equal(await audioEnabled(), true);
+    console.log('PASS Boot retry returns to login and the effect-sound setting carries across screens');
     assert.deepEqual(errors, []);
     console.log('PASS Google OAuth popup: synchronous user activation, blocked-popup guidance, no real account');
 

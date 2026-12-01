@@ -9,6 +9,7 @@ export interface CardVfxOverlayProps {
   boardContainerRef: React.RefObject<HTMLElement | null>;
   flyingCards: FlyingCardEvent[];
   impacts: ImpactVfxEvent[];
+  playSounds?: boolean;
   onFlyingCardDone: (id: string) => void;
   onImpactDone: (id: string) => void;
 }
@@ -17,6 +18,7 @@ export default function CardVfxOverlay({
   boardContainerRef,
   flyingCards,
   impacts,
+  playSounds = true,
   onFlyingCardDone,
   onImpactDone,
 }: CardVfxOverlayProps) {
@@ -115,10 +117,11 @@ export default function CardVfxOverlay({
       const next = Object.fromEntries(Object.entries(current).filter(([id]) => activeIds.has(id)));
       return Object.keys(next).length === Object.keys(current).length ? current : next;
     });
-  }, [flyingCards]);
+  }, [flyingCards, playSounds]);
 
   // Âm thanh khi có FlyingCard xuất hiện
   useEffect(() => {
+    if (!playSounds) return;
     for (const card of flyingCards) {
       if (playedCardIds.current.has(card.id)) continue;
       playedCardIds.current.add(card.id);
@@ -129,22 +132,19 @@ export default function CardVfxOverlay({
         equipType: getCardEquipAudioType(card.cardName),
       });
     }
-  }, [flyingCards]);
+  }, [flyingCards, playSounds]);
 
   // Âm thanh khi có Impact xuất hiện
   useEffect(() => {
+    if (!playSounds) return;
     for (const imp of impacts) {
       if (playedImpactIds.current.has(imp.id)) continue;
       playedImpactIds.current.add(imp.id);
-      if (imp.kind === 'slash') soundManager.playDamageSound('normal_damage', imp.damageAmount || 1);
+      if (imp.kind === 'slash') soundManager.playDamageSound(imp.damageType ?? 'normal_damage', imp.damageAmount || 1);
       else if (imp.kind === 'fire_slash') soundManager.playDamageSound('fire_damage', imp.damageAmount || 1);
       else if (imp.kind === 'thunder_slash' || imp.kind === 'lightning') soundManager.playDamageSound('thunder_damage', imp.damageAmount || 1);
-      else if (imp.kind === 'jink') soundManager.playJinkSound();
-      else if (imp.kind === 'peach') soundManager.playPeachSound();
-      else if (imp.kind === 'analeptic') soundManager.playAnalepticSound();
-      else if (imp.kind === 'nullification') soundManager.playNullifySound();
     }
-  }, [impacts]);
+  }, [impacts, playSounds]);
 
   return (
     <div

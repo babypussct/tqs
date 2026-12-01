@@ -4,6 +4,8 @@ export type NativeVfxPayload =
   | { kind: 'damage'; targetPlayerId: number; damageType: 'normal_damage' | 'fire_damage' | 'thunder_damage' | 'ice_damage'; damageNum: number }
   | { kind: 'invoke_skill'; playerId: number; skill: string; isUlt?: boolean }
   | { kind: 'sound'; path: string }
+  | { kind: 'skill_sound'; name: string; index: number }
+  | { kind: 'death_sound'; targetPlayerId: number }
   | { kind: 'losehp'; targetPlayerId?: number }
   | { kind: 'losemaxhp'; targetPlayerId?: number };
 export type NativeVfxEvent = NativeVfxPayload & { sequence: number; createdAt: number };
@@ -47,11 +49,18 @@ export function projectNativeVfx(command: string, data: unknown): NativeVfxPaylo
     if (event.type === 'PlaySound' && typeof event.name === 'string' && event.name.length > 0 && event.name.length <= 160 && !event.name.includes('..')) {
       return [{ kind: 'sound', path: event.name }];
     }
+    if (event.type === 'PlaySkillSound' && typeof event.name === 'string' && /^[A-Za-z0-9_-]{1,160}$/.test(event.name)) {
+      const index = typeof event.i === 'number' && Number.isSafeInteger(event.i) ? event.i : -1;
+      return [{ kind: 'skill_sound', name: event.name, index }];
+    }
+    if (event.type === 'Death' && validPlayerId(event.to)) {
+      return [{ kind: 'death_sound', targetPlayerId: event.to }];
+    }
     if (event.type === 'LoseHP') {
       return [{ kind: 'losehp', targetPlayerId: validPlayerId(event.to) ? event.to : undefined }];
     }
     if (event.type === 'ChangeMaxHp' && typeof event.num === 'number' && event.num < 0) {
-      return [{ kind: 'losemaxhp', targetPlayerId: validPlayerId(event.to) ? event.to : undefined }];
+      return [{ kind: 'losemaxhp', targetPlayerId: validPlayerId(event.player) ? event.player : validPlayerId(event.to) ? event.to : undefined }];
     }
   }
   return [];

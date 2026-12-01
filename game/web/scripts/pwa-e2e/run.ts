@@ -41,6 +41,10 @@ for(const file of files){
 assert.equal(digest.digest('hex'),build.buildId,'embedded ID matches normalized full dist hash');
 const workerFiles=JSON.parse(/const FILES=(.*);/.exec(originalWorker)![1]) as {url:string;sha256:string}[];
 for(const file of workerFiles)assert.equal(createHash('sha256').update(fs.readFileSync(path.join(web,'dist',file.url))).digest('hex'),file.sha256);
+const audioCatalog=JSON.parse(fs.readFileSync(path.join(web,'dist/audio-catalog.json'),'utf8')) as string[];
+assert.deepEqual([...audioCatalog].sort(),workerFiles.filter(file=>file.url.endsWith('.mp3')).map(file=>file.url).sort());
+assert.ok(audioCatalog.every(file=>/^\/(?:packages\/[A-Za-z0-9_-]+\/)?audio\/[A-Za-z0-9_/-]+\.mp3$/.test(file)));
+assert.ok(workerFiles.some(file=>file.url==='/audio-catalog.json'));
 assert.ok(files.some(file=>file.endsWith('.js') && fs.readFileSync(file,'utf8').includes(build.buildId)));
 assert.ok(!workerFiles.some(file=>file.url==='/version.json'));
 assert.ok(!files.some(file=>file.endsWith('.tqs-build-stamp.json')));
@@ -145,9 +149,63 @@ try {
  await page.getByText('Bạn đang ngoại tuyến. Kết nối mạng để đăng nhập hoặc tiếp tục ván.',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Thử lại',exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>fetch('/gateway/private-cache-test').then(()=>true,()=>false)),false,'private gateway response must not survive offline');
+ // Exercise the installed service worker offline, including Safari-style byte ranges.
+ const audioEvidence=await page.evaluate(async()=>{
+   const catalog: string[]=await fetch('/audio-catalog.json').then(response=>response.json());
+   const url='/audio/system/bgm.mp3';
+   const fullResponse=await fetch(url);
+   const full=new Uint8Array(await fullResponse.arrayBuffer());
+   const ranges=[];
+   for(const [range,start,end] of [['bytes=0-63',0,63],['bytes=-64',full.length-64,full.length-1],['bytes=64-',64,full.length-1]] as const){
+     const response=await fetch(url,{headers:{Range:range}});
+     const bytes=new Uint8Array(await response.arrayBuffer());
+     ranges.push({status:response.status,contentRange:response.headers.get('Content-Range'),
+       expected:`bytes ${start}-${end}/${full.length}`,matches:bytes.length===end-start+1 && bytes.every((byte,index)=>byte===full[start+index])});
+   }
+   const invalid=await fetch(url,{headers:{Range:`bytes=${full.length}-`}});
+   const audio=new Audio(url);
+   const ctx=new AudioContext();
+   const button=document.createElement('button');button.textContent='Audio offline fixture';
+   button.style.cssText='position:fixed;top:0;left:0;z-index:999999';document.body.append(button);
+   const activated=new Promise<void>((resolve,reject)=>button.addEventListener('click',()=>{
+     Promise.all([ctx.resume(),audio.play()]).then(()=>resolve(),reject);
+   },{once:true}));
+   (window as unknown as {__offlineAudioResult:Promise<unknown>}).__offlineAudioResult=(async()=>{
+     await activated;
+     await new Promise(resolve=>setTimeout(resolve,350));
+     const played=audio.currentTime>0 && !audio.paused && ctx.state==='running';
+     audio.pause();button.remove();
+     const failures: string[]=[];
+     let decoded=0;
+     try {
+       for(let offset=0;offset<catalog.length;offset+=8)await Promise.all(catalog.slice(offset,offset+8).map(async file=>{
+         try{
+           const response=await fetch(file);
+           if(!response.ok)throw new Error(String(response.status));
+           const buffer=await ctx.decodeAudioData(await response.arrayBuffer());
+           if(!(buffer.duration>0))throw new Error('empty audio');
+           decoded++;
+         }catch{failures.push(file);}
+       }));
+     } finally {await ctx.close();}
+     return {catalog,decoded,failures,played,ranges,invalidStatus:invalid.status,invalidRange:invalid.headers.get('Content-Range'),size:full.length};
+   })();
+   return {catalog};
+ });
+ assert.deepEqual(audioEvidence.catalog,audioCatalog);
+ await page.getByRole('button',{name:'Audio offline fixture',exact:true}).click();
+ const audioResult=await page.evaluate(()=> (window as unknown as {__offlineAudioResult:Promise<{
+   decoded:number;failures:string[];played:boolean;ranges:{status:number;contentRange:string;expected:string;matches:boolean}[];invalidStatus:number;invalidRange:string;size:number;
+ }>}).__offlineAudioResult);
+ assert.deepEqual(audioResult.failures,[]);
+ assert.equal(audioResult.decoded,audioCatalog.length);
+ assert.equal(audioResult.played,true);
+ for(const range of audioResult.ranges){assert.equal(range.status,206);assert.equal(range.contentRange,range.expected);assert.ok(range.matches);}
+ assert.equal(audioResult.invalidStatus,416);assert.equal(audioResult.invalidRange,`bytes */${audioResult.size}`);
  const output=path.resolve(web,'../../scratch/evidence');fs.mkdirSync(output,{recursive:true});
  await page.screenshot({path:path.join(output,'cp13-pwa-offline.png'),fullPage:true});
  assert.deepEqual(errors,[]);
- fs.writeFileSync(path.join(output,'cp13-pwa-e2e.json'),JSON.stringify({at:new Date().toISOString(),result:'PASS',cachedPaths:cache.requests,scope:'isolated Chrome: normalized full-build identity, verified install, same-build waiting-worker suppression and distinct-build gate/activation, shell purge/rebuild, IndexedDB sentinel/unrelated cache preserved, offline reload, private traffic excluded; no real Google account or physical device'},null,2));
+ fs.writeFileSync(path.join(output,'cp13-pwa-e2e.json'),JSON.stringify({at:new Date().toISOString(),result:'PASS',cachedPaths:cache.requests,audio:{decoded:audioResult.decoded,played:audioResult.played,ranges:audioResult.ranges,invalidStatus:audioResult.invalidStatus},scope:'isolated Chrome: normalized full-build identity, verified install, same-build waiting-worker suppression and distinct-build gate/activation, shell purge/rebuild, IndexedDB sentinel/unrelated cache preserved, offline reload, private traffic excluded, offline MP3 decode and BGM playback; no real Google account or physical device'},null,2));
+ console.log(`PASS offline audio: ${audioResult.decoded} MP3 decoded, BGM advances after trusted click, 206/416 ranges verified byte-for-byte`);
  console.log('PASS real Chrome PWA: verified install, same-build waiting worker ignored, distinct-build labels/gate, activation, shell refresh, preserved IndexedDB/unrelated cache, offline reload, no private cache');
 }finally{for(const [file,bytes] of fixtureBackups)fs.writeFileSync(file,bytes);fs.writeFileSync(workerFile,originalWorker);await browser.close();await new Promise<void>(r=>server.httpServer.close(()=>r()));}

@@ -50,10 +50,10 @@ function useMediaQuery(query: string): boolean {
 
 export { getDeterministicSeatPosition, getOpponentPosition };
 
-export default function GameBoardScreen({ leave, busy, dispatch, direct, toggleTrust, prelightSkill, regularSkills = [], getGeneralSkills }: {
+export default function GameBoardScreen({ leave, busy, dispatch, direct, toggleTrust, prelightSkill, regularSkills = [], getGeneralSkills, getSkillAudioExtension, nativeAudioEvents = false }: {
   leave: () => void; busy: boolean; dispatch: GameplayDispatch; direct: GameplayDirect;
   toggleTrust?: () => void; prelightSkill: (skillName: string, prelight: boolean) => void;
-  regularSkills?: RegularSkill[]; getGeneralSkills?: (name: string) => string[];
+  regularSkills?: RegularSkill[]; getGeneralSkills?: (name: string) => string[]; getSkillAudioExtension?: (name: string) => string; nativeAudioEvents?: boolean;
 }) {
   const { players, board, ownId, roomName, gameplay, pendingRequest, fakeSkills, nativeVfxEvents } = useGameStore((s) => s);
   const text = useDisplayText();
@@ -255,8 +255,8 @@ export default function GameBoardScreen({ leave, busy, dispatch, direct, toggleT
   }, [board.logs, cardAssetHints, processGameLogs]);
 
   useEffect(() => {
-    processNativeEvents(nativeVfxEvents);
-  }, [nativeVfxEvents, processNativeEvents]);
+    processNativeEvents(nativeVfxEvents, board.player, getSkillAudioExtension, !nativeAudioEvents);
+  }, [nativeVfxEvents, processNativeEvents, board.player, getSkillAudioExtension, nativeAudioEvents]);
 
   const { selfSeat, opponentSeats } = deriveSeatViewModels({
     boardSeats: board.seats,
@@ -383,6 +383,7 @@ export default function GameBoardScreen({ leave, busy, dispatch, direct, toggleT
             boardContainerRef={boardMainRef}
             flyingCards={flyingCards}
             impacts={impacts}
+            playSounds={!nativeAudioEvents}
             onFlyingCardDone={onFlyingCardDone}
             onImpactDone={onImpactDone}
           />

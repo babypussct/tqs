@@ -3,6 +3,9 @@ import { loadGatewayBundle, type LoadedBundle } from './bundle';
 import { GameConnection, webSocketOpener } from './connection';
 import { applyIncomingGameState, readGameState, useGameStore } from '../store/gameStore';
 import { emptyBoard } from '../store/boardState';
+import { projectNativeVfx } from '../store/nativeVfxEvents';
+import { deriveRoomReadiness } from '../store/roomReadiness';
+import { soundManager } from './webAudioSfx';
 import { emptyGameplay, type GameplayItemType } from '../store/gameplayState';
 import { connectionProgress, connectionError, userFacingError } from './connectionMessages';
 import type { GameSession } from '../gameAuth';
@@ -81,6 +84,7 @@ export class GameAdapter {
     // that player and its public name until the match ends.
     const localNameOverride = localNameOverrideForTicket(session.ticket, session.displayName);
     let hadOnline = false;
+    let restoringMatch = false;
     let serverRejected = false;
     let recovery: SessionRecovery;
     const endSession = (reason: unknown) => {
@@ -106,9 +110,43 @@ export class GameAdapter {
       onUi: (command, data) => {
         if (generation !== this.generation) return;
         if (isSessionRejection(connection.getStatus(), command, data)) { serverRejected = true; recovery.stop(); }
-        const ownId = readGameState().ownId;
-        readGameState().dispatch(command,
-          localPlayerDisplayEvent(command, data, ownId, localNameOverride));
+        const before = readGameState();
+        before.dispatch(command, localPlayerDisplayEvent(command, data, before.ownId, localNameOverride));
+        const after = readGameState();
+        if (command === 'Reconnect') restoringMatch = false;
+        if (connection.getStatus().kind !== 'online') return;
+        if (command === 'StartGame') {
+          if (before.phase === 'room' && !restoringMatch) soundManager.playNativeSoundPath('./audio/system/gamestart');
+        } else if (command === 'GameOver' && before.phase === 'playing' && !restoringMatch) {
+          const outcome = after.result?.outcome;
+          if (outcome === 'win' || outcome === 'loss' || outcome === 'draw') {
+            soundManager.playNativeSoundPath(`./audio/system/${outcome === 'loss' ? 'lose' : outcome}`);
+          }
+        } else if (before.phase === 'room' && after.phase === 'room' && !restoringMatch) {
+          const wasReady = deriveRoomReadiness(before.players, before.capacity, before.ownId, before.roomIsObserver).isAllReady;
+          const isReady = deriveRoomReadiness(after.players, after.capacity, after.ownId, after.roomIsObserver).isAllReady;
+          if (!wasReady && isReady) soundManager.playNativeSoundPath('./audio/system/ready');
+        }
+        if (before.phase !== 'playing' || restoringMatch || command !== 'LogEvent') return;
+        // Play ordered native notifications before a GameOver can clear the board.
+        // Registry lookup must run after the current Lua callback has returned.
+        for (const event of projectNativeVfx(command, data)) {
+          if (event.kind === 'sound') soundManager.playNativeSoundPath(event.path, undefined, false);
+          else if (event.kind === 'damage') soundManager.playDamageSound(event.damageType, event.damageNum);
+          else if (event.kind === 'losehp') soundManager.playLoseHpSound();
+          else if (event.kind === 'losemaxhp') soundManager.playLoseMaxHpSound();
+          else if (event.kind === 'death_sound') {
+            const player = before.board.player[event.targetPlayerId];
+            if (player?.general) soundManager.playNamedVoice('death', player.general, player.generalExtension ?? undefined);
+          } else if (event.kind === 'skill_sound') {
+            queueMicrotask(() => {
+              if (generation !== this.generation) return;
+              let extension: string | undefined;
+              try { extension = this.getSkillAudioExtension(event.name); } catch { /* Registry may be unavailable. */ }
+              soundManager.playNamedVoice('skill', event.name, extension, event.index);
+            });
+          }
+        }
       },
       onStatus: (status) => {
         if (generation !== this.generation) return;
@@ -141,6 +179,7 @@ export class GameAdapter {
     recovery = new SessionRecovery({
       waiting: (attempt) => {
         if (generation !== this.generation) return;
+        restoringMatch ||= readGameState().phase === 'playing';
         readGameState().update({ progress: `Mất kết nối. Đang thử khôi phục phiên (${attempt}/5)…`,
           pendingRequest: null, skillInvoke: null, fakeSkills: [], regularSkills: [], initialGeneral: null, gameplay: emptyGameplay(), board: emptyBoard() });
       },
@@ -395,6 +434,10 @@ export class GameAdapter {
   /** Display-only registry lookup. Never sends a gameplay action to the server. */
   getGeneralSkills(general: string): string[] {
     return this.requireConnection().lua.call<string[]>('__web_general_skill_names', general);
+  }
+
+  getSkillAudioExtension(name: string): string {
+    return this.requireConnection().lua.call<string>('__web_skill_audio_extension', name);
   }
 
   chooseInitialGenerals(requestId: number, main: string, deputy: string, kingdom: string) {

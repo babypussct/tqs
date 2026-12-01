@@ -31,8 +31,8 @@ const entries=[];
 const walk=dir=>{for(const e of fs.readdirSync(dir,{withFileTypes:true})){
   const file=path.join(dir,e.name);
   if(e.isDirectory())walk(file);
-  else if(e.isFile() && e.name!=='sw.js' && ( /\.(html|js|css|wasm|svg|png|webmanifest)$/.test(e.name)
-    || (path.relative(dist,file).startsWith('brand'+path.sep) && /\.webp$/.test(e.name)) ))
+  else if(e.isFile() && e.name!=='sw.js' && ( /\.(html|js|css|wasm|svg|png|webmanifest|mp3)$/.test(e.name)
+    || e.name==='audio-catalog.json' || (path.relative(dist,file).startsWith('brand'+path.sep) && /\.webp$/.test(e.name)) ))
     entries.push({url:'/'+path.relative(dist,file).split(path.sep).join('/'),sha256:crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')});
 }};walk(dist);entries.sort((a,b)=>a.url.localeCompare(b.url));
 const version=buildId;
@@ -79,7 +79,27 @@ self.addEventListener('fetch',event=>{
       // cannot satisfy a reload navigation whose redirect mode is manual.
       return cached ? new Response(cached.body,{status:cached.status,statusText:cached.statusText,headers:cached.headers}) : Response.error();
     }
-    return (await cache.match(url.pathname)) || fetch(request);
+    const cached=await cache.match(url.pathname);
+    if(!cached)return fetch(request);
+    const range=request.headers.get('Range');
+    if(!range || !url.pathname.endsWith('.mp3'))return cached;
+    const match=/^bytes=(\\d*)-(\\d*)$/.exec(range);
+    if(!match || (!match[1] && !match[2]))return fetch(request);
+    const body=await cached.arrayBuffer();
+    const size=body.byteLength;
+    const start=match[1] ? Number(match[1]) : Math.max(0,size-Number(match[2]));
+    const end=match[1] && match[2] ? Math.min(size-1,Number(match[2])) : size-1;
+    const headers=new Headers(cached.headers);
+    headers.delete('Content-Encoding');
+    headers.set('Accept-Ranges','bytes');
+    if(!Number.isSafeInteger(start) || start>=size || start>end){
+      headers.set('Content-Range','bytes */'+size);
+      headers.set('Content-Length','0');
+      return new Response(null,{status:416,headers});
+    }
+    headers.set('Content-Range','bytes '+start+'-'+end+'/'+size);
+    headers.set('Content-Length',String(end-start+1));
+    return new Response(body.slice(start,end+1),{status:206,headers});
   })());
 });
 `;

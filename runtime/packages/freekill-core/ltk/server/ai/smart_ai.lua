@@ -19,6 +19,7 @@ local HegemonyActive = require "ltk.server.ai.hegemony_active"
 local HegemonyViewAs = require "ltk.server.ai.hegemony_view_as"
 local HegemonyTrigger = require "ltk.server.ai.hegemony_trigger"
 local HegemonyRequests = require "ltk.server.ai.hegemony_requests"
+local HegemonyMarks = require "ltk.server.ai.hegemony_marks"
 
 -- QA-only baseline switch for Prompt 4 A/B probes. It is deliberately
 -- server-config gated and leaves the default candidate behavior unchanged;
@@ -191,7 +192,10 @@ end
 function SmartAI:handleCustomDialog(data)
   if self:isHegemonyAI() then
     local utilityReply = HegemonyRequests.utilityDialog(data)
-    if utilityReply ~= nil then return utilityReply end
+    if utilityReply ~= nil then
+      if type(utilityReply) == "table" then HegemonyMarks.rememberViewedSlots(self, data) end
+      return utilityReply
+    end
   end
   local reply = GeneralPair.choose(data)
   if not reply then
@@ -412,6 +416,10 @@ function SmartAI:handleAskForUseActiveSkill()
   if self:isHegemonyAI() then
     if name == "choose_players_to_move_card_in_board" then
       return self:chooseBoardMovePair(self.data[4])
+    end
+    if name == "choose_players_skill" and self.data[2] == "#m_heg__zhangwu-vanguard" then
+      HegemonyMarks.selectTarget(self)
+      return self:doOKButton()
     end
     local reply = HegemonyTrigger.dashboard(self, name, self.data[4], self.data[2])
     if reply ~= nil then return reply end
@@ -642,7 +650,10 @@ local function visitViewAsCards(ai, name, visit)
   if interaction and not extra then
     local item = handler.scene:getAllItems("Interaction")["1"]
     local spec = item and item.spec
-    if isViewAsMenu(name, spec) and type(spec.choices) == "table" then
+    if not item and (name == HegemonyMarks.companion or name == HegemonyMarks.wild) then
+      budget = 1
+      result = search()
+    elseif isViewAsMenu(name, spec) and type(spec.choices) == "table" then
       local perChoice = math.max(1, math.min(32, 96 // math.max(#spec.choices, 1)))
       for index, choice in ipairs(spec.choices) do
         if index > 96 then break end
@@ -864,16 +875,32 @@ function SmartAI:handlePlayCard()
   -- clear the temporary UI selection so the next request starts cleanly.
   self:unSelectAll()
 
+  local wineBenefit = 0
+  if self:isHegemonyAI() then
+    local reply, value, skill = HegemonyMarks.play(self)
+    if reply and value > best_val then best_ret, best_val, best_skill = reply, value, skill end
+    if table.contains(view_as, HegemonyMarks.wine) then
+      local wine = Fk:cloneCard("analeptic")
+      local strategy = self:findStrategyOfSkill(AI.CardSkillStrategy, wine:getSkill(self.player).name)
+      if strategy and strategy.followUpBenefit then wineBenefit = strategy:followUpBenefit(self) end
+    end
+  end
+
   table.sort(view_as)
   for _, name in ipairs(view_as) do
-    visitViewAsCards(self, name, function(card, _, subcards)
+    visitViewAsCards(self, name, function(card, interaction, subcards)
       local cardSkill = card:getSkill(self.player)
       local strategy = cardSkill and self:findStrategyOfSkill(AI.CardSkillStrategy, cardSkill.name)
       if not strategy then return end
       local targets, value = strategy:chooseTargets(self)
       self:unSelectAllTargets()
       if type(value) ~= "number" then return end
-      value = value - HegemonyViewAs.cost(self, name, card, subcards)
+      if value == -100000 then return end
+      if name == HegemonyMarks.wine then
+        if wineBenefit <= 0 then return end
+        value = wineBenefit
+      end
+      value = value - (HegemonyMarks.conversionCost(name, interaction) or HegemonyViewAs.cost(self, name, card, subcards))
       if value > math.max(best_val, 0) then
         local reply = finishViewAs(self, targets)
         self:unSelectAllTargets()
@@ -1138,7 +1165,8 @@ function SmartAI:handleAskForSkillInvoke(data)
         self.player:isFakeSkill(costSkill) then
       return "1"
     end
-    local invoke = HegemonyTrigger.invoke(self, skillName, prompt)
+    local invoke = HegemonyMarks.invoke(self, skillName, prompt)
+    if invoke == nil then invoke = HegemonyTrigger.invoke(self, skillName, prompt) end
     if invoke ~= nil then return invoke and "1" or "" end
   end
   local ai = self:findStrategyOfSkill(AI.InvokeStrategy, skillName)
@@ -1169,7 +1197,8 @@ function SmartAI:handleAskForChoice(data)
   end
   self._ai_metric_skill = skillName
   if self:isHegemonyAI() then
-    local choice = HegemonyTrigger.choice(self, skillName, choices, prompt)
+    local choice = HegemonyMarks.choice(self, skillName, choices, promptPart(prompt, 1),
+      safePlayerById(self.room, promptPart(prompt, 3))) or HegemonyTrigger.choice(self, skillName, choices, prompt)
     if choice then return choice end
   end
   if skillName == "replace_equip" and self:isHegemonyAI() then
@@ -1520,7 +1549,7 @@ local function tryViewAsResponse(self, pattern, selectTargets)
         self:unSelectAll()
       end
     elseif not deferredCost and ((rejected and rejected[name]) or not self:findStrategyOfSkill(AI.ActiveStrategy, name)) then
-      visitViewAsCards(self, name, function(card, _, subcards)
+      visitViewAsCards(self, name, function(card, interaction, subcards)
         if not expression:match(card) then return end
         local value = 0
         if selectTargets and not self:okButtonEnabled() then
@@ -1533,7 +1562,7 @@ local function tryViewAsResponse(self, pattern, selectTargets)
           if value < 0 and self.handler.cancelable ~= false then return end
           for _, target in ipairs(targets) do self:selectTarget(target, true) end
         end
-        value = value - HegemonyViewAs.cost(self, name, card, subcards)
+        value = value - (HegemonyMarks.conversionCost(name, interaction) or HegemonyViewAs.cost(self, name, card, subcards))
         if not best or value > bestValue then
           local reply = self:doOKButton()
           if reply ~= "" then best, bestValue, bestSkill = reply, value, name end

@@ -90,6 +90,52 @@ async function assertCrowdedSkillRail(page: Page, selector: string, viewport: { 
 
 async function runSuite(page: Page) {
   const tests: [string, (page: Page) => Promise<void>][] = [
+    ['Native SoundManager plays source clips after a trusted gesture', async (p) => {
+      const browser = p.context().browser()!;
+      const context = await browser.newContext();
+      try {
+        const audioPage = await context.newPage();
+        await audioPage.goto(new URL('/e2e.html', p.url()).href);
+        const requests: string[] = [];
+        audioPage.on('request', request => requests.push(new URL(request.url()).pathname));
+        await audioPage.evaluate(async () => {
+          const modulePath = '/src/engine/webAudioSfx.ts';
+          const { SoundManager } = await import(modulePath);
+          const manager = new SoundManager();
+          const probe = { starts: 0, manager };
+          Object.assign(window, { __nativeAudioProbe: probe });
+          const original = AudioBufferSourceNode.prototype.start;
+          AudioBufferSourceNode.prototype.start = function (...args: Parameters<AudioBufferSourceNode['start']>) {
+            original.apply(this, args);
+            probe.starts++;
+          };
+          manager.installUnlock();
+          const button = document.createElement('button');
+          button.textContent = 'Unlock native audio';
+          button.style.cssText = 'position:fixed;top:0;left:0;z-index:999999';
+          document.body.append(button);
+        });
+        await audioPage.getByRole('button', { name: 'Unlock native audio' }).click();
+        await audioPage.evaluate(() => {
+          const { manager } = (window as any).__nativeAudioProbe;
+          manager.playNativeSoundPath('./packages/hegemony/audio/card/female/known_both', undefined, false);
+          manager.playNativeSoundPath('./packages/hegemony/audio/card/female/known_both', undefined, false);
+          manager.playDamageSound('ice_damage', 2);
+          manager.playNamedVoice('skill', 'ex__rende_ld__lordliubei', 'hegemony', 1);
+        });
+        await audioPage.waitForFunction(() => (window as any).__nativeAudioProbe.starts === 4);
+        assert.ok(requests.includes('/packages/hegemony/audio/card/female/known_both.mp3'));
+        assert.ok(requests.includes('/audio/system/ice_damage2.mp3'));
+        assert.ok(requests.includes('/packages/hegemony/audio/skill/ex__rende_ld__lordliubei1.mp3'));
+        await audioPage.evaluate(() => {
+          const { manager } = (window as any).__nativeAudioProbe;
+          manager.setEnabled(false);
+          manager.playNativeSoundPath('./audio/system/recast', undefined, false);
+        });
+        assert.equal(await audioPage.evaluate(() => (window as any).__nativeAudioProbe.starts), 4);
+        assert.ok(!requests.includes('/audio/system/recast.mp3'));
+      } finally { await context.close(); }
+    }],
     ['In-match utility dock frees the board and log drawer overlays without layout shift', async (p) => {
       for (const viewport of [
         { width: 320, height: 568 }, { width: 390, height: 844 },
@@ -268,13 +314,17 @@ async function runSuite(page: Page) {
         await preview.setViewportSize({ width: 390, height: 844 });
         await preview.getByRole('button', { name: 'Tùy chọn trận đấu' }).click();
         await settings.click();
-        await preview.getByRole('button', { name: 'Phát nhạc nền' }).click();
+        // The first trusted gameplay gesture retries blocked autoplay.
         await preview.waitForFunction(() =>
           document.querySelector('.battle-music-settings button')?.getAttribute('data-playback') === 'playing');
         const state = await preview.evaluate(() =>
           (window as unknown as { __bgmProbe: { starts: number; loop: boolean } }).__bgmProbe);
         assert.equal(state.starts, 2);
         assert.equal(state.loop, true);
+        await preview.getByRole('button', { name: 'Tắt nhạc nền' }).click();
+        await preview.getByRole('button', { name: 'Phát nhạc nền' }).click();
+        await preview.waitForFunction(() =>
+          document.querySelector('.battle-music-settings button')?.getAttribute('data-playback') === 'playing');
         const slider = preview.getByRole('slider', { name: /Âm lượng nhạc nền/ });
         await slider.focus();
         await slider.press('Home');
@@ -1185,6 +1235,43 @@ async function runSuite(page: Page) {
           }
         }
       }
+      await p.setViewportSize({ width: 390, height: 844 });
+      await p.goto('/e2e.html');
+    }],
+    ['Lobby search and post-match actions work on a short phone', async (p) => {
+      await p.setViewportSize({ width: 320, height: 568 });
+      await p.goto('/e2e.html?app=1');
+      await p.getByRole('heading', { name: 'Cổng Doanh Trại', exact: true }).waitFor();
+      await p.evaluate(() => {
+        window.__tqsE2e.layoutPhase('lobby');
+        window.__tqsE2e.seedLobbyRooms();
+      });
+      const search = p.getByRole('searchbox', { name: 'Tìm phòng' });
+      await search.fill('HỔ LAO');
+      assert.deepEqual(await p.locator('.sg-room-name-text').allTextContents(), ['Hổ Lao']);
+      await search.fill('#29');
+      assert.deepEqual(await p.locator('.sg-room-name-text').allTextContents(), ['Quan Độ']);
+      assert.equal(await p.getByRole('button', { name: 'Vào phòng', exact: true }).isDisabled(), true);
+      await search.fill('không có');
+      await p.getByText('Không tìm thấy phòng phù hợp.', { exact: true }).waitFor();
+      await search.clear();
+      assert.equal(await p.locator('.sg-room-name-text').count(), 2);
+      await p.evaluate(() => window.__tqsE2e.begin('choices'));
+      await p.getByRole('heading', { name: 'E2E cục bộ', exact: true }).waitFor();
+      await p.evaluate(() => {
+        window.__tqsE2e.seedRoundData();
+        window.__tqsE2e.finishGame();
+      });
+      const title = p.getByRole('heading', { name: 'Bạn đã thắng!', exact: true });
+      await title.waitFor();
+      await p.waitForFunction(() => document.activeElement?.id === 'result-title');
+      assert.equal(await p.locator('.sg-waiting-screen').count(), 0);
+      const stay = p.getByRole('button', { name: 'Ở lại phòng chờ', exact: true });
+      const bounds = await stay.boundingBox();
+      assert.ok(bounds && bounds.y >= 0 && bounds.y + bounds.height < 568);
+      await stay.click();
+      await p.locator('.sg-waiting-screen').waitFor();
+      assert.equal(await title.count(), 0);
       await p.setViewportSize({ width: 390, height: 844 });
       await p.goto('/e2e.html');
     }],

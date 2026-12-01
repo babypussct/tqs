@@ -1,3 +1,4 @@
+import { soundManager } from './engine/webAudioSfx';
 import { useEffect, useMemo, useState } from 'react';
 import { GameAdapter } from './engine/gameAdapter';
 import { useGameStore } from './store/gameStore';
@@ -26,6 +27,7 @@ export { WaitingRoomScreen } from './LobbyScreen';
 const gateway = (import.meta.env.VITE_GATEWAY_URL ?? '/gateway').replace(/\/$/, '');
 
 export default function App() {
+  useEffect(() => soundManager.installUnlock(), []);
   const updates = useMemo(() => new UpdateCoordinator({ gateway, webChecks: import.meta.env.PROD,
     manifest: () => useGameStore.getState().manifest,
     playing: () => useGameStore.getState().phase === 'playing',
@@ -156,9 +158,10 @@ export default function App() {
       {snapshot.phase === 'room' && snapshot.result && <GameResultPanel result={snapshot.result} busy={busy}
         onDismiss={() => useGameStore.getState().update({ result: null })}
         leave={() => run(() => adapter.leaveRoom())} />}
-      {snapshot.phase === 'room' && <WaitingRoomScreen adapter={adapter} run={run} busy={busy} />}
+      {snapshot.phase === 'room' && !snapshot.result && <WaitingRoomScreen adapter={adapter} run={run} busy={busy} />}
       {snapshot.phase === 'playing' && <GameBoardScreen key={snapshot.roundId} busy={busy} leave={() => setExitAction('leave')}
         getGeneralSkills={(name) => adapter.getGeneralSkills(name)}
+        nativeAudioEvents
         toggleTrust={() => run(() => adapter.toggleTrust())}
         regularSkills={snapshot.regularSkills}
         prelightSkill={(skillName, prelight) => run(() => adapter.prelightSkill(skillName, prelight))}

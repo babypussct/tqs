@@ -1181,6 +1181,12 @@ end
 -- Read-only metadata from the same pinned registry that renders the general
 -- selection screen. Called only for a general identity already visible to
 -- the local user; it must never query a hidden opponent's real identity.
+function __web_skill_audio_extension(name)
+  if type(name) ~= 'string' or #name > 160 then return '' end
+  local skill = Fk.skills[name]
+  return skill and skill.package and skill.package.extensionName or ''
+end
+
 function __web_general_skill_names(name)
   if type(name) ~= 'string' or #name > 256 then return {} end
   local general = Fk.generals[name]

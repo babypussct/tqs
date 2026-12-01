@@ -1,5 +1,29 @@
 # CODEX_PLAN — đường đi đến Tam Quốc Sát mobile chơi được
 
+## 01/12/2026 — Kiểm nút và giao diện Quốc Chiến
+
+- [x] Kiểm chạm và hành vi nút tải/đăng nhập, tìm và vào phòng, cấu hình và bắt đầu, chọn chủ/phó, bài/mục tiêu/kỹ năng, GameOver và phòng chờ bằng Chrome/fixture Lua.
+- [x] Sửa vùng chạm, nút âm thanh/đổi tướng, vị trí Google trên màn thấp, hàng phòng có mật khẩu, phản hồi lỗi vào phòng và thao tác cuối trận.
+- [ ] Nghiệm thu ứng viên với Google thật, WebSocket/native C++ và thiết bị iOS/Android vật lý.
+
+## 01/12/2026 — Âm thanh nguồn FreeKill và PWA Quốc Chiến
+
+- [x] Đối chiếu xử lý native và nguồn audio, đóng gói 1.940 MP3 khớp Git blob, giữ bí mật Card Wire v1; chỉnh playback, gesture, lifecycle và reconnect.
+- [x] Build đúng pin, test unit/typecheck, Chrome E2E 45/45, PWA offline decode 1.940/1.940 và byte-range/BGM/cập nhật SW PASS.
+- [ ] Nghiệm thu ván native thật và PWA đã cài trên iOS/Android, kiểm gián đoạn âm thanh, dung lượng cache và thời gian cài đặt. Biến thể voice riêng tướng bị giới hạn bởi payload Card Wire v1.
+
+## 01/12/2026 — Dung lượng và tải server TQSVN
+
+- [x] Khảo sát production và thu hồi 6,32 GiB từ các gói release cũ, giữ runtime đang chạy cùng rollback. Kiểm dịch vụ, TCP, health, manifest public và DB rollback PASS.
+- [x] Dọn tiếp các package QA tháng 10 và gộp hai archive trùng byte. Thu hồi thêm 14,98 GiB, ổ còn 23G theo `df -h`. Kiểm tra production và rollback PASS.
+- [ ] Đo CPU, RAM và p95 quyết định của bot theo số phòng đồng thời trên môi trường cô lập.
+
+## 01/12/2026 — SmartAI sử dụng tiêu ký Quốc Chiến
+
+- [x] Tích hợp sử dụng tiêu ký trong giai đoạn hành động, cứu nguy và đầu giai đoạn bỏ bài. Xét tương tác đổi Tửu, mô phỏng tiêu ký và lấy Âm Dương Ngư.
+- [x] Kiểm handler Lua, test hồi quy, source trên runtime cô lập và hash Lua trong manifest.
+- [ ] Kiểm ảnh hưởng thực tế của quyết định dùng tiêu ký trong ván native cô lập.
+
 ## 01/12/2026 — Phát hành SmartAI và bộ chọn Hồn
 
 - [x] Rà source web/Lua, chặn cập nhật lặp khi bấm Hồn đang chọn, chạy test, build production và cold boot native cô lập.

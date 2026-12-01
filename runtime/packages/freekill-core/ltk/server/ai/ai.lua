@@ -284,6 +284,10 @@ function AI:validateReply(command, _, reply)
       interaction_data = skill.interaction.data
       skill.interaction.data = reply.interaction_data
     end
+    if skill and command == "PlayCard" and self.isHegemonyAI and self:isHegemonyAI() then
+      local direct = require("ltk.server.ai.hegemony_marks").directOptionFeasible(self, skill)
+      if direct ~= nil then return direct end
+    end
     return handler:feasible()
   end)
 

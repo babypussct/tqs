@@ -26,6 +26,11 @@ test('native protocol variants and known admission errors are localized', () => 
   assert.match(connectionError('server is full!'), /đủ số người chơi/);
   assert.match(connectionError('game account is not approved'), /chưa được cấp quyền/);
   assert.match(connectionError('username or password error'), /đăng nhập lại bằng Google/);
+  assert.match(connectionError('room password error'), /Mật khẩu phòng không đúng/);
+  assert.match(connectionError('no such room'), /làm mới danh sách phòng/);
+  assert.match(connectionError('room is outdated'), /phiên bản khác/);
+  assert.match(connectionError('Room is full or already started!'), /ván đã bắt đầu/);
+  assert.match(connectionError('Room is full'), /Phòng đã đầy/);
   assert.match(connectionError('cannot register more new users on this device'), /giới hạn đăng ký/);
 });
 

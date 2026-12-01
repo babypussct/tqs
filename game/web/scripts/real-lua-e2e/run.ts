@@ -1172,22 +1172,27 @@ try {
       assert.equal(await p.evaluate(() => window.__tqsRealLuaE2e.store.getState().nativeVfxSequence), 0);
       assert.equal(await p.locator('.fk-indicator-line-beam').count(), 0);
       await p.evaluate(() => window.__tqsRealLuaE2e.boardNotify('Animate', "{type='Indicate', from=17, to={{-1, 17}}}"));
-      await p.locator('.fk-indicator-line-beam').first().waitFor();
-      assert.equal(await p.locator('.fk-indicator-line-beam').count(), 2);
-      // The second link returns to the local seat. Both endpoints must resolve.
-      const chain = await p.locator('.fk-indicator-line-beam').evaluateAll((groups) =>
-        groups.map((group) => group.getAttribute('transform')));
-      assert.ok(chain.every((transform) => transform?.includes('translate(')));
-      const rendering = await p.locator('.fk-indicator-line-beam').first().evaluate((group) => {
+      assert.equal(await p.evaluate(() => window.__tqsRealLuaE2e.store.getState().nativeVfxSequence), 2,
+        'The native Animate packet must project both links before rendering');
+      // The beams expire after 700 ms. Read both rendered links and their
+      // animation style in one browser frame, before the effect is removed.
+      const frame = await p.waitForFunction(() => {
+        const groups = [...document.querySelectorAll('.fk-indicator-line-beam')];
+        if (groups.length !== 2) return null;
+        const [group] = groups;
         const rects = Array.from(group.querySelectorAll('rect'));
         const outer = group.closest('svg')?.querySelector('linearGradient[id$="-outer"] stop:last-child');
         const grow = group.querySelector('.fk-indicator-grow');
         const computed = grow ? getComputedStyle(grow) : null;
-        return { widths: rects.map((rect) => rect.getAttribute('width')),
+        return { chain: groups.map((item) => item.getAttribute('transform')),
+          widths: rects.map((rect) => rect.getAttribute('width')),
           lengths: rects.map((rect) => Number(rect.getAttribute('height'))),
           opacity: outer?.getAttribute('stop-opacity'), animationName: computed?.animationName,
           animationDuration: computed?.animationDuration };
       });
+      const rendering = await frame.jsonValue();
+      assert.ok(rendering);
+      assert.ok(rendering.chain.every((transform) => transform?.includes('translate(')));
       assert.deepEqual(rendering.widths, ['6', '3']);
       assert.ok(rendering.lengths.every((value) => value > 0));
       assert.equal(rendering.opacity, '0.12');
@@ -1261,6 +1266,7 @@ try {
       await p.evaluate(() => window.__tqsRealLuaE2e.finishGame(true));
       await p.getByRole('heading', { name: 'Bạn đã thắng!', exact: true }).waitFor();
       await p.getByRole('heading', { name: 'Nhật ký cuối trận', exact: true }).waitFor();
+      await p.getByRole('button', { name: /Xem chi tiết/ }).click();
       await p.getByText('Thông báo cuối trận thử nghiệm', { exact: true }).waitFor();
       assert.equal(await p.locator('[aria-labelledby="result-title"] .board-player').count(), 2);
       await p.getByText('Người thắng: browser-test', { exact: true }).waitFor();
@@ -1995,6 +2001,59 @@ try {
       await p.evaluate(() => window.__tqsRealLuaE2e.disconnect());
       assert.equal(await p.getByRole('region', { name: 'Xem bài và chọn phương án' }).count(), 0);
       assert.equal((await snapshot(p)).replies.length, 0);
+    }],
+    ['UI-02 lobby and waiting-room buttons send the expected commands on a short phone', async (p) => {
+      await p.setViewportSize({ width: 320, height: 568 });
+      try {
+        await p.evaluate(() => {
+          const api = window.__tqsRealLuaE2e;
+          api.beginRoomPacks();
+          api.store.getState().update({ rooms: [
+            { id: 29, name: 'Quan Độ', mode: 'new_heg_mode', players: 1, capacity: 2, hasPassword: true, outdated: false },
+          ] });
+        });
+        const button = (name: string) => p.getByRole('button', { name, exact: true });
+        await button('Làm mới').click();
+        assert.equal(await button('Vào phòng').isDisabled(), true);
+        assert.equal(await button('Quan sát').isDisabled(), true);
+        await p.getByLabel('Mật khẩu phòng Quan Độ').fill('fixture');
+        await button('Quan sát').click();
+        await button('Vào phòng').click();
+        await button('Tạo phòng Quốc Chiến').click();
+        await p.waitForFunction(() => window.__tqsRealLuaE2e.snapshot().sent.some((item) => item.command === 'CreateRoom'));
+        await p.evaluate(() => window.__tqsRealLuaE2e.acknowledgeCreatedRoom());
+        assert.equal(await button('Bắt đầu').isDisabled(), true);
+        await button('+ Thêm bot').click();
+        await p.evaluate(() => {
+          const state = window.__tqsRealLuaE2e.store.getState();
+          state.update({ capacity: 2, players: [
+            { id: 17, name: 'Bạn', avatar: '', owner: true, ready: false },
+            { id: 18, name: 'Khách', avatar: '', owner: false, ready: true },
+          ] });
+        });
+        assert.equal(await button('+ Thêm bot').isDisabled(), true);
+        await button('Bắt đầu').click();
+        await button('Chuyển sang quan sát').click();
+        await p.evaluate(() => {
+          const state = window.__tqsRealLuaE2e.store.getState();
+          state.update({ players: state.players.map((player) => ({
+            ...player, owner: player.id === 18, ready: player.id === 17,
+          })) });
+        });
+        await button('Bỏ sẵn sàng').click();
+        await p.evaluate(() => {
+          const state = window.__tqsRealLuaE2e.store.getState();
+          state.update({ roomIsObserver: true, players: state.players.filter((player) => player.id !== 17) });
+        });
+        await button('Lấy chỗ chơi').click();
+        await button('Rời phòng').click();
+        const sent = (await snapshot(p)).sent.map((packet) => packet.command);
+        const commands = ['RefreshRoomList', 'ObserveRoom', 'EnterRoom', 'CreateRoom',
+          'AddRobot', 'StartGame', 'SwitchToObserver', 'Ready', 'SwitchToPlayer', 'QuitRoom'];
+        assert.deepEqual(sent.filter((command) => commands.includes(command)).slice(-commands.length), commands);
+      } finally {
+        await p.setViewportSize({ width: 390, height: 844 });
+      }
     }],
     ['UI-02 Lua packages toggle in Chrome mobile and reach CreateRoom / EnterRoom', async (p) => {
       const { general, card, baseline } = await p.evaluate(() => window.__tqsRealLuaE2e.beginRoomPacks());

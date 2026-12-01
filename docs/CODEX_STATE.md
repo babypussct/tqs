@@ -1,5 +1,33 @@
 # CODEX_STATE — bàn giao công việc TQS
 
+## 01/12/2026 — Rà giao diện và thao tác Quốc Chiến từ tải game đến kết quả
+
+- Sửa vùng chạm và bố cục đăng nhập trên màn hình thấp. Nút Google nằm trước minh họa ở 320×568. Chuyển chuyển động sang ảnh để nút Đổi Võ Tướng đứng yên. Hộp hướng dẫn/hỗ trợ dùng dialog chung, hỗ trợ Escape và trả focus. Nút bật/tắt hiệu ứng âm thanh ở tải game và đăng nhập cùng điều khiển SoundManager trong phiên.
+- Sảnh tìm phòng theo tên hoặc ID, nâng nút tạo phòng lên trước bộ lọc gói, sửa hàng phòng có mật khẩu bị cắt nút Quan sát và giải thích lỗi native vào phòng bằng tiếng Việt. Màn GameOver đưa nút ở lại/về sảnh lên đầu, nhận focus và thu gọn nhật ký.
+- PASS đăng nhập Chrome 320×568 (chạm, bàn phím, popup bị chặn, liên kết Safari mô phỏng iPhone, thử lại và đổi tướng), Chrome E2E 46/46, Chrome với Lua/Wasmoon 76/76 (gồm bấm và đối chiếu lệnh sảnh/phòng chờ), 121 kiểm thử đơn vị, typecheck app/tools, build pin và PWA Chrome. Lượt Lua trước gặp timeout ở hiệu ứng chỉ mục tiêu 700 ms; lượt cuối đọc cả hai đường trong cùng frame và PASS. Ảnh và log tại `scratch/evidence/ui-review-20261201.C2asnCxK/`. Kiểm OAuth với tài khoản thật, ván C++ live và iOS/Android vật lý vẫn mở. Chưa phát hành.
+
+## 01/12/2026 — Âm thanh nguồn FreeKill và PWA Quốc Chiến
+
+- Web lấy âm thanh từ thông báo native theo thứ tự sự kiện, gồm PlaySound, PlaySkillSound, Death, Damage (cả Băng), LoseHP, ChangeMaxHp và nhạc chờ/bắt đầu/kết quả. Chặn âm thanh suy diễn trùng từ VFX và âm thanh trong snapshot reconnect. Chọn chỉ số voice theo QmlBackend, giữ nguyên Card Wire v1 và bí mật tướng.
+- Vite lấy MP3 từ Git blob của các pin upstream, toàn bộ bank Hegemony và các clip dependency liên quan. Đối chiếu byte với Git tree nguồn: 1.940/1.940 MP3, 85.650.041 byte, không có file không khớp; riêng Hegemony 1.041 file. Service worker precache catalog và MP3 có SHA-256, trả byte-range 206/416 từ cache. Web Audio mở khóa bằng gesture thật, BGM thử lại sau autoplay block, dừng khi app ẩn và hỗ trợ quay lại app.
+- Build PASS trên upstream cô lập đúng 14 pin, ID `177c465a50db1f503444fe7850bc76e52693255fec67f0985f922ac41cc8e982`, SW 2.473 file. PASS typecheck app/tools, card-effects 16/16, store 53/53, connection 34/34, recovery 7/7, Chrome browser E2E 45/45 (SoundManager thực phát clip gốc, hai sự kiện giống nhau, Băng, voice chỉ số và tắt âm; nhạc nền tự mở sau gesture, điều khiển/volume). Lượt browser đầu 44/45 do fixture còn kỳ vọng phải bấm Phát nhạc nền sau khi auto-retry thành công; sửa assertion theo hành vi mới, rerun 45/45. Health proxy localhost 8080 không chạy trong fixture, không phải smoke gateway. PWA E2E PASS cài/cập nhật SW, tải offline, giải mã đủ 1.940 MP3, BGM currentTime tăng sau click thật, byte-range 206/416 đúng byte, giữ IndexedDB/cache ngoài scope và loại trừ gateway riêng tư. Lượt typecheck tools đầu phát hiện lỗi overload fixture Uint8Array, sửa và rerun PASS.
+- Evidence `scratch/evidence/audio-pwa-20261201.jAfzQ8/`: `audio-source-hash-coverage.json`, `build-final.log`, `pwa-e2e-final.log`, `browser-e2e-rerun.log` và log unit/typecheck. Chưa chạy ván native thật hoặc PWA cài trên thiết bị iOS/Android; Card Wire v1 chủ động bỏ general/deputy trong PlaySkillSound nên phát voice skill chung nếu có, không đảm bảo biến thể riêng theo tướng. Cache audio tăng khoảng 85,65 MB, cần đo thời gian cài/quota trên thiết bị thật. Chưa commit/push/deploy. Bước tiếp theo là nghiệm thu trên PWA iOS/Android và ván native thật, kiểm audio khi khóa màn hình, đổi ứng dụng và reconnect.
+
+## 01/12/2026 — Giải phóng dung lượng production TQSVN
+
+- Người dùng ủy quyền dọn disk trên máy production. Xóa 272 thư mục gói bên trong 17 release native cũ sau khi đối chiếu `current`, tham chiếu tiến trình và symlink. Giữ tệp DB, thư mục server, binary, manifest và log của các bản cũ. Giữ đầy đủ production `d98d687d`, rollback `ff58d3f1` và bản dự phòng `f4f45844`.
+- Thu hồi 6.787.006.464 byte (6,32 GiB). `df -h /` tăng từ 994 MiB lên 7,3 GiB khả dụng, mức sử dụng từ 98% xuống 84%. Native và rollback giữ nguyên SHA-256 binary/manifest. Ba dịch vụ active, TCP 9527 kết nối được, healthz nội bộ/public OK, public manifest khớp `d98d687d`, rollback SQLite quick_check OK.
+- Dọn đợt hai sau khi đo `/opt`, `/home` và `/var`. Xóa 524 thư mục con trong 35 cây package QA từ tháng 10, giữ DB, log, mã nguồn và các backup khác. Hai archive ngày 19/11 cùng SHA-256 được gộp bằng hardlink, giữ nguyên cả hai tên.
+- Thu hồi thêm 16.082.186.240 byte (14,98 GiB), gồm 14,61 GiB package QA và 372 MiB archive trùng. `df -h /` báo 23G trống và 50% sử dụng. PASS hash production/rollback/dự phòng, ba dịch vụ active, listener 9527, health nội bộ/public, public manifest và SQLite quick_check của rollback. Không restart hay deploy ứng dụng.
+- Không restart hay deploy. Khảo sát trước dọn có 2 vCPU, 310 MiB RAM khả dụng và 0 kết nối TCP native lúc đo. Bước đo sức chứa tiếp theo là chạy phòng bot đồng thời trên môi trường cô lập.
+
+## 01/12/2026 — SmartAI sử dụng tiêu ký Quốc Chiến
+
+- Thêm chính sách cho Âm Dương Ngư, Tiên Phong, Châu Liên Bích Hợp và Dã Tâm Gia trong `runtime/packages/freekill-core/ltk/server/ai/hegemony_marks.lua`. SmartAI so điểm rút/hồi/xem tướng với nước đánh, cân nhắc giá trị bài giữ được ở pha bỏ bài và ưu tiên tiêu dấu chuyên dụng khi lợi ích tương đương. Tiên Phong chọn từ mục tiêu hợp lệ và chỉ ghi lại ô tướng đã xem từ yêu cầu riêng của bot.
+- SmartAI dùng luật cứu nguy và dự đoán Sát hiện có cho nhánh đổi dấu thành Tửu. Bổ sung lựa chọn cho `m_heg__zhangwu` và `#mobile__dragon_phoenix_skill`. Nhánh menu gửi trực tiếp kiểm lại lựa chọn, mục tiêu và dấu đang có theo callback Lua trước khi trả lời. Cập nhật bốn mục Lua trong `runtime/flist.txt`.
+- PASS fixture Wasmoon qua handler Lua cho rút, giữ bài, chọn tướng, Đào, Tửu, mô phỏng và lựa chọn vũ khí. PASS SmartAI 15/15, Prompt4 5/5, Gameplay 17/17, QA server contract 69/69, Upstream-first-source 47/47 trên bản sao cô lập, typecheck tools và cú pháp Lua 5.4. Evidence tại `scratch/evidence/smart-ai-marks-20261201.amynkl54/`. Các lượt kiểm source ban đầu dùng layout staging sai và được chạy lại với root đúng.
+- Chưa chạy ván native hoặc deploy. Bước QA kế tiếp là chạy một ván native cô lập, quan sát tiêu đúng một dấu và hiệu ứng thực tế khi rút, cứu nguy và bỏ bài.
+
 ## 01/12/2026 — Production SmartAI và bộ chọn Hồn
 
 - Rà mã web và Lua. Bấm lại Hồn đang chọn giữ nguyên bài/mục tiêu đang chuẩn bị vì web không gửi lại cập nhật khiến Lua chạy lại bước thiết lập tương tác. Khi đổi Hồn, Lua vẫn lọc lại lá và mục tiêu theo luật.
@@ -3232,20 +3260,52 @@ CP33 Pages candidate đã LIVE bounded: `https://tqsvn.pages.dev` phát hành so
 ## Ảnh chụp Git (tự động)
 
 <!-- CODEX_SNAPSHOT_START -->
-- Ghi lúc: 2026-12-01T11:30:15.641Z (UTC).
-- Nhánh: `main` · HEAD: `571a72564de7`.
-- File thay đổi hiển thị: 1 (đã ẩn tên file có thể nhạy cảm và không tính chính tài liệu này).
+- Ghi lúc: 2026-12-01T16:40:46.120Z (UTC).
+- Nhánh: `main` · HEAD: `45e73f035b1e`.
+- File thay đổi hiển thị: 33 (đã ẩn tên file có thể nhạy cảm và không tính chính tài liệu này).
 
 ```text
  M docs/CODEX_PLAN.md
+ M game/web/scripts/auth-popup-e2e/run.ts
+ M game/web/scripts/browser-e2e/harness.tsx
+ M game/web/scripts/browser-e2e/run.ts
+ M game/web/scripts/build-service-worker.mjs
+ M game/web/scripts/card-effects.test.ts
+ M game/web/scripts/connection-messages.test.ts
+ M game/web/scripts/pwa-e2e/run.ts
+ M game/web/scripts/real-lua-e2e/run.ts
+ M game/web/scripts/smart-ai-response.test.ts
+ M game/web/src/App.tsx
+ M game/web/src/BattleMusicControl.tsx
+ M game/web/src/BootScreen.tsx
+ M game/web/src/CardVfxOverlay.tsx
+ M game/web/src/GameBoardScreen.tsx
+ M game/web/src/GameResultPanel.tsx
+ M game/web/src/LobbyScreen.tsx
+ M game/web/src/LoginScreen.tsx
+ M game/web/src/engine/connectionMessages.ts
+ M game/web/src/engine/gameAdapter.ts
+ M game/web/src/engine/hostLua.ts
+ M game/web/src/engine/webAudioSfx.ts
+ M game/web/src/store/cardVfxState.ts
+ M game/web/src/store/nativeVfxEvents.ts
+ M game/web/src/styles.css
+ M game/web/vite.config.ts
+ M runtime/flist.txt
+ M runtime/packages/freekill-core/ltk/server/ai/ai.lua
+ M runtime/packages/freekill-core/ltk/server/ai/hegemony_requests.lua
+ M runtime/packages/freekill-core/ltk/server/ai/smart_ai.lua
+?? game/web/scripts/native-audio-assets.ts
+?? game/web/src/EffectSoundToggle.tsx
+?? runtime/packages/freekill-core/ltk/server/ai/hegemony_marks.lua
 ```
 
 Ba commit gần nhất:
 
 ```text
+45e73f03 Record verified SmartAI and soul picker production release
 571a7256 Balance Hegemony AI factions and enable web soul selection
 663084eb Record Linux native bot and skill QA pass
-136fdc7a Record verified Hegemony production release
 ```
 
 > Ảnh chụp này chỉ phản ánh metadata Git lúc chạy lệnh. Để biết trạng thái **ngay bây giờ**, chạy `git status --short`; không suy diễn PASS từ danh sách file.

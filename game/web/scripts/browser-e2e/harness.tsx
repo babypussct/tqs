@@ -200,6 +200,10 @@ const api = {
   layoutPhase: (phase: 'boot' | 'login' | 'lobby' | 'room') => useGameStore.getState().update({
     phase, pendingRequest: null, result: null, error: null,
   }),
+  seedLobbyRooms: () => useGameStore.getState().update({ rooms: [
+    { id: 19, name: 'Hổ Lao', mode: 'new_heg_mode', players: 1, capacity: 4, hasPassword: false, outdated: false },
+    { id: 29, name: 'Quan Độ', mode: 'new_heg_mode', players: 2, capacity: 4, hasPassword: true, outdated: false },
+  ] }),
   finishGame: () => emit('GameOver', '1'),
   seedRoundData: () => {
     emit('ArrangeSeats', [1, 2]);

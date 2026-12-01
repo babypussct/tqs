@@ -400,7 +400,9 @@ local function utilityDialog(data)
       component.model.url == "packages/utility/qml/models/ChooseSkillModel.qml" and type(prop.skills) == "table" then
     return prop, prop.skills, "skills"
   end
-  if component.url == "packages/utility/qml/ChooseGeneralsAndChoiceBox.qml" and
+  local knownBoth = component.url == "packages/hegemony/qml/KnownBothBox.qml" and
+    prop.min == 0 and prop.max == 0 and type(prop.prompt) == "string" and prop.prompt:startsWith("#ViewGeneral::")
+  if (knownBoth or component.url == "packages/utility/qml/ChooseGeneralsAndChoiceBox.qml") and
       component.model.url == "packages/utility/qml/models/ChooseGeneralsAndChoiceModel.qml" and
       type(prop.cards) == "table" and type(prop.ok_options) == "table" then
     return prop, prop.cards, "generals"

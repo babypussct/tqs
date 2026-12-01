@@ -82,12 +82,28 @@ export default function BattleMusicControl() {
       if (document.hidden) pause();
       else if (enabledRef.current) play();
     };
+    const unlock = (event: Event) => {
+      if (!event.isTrusted || !enabledRef.current || !audio.paused || audio.error) return;
+      const target = event.target as Node | null;
+      if (target && (buttonRef.current?.contains(target) || popoverRef.current?.contains(target))) return;
+      play();
+    };
+    document.addEventListener('click', unlock, true);
+    document.addEventListener('touchend', unlock, true);
+    document.addEventListener('keydown', unlock, true);
+    window.addEventListener('pagehide', pause);
+    window.addEventListener('pageshow', visibility);
     audio.addEventListener('error', error);
     document.addEventListener('visibilitychange', visibility);
     if (enabledRef.current) play();
     return () => {
       attemptRef.current += 1;
       document.removeEventListener('visibilitychange', visibility);
+      document.removeEventListener('click', unlock, true);
+      document.removeEventListener('touchend', unlock, true);
+      document.removeEventListener('keydown', unlock, true);
+      window.removeEventListener('pagehide', pause);
+      window.removeEventListener('pageshow', visibility);
       audio.removeEventListener('error', error);
       audio.pause();
       audioRef.current = null;

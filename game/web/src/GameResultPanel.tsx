@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { localizedGameLog, useDisplayText } from './engine/displayText';
 import type { GameResult } from './store/gameStore';
 import { GeneralPortrait } from './GeneralChoiceCard';
@@ -10,7 +10,9 @@ export default function GameResultPanel({ result, busy, leave, onDismiss }: {
   onDismiss?: () => void;
 }) {
   const text = useDisplayText();
-  const [showLogs, setShowLogs] = useState(true);
+  const [showLogs, setShowLogs] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { heading.current?.focus(); }, []);
   const logList = useRef<HTMLOListElement>(null);
   useLayoutEffect(() => {
     if (showLogs && logList.current) logList.current.scrollTop = logList.current.scrollHeight;
@@ -20,15 +22,26 @@ export default function GameResultPanel({ result, busy, leave, onDismiss }: {
   const winnerIds = new Set(result.winners.map((w) => w.id));
 
   return (
-    <section className={`panel sg-game-result-panel ${outcomeClass}`} aria-labelledby="result-title" role="status">
+    <section className={`panel sg-game-result-panel ${outcomeClass}`} aria-labelledby="result-title">
       <div className="sg-result-header">
         <span className="section-label">Kết quả trận đấu</span>
-        <h2 id="result-title">{title}</h2>
+        <h2 id="result-title" className="sg-result-outcome-title" ref={heading} tabIndex={-1}>{title}</h2>
         {result.winners.length > 0 && (
           <p className="sg-result-winner-banner">
             Người thắng: {result.winners.map((p) => p.name).join(', ')}
           </p>
         )}
+      </div>
+
+      <div className="sg-result-actions inline-controls">
+        {onDismiss && (
+          <button className="button primary" disabled={busy} onClick={onDismiss}>
+            Ở lại phòng chờ
+          </button>
+        )}
+        <button className="button secondary" disabled={busy} onClick={leave}>
+          Về sảnh
+        </button>
       </div>
 
       {result.summary && (
@@ -99,18 +112,6 @@ export default function GameResultPanel({ result, busy, leave, onDismiss }: {
           )}
         </>
       )}
-
-      <p className="muted">Bạn có thể tiếp tục sẵn sàng cho ván mới trong phòng hoặc trở về sảnh.</p>
-      <div className="sg-result-actions inline-controls">
-        {onDismiss && (
-          <button className="button primary" disabled={busy} onClick={onDismiss}>
-            Ở lại phòng chờ
-          </button>
-        )}
-        <button className="button secondary" disabled={busy} onClick={leave}>
-          Về sảnh
-        </button>
-      </div>
     </section>
   );
 }

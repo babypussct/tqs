@@ -165,6 +165,106 @@ test('Quốc Chiến SmartAI plays or responds with every enabled card through L
         return answer
       end
 
+      local function hegemonyMarks()
+        local fish, vanguard, companion, wild = 'yinyangfish_skill&', 'vanguard_skill&', 'companion_skill&', 'wild_skill&'
+        local wine = 'ol_heg__chunlao_other&'
+        local effects = {
+          [fish] = '@!!yinyangfish', [vanguard] = '@!!vanguard',
+          [companion] = '@!!companion', [wild] = '@!!wild',
+        }
+        local function enable(...)
+          me.player_skills = table.map({...}, function(name) return (assert(Fk.skills[name], name)) end)
+          for _, counter in pairs(effects) do me.mark[counter] = 0 end
+          for _, name in ipairs({...}) do if effects[name] then me.mark[effects[name]] = 1 end end
+        end
+        local function played(name, option)
+          local reply = ask('PlayCard', {})
+          assert(type(reply) == 'table' and type(reply.card) == 'table' and reply.card.skill == name
+            and reply.interaction_data == option, 'expected ' .. name .. '/' .. tostring(option) ..
+            ', got ' .. json.encode(reply) .. ' (' .. tostring(ai._ai_last_metric_reason) .. ')')
+          assert(#reply.card.subcards == 0)
+          return reply
+        end
+        put(me, Player.Hand, {})
+        local oldEnemy, oldEnemyDeputy = enemy.general, enemy.deputyGeneral
+        local oldAlly, oldAllyDeputy = ally.general, ally.deputyGeneral
+        enemy.general, ally.general = 'anjiang', 'caocao'
+        enemy.deputyGeneral, ally.deputyGeneral = 'anjiang', 'liubei'
+        enable(fish, vanguard, companion, wild)
+        assert(played(vanguard).targets[1] == enemy.id)
+        local slots = {'known_both_main', 'known_both_deputy'}
+        local look = '#known_both-choice::' .. enemy.id
+        assert(ask('AskForChoice', {slots, slots, vanguard, look}) == 'known_both_main')
+        local viewed = ask('CustomDialog', {component = {
+          url = 'packages/hegemony/qml/KnownBothBox.qml',
+          model = {url = 'packages/utility/qml/models/ChooseGeneralsAndChoiceModel.qml', prop = {
+            cards = {'heg__liubei', 'anjiang'}, min = 0, max = 0, ok_options = {'OK'},
+            prompt = '#ViewGeneral::' .. enemy.id .. ':' .. vanguard .. ':main',
+          }},
+        }})
+        assert(type(viewed) == 'table' and viewed.choice == 'OK' and #viewed.cards == 0)
+        assert(ask('AskForChoice', {slots, slots, vanguard, look}) == 'known_both_deputy')
+        enable(wild)
+        assert(played(wild, 'wild_vanguard').targets[1] == enemy.id)
+        enemy.general, enemy.deputyGeneral = 'liubei', 'guanyu'
+        assert(#played(wild, 'wild_vanguard').targets == 0)
+        put(me, Player.Hand, {cardId('jink'), cardId('peach'), cardId('nullification')})
+        played(wild, 'draw2')
+        put(me, Player.Hand, {})
+        enable(companion)
+        assert(#played(companion, 'draw2').targets == 0)
+        me.hp = 1
+        played(companion, 'companion_peach')
+        enable(fish)
+        played(fish)
+        enable(fish, companion, wine)
+        local function rescue(target, pattern)
+          return ask('AskForUseCard', {'peach', pattern, '#AskForPeaches:2::1', true, {
+            analepticRecover = true, fix_targets = {target.id}, must_targets = {target.id},
+          }})
+        end
+        local function rescueSkill(target, pattern, expected)
+          local reply = rescue(target, pattern)
+          assert(type(reply) == 'table' and reply.card.skill == expected,
+            'rescue expected ' .. expected .. ', got ' .. json.encode(reply))
+          return reply
+        end
+        assert(rescueSkill(me, 'peach,analeptic', wine).interaction_data == 'yinyangfish')
+        me.hp, enemy.hp = 3, 2
+        put(me, Player.Hand, {cardId('fire__slash')})
+        played(wine, 'yinyangfish')
+        put(me, Player.Hand, {})
+        enable(companion, wild)
+        ally.hp, enemy.hp = 0, 0
+        rescueSkill(ally, 'peach', companion)
+        assert(rescue(enemy, 'peach') == '__cancel')
+        local peach, jink = cardId('peach'), cardId('jink')
+        enable(fish, wild)
+        me.hp, me.phase = 1, Player.Discard
+        put(me, Player.Hand, {peach, jink})
+        assert(ask('AskForSkillInvoke', {fish, '#yinyangfish_max-ask'}) == '1')
+        me.mark[MarkEnum.AddMaxCardsInTurn] = 2
+        assert(ask('AskForSkillInvoke', {wild, '#wild_max-ask'}) == '__cancel')
+        me.mark[MarkEnum.AddMaxCardsInTurn] = 0
+        put(me, Player.Hand, {})
+        assert(ask('AskForChoice', {{'companion', 'vanguard', 'Cancel'}, {}, 'm_heg__zhangwu',
+          '#m_heg__zhangwu-invoke'}) == 'vanguard')
+        assert(ask('AskForChoice', {{'MaxCards', 'draw1'}, {}, 'm_heg__zhangwu',
+          '#m_heg__zhangwu-yinyangfish'}) == 'draw1')
+        local loot = {'@!!yinyangfish', 'hand_card', 'Cancel'}
+        local weapon = '#mobile__dragon_phoenix_skill'
+        assert(ask('AskForChoice', {loot, loot, weapon,
+          '#mobile__dragon_phoenix-invoke::' .. enemy.id}) == '@!!yinyangfish')
+        assert(ask('AskForChoice', {loot, loot, weapon,
+          '#mobile__dragon_phoenix-invoke::' .. ally.id}) == 'Cancel')
+        enable()
+        ai.hegemonySeenSlots = nil
+        me.hp, enemy.hp, ally.hp, me.phase = 3, 3, 3, Player.Play
+        enemy.general, enemy.deputyGeneral = oldEnemy, oldEnemyDeputy
+        ally.general, ally.deputyGeneral = oldAlly, oldAllyDeputy
+      end
+      hegemonyMarks()
+
       local function strategicCoalitions()
         local fixtureRelation = ai.getFactionRelation
         ai.getFactionRelation = SmartAI.getFactionRelation
