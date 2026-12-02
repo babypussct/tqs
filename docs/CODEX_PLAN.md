@@ -1,5 +1,11 @@
 # CODEX_PLAN — đường đi đến Tam Quốc Sát mobile chơi được
 
+## 02/12/2026 — Phát hành tối ưu độ mượt Quốc Chiến
+
+- [x] Push `c5c77e97`, build web đúng 14 pin và Linux AMD64 với patch TCP độc lập. Kiểm manifest, cold boot, TCP/UDP, backup DB, gateway staging và ca gameplay 7 ghế trên đúng artifact.
+- [x] Pages Direct Upload `0f47e4ec` và native `66604919`; smoke cả hai URL, đối chiếu 2 Lua/native hash, dịch vụ, DB và Shop 8/8 PASS. Giữ rollback native `ec661462` và Pages `37ee0c16`.
+- [ ] Nghiệm thu toàn ván và độ trễ đầu cuối trên thiết bị thật. Tái hiện lỗi chiếu tiêu ký gặp với đội hình ngẫu nhiên.
+
 ## 02/12/2026 — Giảm độ trễ máy chủ và nhịp bot Quốc Chiến
 
 - [x] Bỏ khoảng chờ cho bot bỏ qua, rút ngắn nhịp đánh và đáp, giữ ưu tiên phản hồi của người chơi. Giảm tra cứu phe, bật `TCP_NODELAY` chiều native và giới hạn render web qua selector.

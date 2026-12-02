@@ -1,5 +1,14 @@
 # CODEX_STATE — bàn giao công việc TQS
 
+## 02/12/2026 — Phát hành tối ưu độ mượt Quốc Chiến lên production
+
+- Commit `c5c77e97` đã push `origin/main`. Kiểm delta từ bản đang chạy cho thấy chỉ TQSVN cần phát hành. Tách `TCP_NODELAY` thành patch độc lập để bootstrap cập nhật được cả cây C++ đã có patch packet validation. Kiểm SHA 14/14 pin và 16/16 patch native, QA contract 69/69, source audit trên runtime phát hành 47/47, typecheck, release contract 6/6 và PWA Chrome với 1.940 MP3 PASS.
+- Build binary Linux AMD64 `47a60a3690b7103dae140e74731428a7f053670b2397879b7caabbf78ab7ab53`. Native release `tqsvn-native-release-66604919`, MD5 `66604919114c10f2b9c52ad02e8d9ec8`, 5.596 mục. Manifest của bản đang chạy cộng đúng delta `lua/server/request.lua` và `ltk/server/ai/faction_inference.lua`. Cold boot cô lập, DB mới, TCP/UDP 12/12 mỗi loại và gói gateway Card Wire v1 PASS. Bundle `993312a4ada85a40`, 5.346 tệp, ZIP SHA-256 `6e0822072335abf417d6658271f03c81e56fdc228b79070ddf469734660516e4`.
+- Kịch bản tập trung chạy đúng binary Linux và manifest phát hành, 7 ghế với 5 bot. Đo bỏ qua 6 ms, đánh Đào 291 ms, Quan Tinh 150–151 ms. Hiệu ứng Đào/Quan Tinh/Bát Quái PASS, hai client nhận `GameOver` theo giới hạn fixture. Có 8 quyết định chấp nhận, 1 bỏ qua, 0 phản hồi không hợp lệ và 0 traceback. Lượt thử từ bộ tệp lọc theo `flist` thiếu Markdown dùng lúc nạp gói OL, đã bổ sung tệp nguồn ngoài manifest và chạy lại. Lượt 12 lượt với bộ tệp đầy đủ đạt `GameOver` giới hạn, 111 quyết định, 97 chấp nhận, 13 bỏ qua, 1 lần `PlayCard` phải dùng fallback vì lỗi handler, 0 phản hồi không hợp lệ và 0 traceback. Đối chứng ván dài với bản cũ hết hạn, chưa đủ dữ liệu kết luận nguyên nhân của fallback.
+- Cloudflare Pages Direct Upload `0f47e4ec`, build/SW `62a84f820f73bf5b5abe4c75ce3ec59f17e1c9c626ff06cdcc1d3828ff1e4833`, JS `index-DvnLh27p.js`. Native chuyển thành công khi kiểm cả log và admin API thấy 0 trận đang chạy, 1 người trong 1 phòng chờ. Phiên chờ bị ngắt trong lần khởi động lại native. Quy trình chuyển bản 17.036 ms, gateway và Quick Tunnel giữ invocation.
+- Smoke `tqsvn.pages.dev` và `0f47e4ec.tqsvn.pages.dev` PASS byte HTML/JS/CSS/SW, gateway health/manifest/ZIP, hai Lua, OAuth helper 200 và API session thiếu xác thực 401. WSS public upgrade và nhận `NetworkDelayTest` từ native PASS. Chrome mô phỏng 390×844 hiển thị đúng build/bundle, 0 lỗi trang. DB current/rollback/backup `quick_check`, native listener TCP 9527 và dọn cổng QA PASS. Gateway source khớp hash trước/sau, TQSShop khớp 8/8 asset. Rollback native `ec661462`, Pages `37ee0c16` và bản sao lưu DB đã xác minh.
+- Evidence `scratch/evidence/pacing-production-20261202.EAchgeCi/`. Độ trễ đầu cuối qua mạng/điện thoại thật, OAuth tài khoản thật và toàn ván production còn mở. Lỗi chiếu tiêu ký ngẫu nhiên đã ghi ở mốc tối ưu bên dưới vẫn cần tái hiện theo tướng/kỹ năng.
+
 ## 02/12/2026 — Giảm độ trễ máy chủ và nhịp bot Quốc Chiến
 
 - Tìm thấy `Request:_finish()` chèn tối thiểu 800 ms cho yêu cầu bot, kể cả khi bot bỏ qua. Với `new_heg_mode`, bỏ khoảng chờ khi bot hủy hoặc trả lựa chọn trống. Khi bot có nước đi, chờ phần còn lại của mốc 280 ms cho `PlayCard` hoặc 140 ms cho yêu cầu khác. Mốc bao gồm thời gian SmartAI đã tính và giữ nguyên thứ tự ưu tiên phản hồi của người chơi. Giảm tra cứu ghế ngoài các hành động công khai liên quan trong suy luận phe.
@@ -3278,33 +3287,20 @@ CP33 Pages candidate đã LIVE bounded: `https://tqsvn.pages.dev` phát hành so
 ## Ảnh chụp Git (tự động)
 
 <!-- CODEX_SNAPSHOT_START -->
-- Ghi lúc: 2026-12-02T00:10:07.068Z (UTC).
-- Nhánh: `main` · HEAD: `a9d48be1bee5`.
-- File thay đổi hiển thị: 14 (đã ẩn tên file có thể nhạy cảm và không tính chính tài liệu này).
+- Ghi lúc: 2026-12-02T00:27:50.899Z (UTC).
+- Nhánh: `main` · HEAD: `c5c77e97b402`.
+- File thay đổi hiển thị: 1 (đã ẩn tên file có thể nhạy cảm và không tính chính tài liệu này).
 
 ```text
- M deploy/freekill-native/patches/freekill-asio/tqs-native-socket-lifecycle.patch
- M deploy/freekill-native/qa/card-wire-native-source.test.mjs
- M deploy/freekill-native/scripts/native-runtime-source.mjs
- M deploy/freekill-native/scripts/promote-card-wire-v1.mjs
- M deploy/freekill-native/upstream-baseline.env
  M docs/CODEX_PLAN.md
- M game/web/scripts/smart-ai-response.test.ts
- M game/web/src/App.tsx
- M game/web/src/GameBoardScreen.tsx
- M game/web/src/StatusFooter.tsx
- M game/web/vite.config.ts
- M runtime/flist.txt
- M runtime/packages/freekill-core/ltk/server/ai/faction_inference.lua
- M runtime/packages/freekill-core/lua/server/request.lua
 ```
 
 Ba commit gần nhất:
 
 ```text
+c5c77e97 Reduce native and browser latency in Hegemony
 a9d48be1 Record verified full production release for Hegemony audio and marks
 e37bce7e Release Hegemony mark AI, native audio and mobile UI improvements
-45e73f03 Record verified SmartAI and soul picker production release
 ```
 
 > Ảnh chụp này chỉ phản ánh metadata Git lúc chạy lệnh. Để biết trạng thái **ngay bây giờ**, chạy `git status --short`; không suy diễn PASS từ danh sách file.
