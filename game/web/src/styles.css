@@ -8936,6 +8936,40 @@ h2 { font-size: clamp(1.25rem, 5vw, 1.65rem); margin: 8px 0 16px; line-height: 1
 }
 .sg-game-board > .board-toolbar .sg-toolbar-log-toggle .sg-toolbar-action-icon { display: inline-flex !important; }
 .sg-game-board > .board-toolbar .sg-toolbar-log-toggle .sg-toolbar-action-label { display: none !important; }
+.sg-game-board > .board-toolbar.has-recent-actions {
+  left: 9px;
+  flex-wrap: nowrap;
+  pointer-events: none;
+}
+.sg-game-board > .board-toolbar.has-recent-actions > :is(button, .board-tools-panel) { pointer-events: auto; }
+.board-recent-actions {
+  min-width: 0;
+  max-width: 380px;
+  margin: 0 auto 0 0;
+  padding: 4px 7px;
+  border: 1px solid rgba(214, 174, 95, .42);
+  border-radius: 7px;
+  background: rgba(22, 17, 12, .94);
+  color: #faebca;
+  font-size: clamp(11px, 1.15vw, 13px);
+  line-height: 1.2;
+  text-align: left;
+  list-style: none;
+}
+.board-recent-actions li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.board-recent-actions li:not(:last-child) { color: #d1bc98; }
+.board-recent-actions li:last-child {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
 .sg-game-board > .board-toolbar .board-tools-panel[hidden] { display: none !important; }
 .sg-game-board > .board-toolbar .board-tools-panel {
   position: absolute;

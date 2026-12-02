@@ -1,5 +1,14 @@
 # CODEX_STATE — bàn giao công việc TQS
 
+## 02/12/2026 — Nhịp bot dễ theo dõi trên bàn Quốc Chiến
+
+- Người dùng thử bản production `66604919` và thấy bot hành động quá nhanh, khó nhìn lá bài và kỹ năng. Với `new_heg_mode`, `Request` dùng nhịp cân nhắc 820–1.060 ms khi đánh và 500–740 ms khi kết thúc pha đánh. Dùng thời điểm bắt đầu để thay đổi nhẹ nhịp, giữ chuỗi ngẫu nhiên của luật. Bot bỏ qua câu hỏi đáp bài hoặc kỹ năng tùy chọn vẫn xử lý ngay. Người chơi giữ ưu tiên trả lời.
+- `UseCard` giữ lá bot đã công bố trong vùng xử lý 620 ms trước hiệu ứng. `RespondCard` giữ lá đã công bố 450 ms. Chỉ thực hiện cho bot và ghế ủy thác, sau thông báo bài công khai và ngoài yêu cầu đang chờ. Gói promotion áp đúng hai đoạn Lua từ nguồn đã kiểm và giữ logic Card Wire của bản đang chạy, gồm nhánh lọc bài đáp.
+- Bàn web hiện “Đang cân nhắc…” ở chân dung bot và hai nước đi gần nhất từ log công khai đã được Lua xử lý theo quyền nhìn. Ca Chrome/Wasmoon Card Wire v1 kiểm biểu thị lá Sát và Quan Tinh, giữ hai dòng qua thông báo vòng và tránh lấn nút điều khiển ở 320×568, 390×844, 844×390.
+- Native ARM64 cô lập, 7 ghế gồm 5 bot. Đo cân nhắc Đào 895 ms, hiển thị Đào 621 ms trước khi hồi đúng 1 HP, hiển thị Thiểm 450 ms trước khi chuyển vào chồng bỏ, kết thúc lượt sau 595 ms và bỏ qua yêu cầu tùy chọn ở dưới 1 ms. Hai client nhận `GameOver` theo điểm dừng của fixture. Có 0 phản hồi không hợp lệ, 0 traceback và cleanup PASS.
+- Ván có seed và đội hình cố định chạy 12 lượt, 138 quyết định, 116 chấp nhận, 22 bỏ qua, 0 phản hồi không hợp lệ và 0 lỗi Lua. Hai client nhận `GameOver` ở giới hạn fixture. PASS Chrome 46/46, Chrome/Wasmoon 77/77, SmartAI 16/16, 125 ca store/effects/gameplay/connection/Prompt4, QA contract 69/69, source 47/47, typecheck toàn repo và build web đúng pin `d6e266b7a844`. Lượt Chrome/Wasmoon đầu tải lại Vite do source đang được chỉnh, lượt cuối chạy đủ 77 ca.
+- Evidence `scratch/evidence/bot-readable-pacing-20261202.fihmNP3k/`. Bản sửa ở workspace. Bước tiếp theo là thử cảm nhận nhịp trong ván thật trên Chrome hoặc điện thoại sau khi phát hành được yêu cầu.
+
 ## 02/12/2026 — Phát hành tối ưu độ mượt Quốc Chiến lên production
 
 - Commit `c5c77e97` đã push `origin/main`. Kiểm delta từ bản đang chạy cho thấy chỉ TQSVN cần phát hành. Tách `TCP_NODELAY` thành patch độc lập để bootstrap cập nhật được cả cây C++ đã có patch packet validation. Kiểm SHA 14/14 pin và 16/16 patch native, QA contract 69/69, source audit trên runtime phát hành 47/47, typecheck, release contract 6/6 và PWA Chrome với 1.940 MP3 PASS.
@@ -3287,20 +3296,33 @@ CP33 Pages candidate đã LIVE bounded: `https://tqsvn.pages.dev` phát hành so
 ## Ảnh chụp Git (tự động)
 
 <!-- CODEX_SNAPSHOT_START -->
-- Ghi lúc: 2026-12-02T00:27:50.899Z (UTC).
-- Nhánh: `main` · HEAD: `c5c77e97b402`.
-- File thay đổi hiển thị: 1 (đã ẩn tên file có thể nhạy cảm và không tính chính tài liệu này).
+- Ghi lúc: 2026-12-02T00:44:57.600Z (UTC).
+- Nhánh: `main` · HEAD: `f53cc37d6535`.
+- File thay đổi hiển thị: 14 (đã ẩn tên file có thể nhạy cảm và không tính chính tài liệu này).
 
 ```text
+ M deploy/freekill-native/scripts/native-runtime-source.mjs
+ M deploy/freekill-native/scripts/promote-card-wire-v1.mjs
  M docs/CODEX_PLAN.md
+ M game/web/scripts/real-lua-e2e/run.ts
+ M game/web/scripts/smart-ai-response.test.ts
+ M game/web/src/GameBoardScreen.tsx
+ M game/web/src/PlayerPhotoPanel.tsx
+ M game/web/src/engine/hostLua.ts
+ M game/web/src/store/boardState.ts
+ M game/web/src/store/gameStore.ts
+ M game/web/src/styles.css
+ M runtime/flist.txt
+ M runtime/packages/freekill-core/ltk/server/events/usecard.lua
+ M runtime/packages/freekill-core/lua/server/request.lua
 ```
 
 Ba commit gần nhất:
 
 ```text
+f53cc37d Record verified Hegemony latency production release
 c5c77e97 Reduce native and browser latency in Hegemony
 a9d48be1 Record verified full production release for Hegemony audio and marks
-e37bce7e Release Hegemony mark AI, native audio and mobile UI improvements
 ```
 
 > Ảnh chụp này chỉ phản ánh metadata Git lúc chạy lệnh. Để biết trạng thái **ngay bây giờ**, chạy `git status --short`; không suy diễn PASS từ danh sách file.

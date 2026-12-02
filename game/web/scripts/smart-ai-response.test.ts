@@ -3045,7 +3045,7 @@ test('SmartAI response guard handles malformed prompts, invalid replies, and met
   }
 });
 
-test('Hegemony request pacing waits only for a bot action and counts time spent deciding', async () => {
+test('Hegemony bots visibly weigh play decisions while silent reactions pass immediately', async () => {
   const runtime = new LuaRuntime({
     files: mountRuntimePackages(),
     callbacks: { send() {}, ui() {}, setup() {}, log() {} },
@@ -3056,13 +3056,19 @@ test('Hegemony request pacing waits only for a bot action and counts time spent 
       FileIO.cd('packages/freekill-core')
       local Request = dofile('lua/server/request.lua')
       FileIO.cd('../..')
-      local function run(mode, command, reply, think, humanReply, humanOnly)
-        local clock, waits, timer, decisions = 0, {}, false, 0
+      local function run(mode, command, reply, think, humanReply, humanOnly, start)
+        local clock, waits, timer, decisions, botFocus = start or 0, {}, false, 0, 0
         os.getms = function() return clock end
         local room = {
           timeout = 10, getTag = Util.FalseFunc,
           getSettings = function() return mode end,
-          checkNoHuman = function() end, notifyMoveFocus = function() end,
+          checkNoHuman = function() end,
+          notifyMoveFocus = function(_, players, focus, duration)
+            if duration ~= 10000 then
+              assert(#players == 1 and players[1].id == 1 and focus == 'PlayCard')
+              botFocus = duration
+            end
+          end,
           logic = { trigger = function() end },
           room = {
             setRequestTimer = function(_, ms) assert(ms == 10500); timer = true end,
@@ -3095,14 +3101,16 @@ test('Hegemony request pacing waits only for a bot action and counts time spent 
         local request = Request:new(players, command, 1)
         request.send_encode = false
         request:ask()
-        return { wait = waits[1] or 0, bot = decisions, replied = #request.winners }
+        return { wait = waits[1] or 0, focus = botFocus, bot = decisions, replied = #request.winners }
       end
       local heg = 'new_heg_mode'
       return {
         run(heg, 'PlayCard', {card = 1}, 25),
         run(heg, 'AskForResponseCard', {card = 2}, 45),
-        run(heg, 'PlayCard', {card = 1}, 300),
+        run(heg, 'PlayCard', {card = 1}, 1100),
+        run(heg, 'PlayCard', {card = 1}, 25, nil, false, 180),
         run(heg, 'PlayCard', '', 4),
+        run(heg, 'AskForResponseCard', '__cancel', 4),
         run(heg, 'AskForOptions', {'Cancel'}, 4),
         run(heg, 'AskForChoices', {}, 4),
         run(heg, 'AskForUseCard', {card = 2}, 10, '__cancel'),
@@ -3112,11 +3120,12 @@ test('Hegemony request pacing waits only for a bot action and counts time spent 
       }
     `);
     assert.deepEqual(results, [
-      { wait: 255, bot: 1, replied: 1 }, { wait: 95, bot: 1, replied: 1 },
-      { wait: 0, bot: 1, replied: 1 }, { wait: 0, bot: 1, replied: 0 },
-      { wait: 0, bot: 1, replied: 1 }, { wait: 0, bot: 1, replied: 1 },
-      { wait: 130, bot: 1, replied: 1 }, { wait: 0, bot: 0, replied: 1 },
-      { wait: 0, bot: 0, replied: 1 }, { wait: 775, bot: 1, replied: 0 },
+      { wait: 795, focus: 795, bot: 1, replied: 1 }, { wait: 315, focus: 0, bot: 1, replied: 1 },
+      { wait: 0, focus: 0, bot: 1, replied: 1 }, { wait: 975, focus: 975, bot: 1, replied: 1 },
+      { wait: 496, focus: 496, bot: 1, replied: 0 }, { wait: 0, focus: 0, bot: 1, replied: 0 },
+      { wait: 0, focus: 0, bot: 1, replied: 1 }, { wait: 0, focus: 0, bot: 1, replied: 1 },
+      { wait: 350, focus: 0, bot: 1, replied: 1 }, { wait: 0, focus: 0, bot: 0, replied: 1 },
+      { wait: 0, focus: 0, bot: 0, replied: 1 }, { wait: 775, focus: 0, bot: 1, replied: 0 },
     ]);
   } finally {
     runtime.close();

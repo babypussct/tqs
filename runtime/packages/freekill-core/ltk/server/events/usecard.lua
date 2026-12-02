@@ -3,6 +3,12 @@
 ---@class UseCardEventWrappers: Object
 local UseCardEventWrappers = {} -- mixin
 
+local function holdBotCardOnTable(room, player, duration)
+  if room.game_finished or room.current_request or room:getSettings("gameMode") ~= "new_heg_mode" then return end
+  local state = player.serverplayer:getState()
+  if state == fk.Player_Robot or state == fk.Player_Trust then room:delay(duration) end
+end
+
 ---@return boolean
 local function exec(tp, ...)
   local event = tp:create(...)
@@ -258,6 +264,9 @@ function UseCard:main()
     room:showVirtualCard(useCardData.card, useCardData.from, footnote, self.id)
   end
 
+  -- The public card and targeting packets are already on the wire. Leave them on the table before resolving effects.
+  holdBotCardOnTable(room, useCardData.from, 620)
+
   if not useCardData.extraUse then
     useCardData.from:addCardUseHistory(useCardData.card.trueName, 1)
   end
@@ -370,6 +379,7 @@ function RespondCard:main()
     room:showVirtualCard(respondCardData.card, respondCardData.from, footnote, self.id)
   end
 
+  holdBotCardOnTable(room, respondCardData.from, 450)
   logic:trigger(fk.CardResponding, from, respondCardData)
 end
 

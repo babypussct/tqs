@@ -32,6 +32,7 @@ const { publicKey } = generateKeyPairSync('rsa', {
 });
 console.log(`Real Lua fixture: ${Object.keys(files).length} files, ${zipped.byteLength} compressed bytes`);
 const PLAYER_PILES_SCENARIO = 'Native player piles and list marks are inspectable and follow visible card-wire state';
+const RECENT_ACTIONS_SCENARIO = 'Native bot thinking and recent public actions are readable during play';
 
 function cardWireBundle() {
   const override = process.env.TQS_REAL_LUA_V1_BUNDLE;
@@ -1219,6 +1220,39 @@ try {
       // Recover effects must never display a negative damage number.
       await p.evaluate(() => window.__tqsRealLuaE2e.store.getState().dispatch('GameLog', '#HpRecover:-1:1'));
       assert.equal(await botPhoto.locator('.sg-photo-damage-pop').count(), 0);
+      assert.deepEqual((await snapshot(p)).luaErrors, []);
+    }],
+    [RECENT_ACTIONS_SCENARIO, async (p) => {
+      await p.setViewportSize({ width: 320, height: 568 });
+      const { cardId } = await p.evaluate(() => {
+        const api = window.__tqsRealLuaE2e;
+        const result = api.beginPlay(false, { playCardRequest: false });
+        api.boardNotify('CardWireNegotiated', "{protocol='TQS_HEG_CARD_WIRE',cardWireVersion=1,mode='new_heg_mode'}");
+        api.boardNotify('MoveFocus', "{{-1},'PlayCard',1800}");
+        return result;
+      });
+      const bot = p.getByRole('article', { name: 'Bot fixture', exact: true });
+      await bot.getByText('Đang cân nhắc…', { exact: true }).waitFor();
+      await p.evaluate((id) => {
+        const api = window.__tqsRealLuaE2e;
+        api.boardNotify('GameLog',
+          `{cardWireVersion=1,payload={type='#UseCardToTargets',from=-1,to={17},card={${id}}}}`);
+        api.boardNotify('GameLog', "{cardWireVersion=1,payload={type='#InvokeSkill',from=-1,arg='hs__guanxing'}}");
+        api.boardNotify('GameLog', "{cardWireVersion=1,payload={type='$RoundStart',arg=2}}");
+      }, cardId);
+      const feed = p.getByRole('list', { name: 'Nước đi gần nhất' });
+      await feed.getByText(/Quan Tinh/).waitFor();
+      const lines = await feed.getByRole('listitem').allTextContents();
+      assert.equal(lines.length, 2);
+      assert.match(lines[0], /Sát/);
+      assert.match(lines[1], /Quan Tinh/);
+      assert.equal(await feed.locator('font, b, script').count(), 0);
+      for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
+        await p.setViewportSize(viewport);
+        const position = await feed.boundingBox();
+        const tools = await p.getByRole('button', { name: 'Tùy chọn trận đấu' }).boundingBox();
+        assert.ok(position && tools && position.x >= 0 && position.x + position.width <= tools.x);
+      }
       assert.deepEqual((await snapshot(p)).luaErrors, []);
     }],
     ['Real Lua PlayCard seeds React hand/targets and only card plus target plus OK replies', async (p) => {
@@ -3137,6 +3171,8 @@ try {
   );
   const testsToRun = process.argv.includes('--player-piles')
     ? tests.filter(([name]) => name.startsWith('Native player piles') || name.startsWith('Native Reconnect rebuilds'))
+    : process.argv.includes('--recent-actions')
+    ? tests.filter(([name]) => name === RECENT_ACTIONS_SCENARIO)
     : process.argv.includes('--liaoye')
     ? tests.filter(([name]) => name.startsWith('Liêu Dã '))
     : process.argv.includes('--jilix')
@@ -3165,7 +3201,7 @@ try {
   for (const [name, test] of testsToRun) {
     let scenarioPage = page;
     try {
-      if (name === PLAYER_PILES_SCENARIO) scenarioPage = await openFixture(cardWireBundle());
+      if (name === PLAYER_PILES_SCENARIO || name === RECENT_ACTIONS_SCENARIO) scenarioPage = await openFixture(cardWireBundle());
       await test(scenarioPage);
       console.log(`PASS ${name}`);
       passed++;

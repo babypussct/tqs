@@ -649,7 +649,8 @@ export default function PlayerPhotoPanel({
           style={{ width: `${Math.round(focusProgress * 100)}%` }}
         />
         <span className="sg-photo-thinking-tip">
-          {focusState?.command ? `${text(focusState.command)}...` : 'Đang suy nghĩ...'}
+          {focusState?.command === 'PlayCard' && (player.id < 0 || player.netState === 'robot' || player.netState === 'trust')
+            ? 'Đang cân nhắc…' : focusState?.command ? `${text(focusState.command)}...` : 'Đang suy nghĩ...'}
         </span>
       </div>
     )}

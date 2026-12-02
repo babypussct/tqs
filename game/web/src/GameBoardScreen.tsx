@@ -275,8 +275,14 @@ export default function GameBoardScreen({ leave, busy, dispatch, direct, toggleT
 
   return (
     <section className="game-board sg-game-board" aria-labelledby="board-title">
-      <header className="board-toolbar" ref={toolsRef}>
+      <header className={`board-toolbar${board.recentActions.length ? ' has-recent-actions' : ''}`} ref={toolsRef}>
         <h2 id="board-title" className="sg-visually-hidden">{roomName || 'Trận đấu'}</h2>
+        {board.recentActions.length > 0 && <ol className="board-recent-actions" aria-label="Nước đi gần nhất" aria-live="polite" aria-relevant="additions">
+          {board.recentActions.map((action) => {
+            const label = localizedGameLog(action.text);
+            return <li key={action.id} title={label}>{label}</li>;
+          })}
+        </ol>}
         <button type="button" className="button secondary board-tools-toggle"
           aria-label="Tùy chọn trận đấu" aria-controls="board-tools-panel" aria-expanded={showTools}
           title="Tùy chọn trận đấu" onClick={() => { setShowLogs(false); setShowTools((open) => !open); }}>
@@ -393,7 +399,7 @@ export default function GameBoardScreen({ leave, busy, dispatch, direct, toggleT
           />
 
           <div className={`board-table sg-board-table board-table-seats-${seatProfile}`}>
-        {!gameplayActive && <div className="board-status board-table-status" role="status">
+        {!gameplayActive && board.recentActions.length === 0 && <div className="board-status board-table-status" role="status">
           Đang cập nhật diễn biến ván đấu…
         </div>}
 

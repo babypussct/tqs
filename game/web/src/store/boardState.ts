@@ -86,6 +86,7 @@ export interface BoardState {
   player: Record<number, BoardPlayer>;
   banners: Record<string, string | number | boolean>;
   logs: string[];
+  recentActions: { id: number; text: string }[];
   notice?: { text: string };
   moments: BoardMoment[];
   drawPileCount: number | null;
@@ -129,6 +130,7 @@ export function emptyBoard(): BoardState {
     player: {},
     banners: {},
     logs: [],
+    recentActions: [],
     moments: [],
     drawPileCount: null,
     discardPileCount: null,
@@ -317,6 +319,12 @@ export function updateBoard(board: BoardState, command: string, data: unknown, k
     if (typeof data !== 'string' || !data || data.length > 10000) return board;
     return { ...board, logs: [...board.logs, data].slice(-MAX_BOARD_LOGS),
       moments: recordMoment(board, { kind: 'log', text: data }) };
+  }
+  if (command === 'TableAction') {
+    if (!Array.isArray(data) || data.length !== 2 || !knownIds.includes(data[0]) ||
+        typeof data[1] !== 'string' || !data[1] || data[1].length > 2000) return board;
+    const id = (board.recentActions.at(-1)?.id ?? 0) + 1;
+    return { ...board, recentActions: [...board.recentActions.slice(-1), { id, text: data[1] }] };
   }
   if (command === 'ShowToast' && typeof data === 'string' && data.length > 0 && data.length <= 1024) {
     return { ...board, notice: { text: data } };

@@ -660,6 +660,12 @@ local function emit_web_piles()
   }))
 end
 
+local table_action_actor
+local table_action_logs = {
+  ['#UseCard'] = true, ['#UseCardToTargets'] = true, ['#UseCardToCard'] = true,
+  ['#ResponsePlayCard'] = true, ['#InvokeSkill'] = true, ['#InvokeSkillTo'] = true,
+}
+
 function FClient:notifyUI(command, data)
   if command == 'EnterRoom' then install_reconnect_skill_projection() end
   if notify_reconnect_skill_projection(command, data) then return end
@@ -752,8 +758,12 @@ function FClient:notifyUI(command, data)
   elseif command == 'SetBanner' then
     data = project_public_mark(data, true)
     if not data then return end
-  elseif command == 'GameLog' and (type(data) ~= 'string' or #data > 10000) then
-    return
+  elseif command == 'GameLog' then
+    if type(data) ~= 'string' or #data > 10000 then return end
+    if table_action_actor then
+      -- Reuse the exact text rendered by the native visibility-aware log callback.
+      J.ui('TableAction', to_json({table_action_actor, data}))
+    end
   end
   if command == 'UpdateRequestUI' and type(data) == 'table' then
     -- RoomModel.qml keeps the native fallback prompt when a card request
@@ -879,7 +889,20 @@ function __host_recv(command, hex, is_request)
     return
   end
   if command == 'CancelRequest' and ClientInstance then ClientInstance.card_wire_request = nil end
-  local ok, err = xpcall(ClientCallback, report, nil, command, hex2bin(hex), is_request)
+  local bytes = hex2bin(hex)
+  local outer_action_actor = table_action_actor
+  table_action_actor = nil
+  if command == 'GameLog' and not is_request then
+    local decoded, log = pcall(cbor.decode, bytes)
+    if decoded and type(log) == 'table' then
+      if log.cardWireVersion == 1 then log = log.payload end
+      if type(log) == 'table' and table_action_logs[log.type] and math.type(log.from) == 'integer' then
+        table_action_actor = log.from
+      end
+    end
+  end
+  local ok, err = xpcall(ClientCallback, report, nil, command, bytes, is_request)
+  table_action_actor = outer_action_actor
   if not ok then error(tostring(err), 0) end
   -- The native RoomModel.qml derives these prompts from the first request
   -- field when the server sends nil/empty prompt. Preserve that behavior in

@@ -1,5 +1,13 @@
 # CODEX_PLAN — đường đi đến Tam Quốc Sát mobile chơi được
 
+## 02/12/2026 — Nhịp bot dễ theo dõi trên bàn Quốc Chiến
+
+- [x] Tách nhịp cân nhắc của bot khỏi thời gian lá bài công khai nằm trên bàn, giữ ưu tiên và đồng hồ phản hồi của người chơi.
+- [x] Hiện trạng thái cân nhắc và hai nước đi công khai gần nhất trên web. Kiểm Chrome/Wasmoon với Card Wire v1 ở ba kích thước di động.
+- [x] Native QA 7 ghế đo nhịp Đào, Thiểm, kết thúc lượt và bỏ qua tùy chọn. Xác minh kết quả thật của Đào và vùng xử lý/bỏ của Thiểm.
+- [x] Native 12 lượt với seed cố định đạt `GameOver` theo giới hạn fixture, 138 quyết định và 0 lỗi. Build đúng pin, Chrome 46/46, Chrome/Wasmoon 77/77, SmartAI, typecheck và source audit PASS.
+- [ ] Nghiệm thu cảm nhận trong ván thật và trên thiết bị vật lý sau khi có yêu cầu phát hành.
+
 ## 02/12/2026 — Phát hành tối ưu độ mượt Quốc Chiến
 
 - [x] Push `c5c77e97`, build web đúng 14 pin và Linux AMD64 với patch TCP độc lập. Kiểm manifest, cold boot, TCP/UDP, backup DB, gateway staging và ca gameplay 7 ghế trên đúng artifact.

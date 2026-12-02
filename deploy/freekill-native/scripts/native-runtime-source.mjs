@@ -12,19 +12,43 @@ export function editOnce(file, before, after, label, previousAfter) {
   return next;
 }
 
-export function updateRequestPacing(core, reviewedFile) {
-  const file = path.join(core, 'lua/server/request.lua');
+function applyReviewedSections(file, reviewedFile, sections) {
   const reviewed = fs.readFileSync(reviewedFile, 'utf8');
-  const sections = [
-    ['        reply = ai_reply\n', '      end\n    else\n', 'track a bot action'],
-    ['  room.last_request = self\n\n', '  for _, isHuman in pairs(self.send_success) do', 'pace Hegemony bot actions'],
-  ];
-  for (const [anchor, next, label] of sections) {
+  for (const [anchor, next, label, previous] of sections) {
     const start = reviewed.indexOf(anchor);
     const end = reviewed.indexOf(next, start + anchor.length);
-    assert.ok(start >= 0 && end > start + anchor.length, `Missing reviewed request source: ${label}`);
-    editOnce(file, anchor + next, reviewed.slice(start, end) + next, label);
+    assert.ok(start >= 0 && end > start + anchor.length, `Missing reviewed source: ${label}`);
+    editOnce(file, anchor + next, reviewed.slice(start, end) + next, label,
+      previous && anchor + previous + next);
   }
+}
+
+export function updateRequestPacing(core, reviewedFile) {
+  const previousDelay = `  if self.ai_start_time and room:getSettings("gameMode") == "new_heg_mode" then
+    if self.ai_has_action and not room.game_finished then
+      local pace = self.command == "PlayCard" and 280 or 140
+      local remaining = pace - (os.getms() - self.ai_start_time) / 1000
+      if remaining > 0 then room:delay(remaining) end
+    end
+    return
+  end
+
+`;
+  applyReviewedSections(path.join(core, 'lua/server/request.lua'), reviewedFile, [
+    ['    if use_ai then --使用人机或托管则ai接管\n', '      player.ai.command = self.command', 'track the bot play decision'],
+    ['        reply = ai_reply\n', '      end\n    else\n', 'track a bot action'],
+    ['  room.last_request = self\n\n', '  for _, isHuman in pairs(self.send_success) do', 'pace Hegemony bot actions', previousDelay],
+  ]);
+}
+
+export function updateBotCardPresentation(core, reviewedFile) {
+  applyReviewedSections(path.join(core, 'ltk/server/events/usecard.lua'), reviewedFile, [
+    ['local UseCardEventWrappers = {} -- mixin\n\n', '---@return boolean', 'hold public bot cards'],
+    ['    room:showVirtualCard(useCardData.card, useCardData.from, footnote, self.id)\n  end\n\n',
+      '  if not useCardData.extraUse then', 'pace the revealed bot card'],
+    ['    room:showVirtualCard(respondCardData.card, respondCardData.from, footnote, self.id)\n  end\n\n',
+      '  logic:trigger(fk.CardResponding, from, respondCardData)', 'pace the revealed bot response'],
+  ]);
 }
 
 export function updateRpcStreamSource(core) {

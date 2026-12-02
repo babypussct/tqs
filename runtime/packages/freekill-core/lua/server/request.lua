@@ -5,6 +5,7 @@
 ---@field public accept_cancel? boolean @ 是否将取消也算作是收到肯定答复
 ---@field public ai_start_time integer? @ 只剩AI思考开始的时间（微秒），delay专用
 ---@field private ai_has_action boolean? @ AI returned an action to resolve
+---@field private ai_play_actor ServerPlayer? @ AI controlled the public play phase decision
 ---@field public timeout? integer @ 本次耗时（秒），默认为房间内配置的出手时间
 ---@field public command string @ command自然就是command
 ---@field public data table<integer, any> @ 每个player对应的询问数据
@@ -190,6 +191,7 @@ function Request:_checkReply(player, use_ai)
   else
     room:checkNoHuman()
     if use_ai then --使用人机或托管则ai接管
+      if self.command == "PlayCard" then self.ai_play_actor = player end
       player.ai.command = self.command
       -- FIXME: 后面进行SmartAI的时候准备爆破此处
       player.ai.data = self.data[player.id]
@@ -405,10 +407,24 @@ function Request:_finish()
   room.last_request = self
 
   if self.ai_start_time and room:getSettings("gameMode") == "new_heg_mode" then
-    if self.ai_has_action and not room.game_finished then
-      local pace = self.command == "PlayCard" and 280 or 140
-      local remaining = pace - (os.getms() - self.ai_start_time) / 1000
-      if remaining > 0 then room:delay(remaining) end
+    if room.game_finished or not (self.ai_has_action or self.ai_play_actor) then return end
+    local minimum
+    if self.ai_play_actor then
+      minimum = self.ai_has_action and 820 or 500
+    elseif self.command == "AskForUseCard" or self.command == "AskForResponseCard" or
+        self.command == "AskForSkillInvoke" then
+      minimum = 360
+    else
+      minimum = 180
+    end
+    -- Vary the pacing without consuming the room's gameplay RNG.
+    local pace = minimum + self.ai_start_time % 241
+    local remaining = math.ceil(pace - (os.getms() - self.ai_start_time) / 1000)
+    if remaining > 0 then
+      if self.ai_play_actor then
+        room:notifyMoveFocus({ self.ai_play_actor }, "PlayCard", remaining)
+      end
+      room:delay(remaining)
     end
     return
   end
