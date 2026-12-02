@@ -1,5 +1,14 @@
 # CODEX_STATE — bàn giao công việc TQS
 
+## 02/12/2026 — Phát hành nhịp bot dễ theo dõi lên production
+
+- Commit nguồn `ede1282a` đã push `origin/main`. Phạm vi phát hành gồm web và hai Lua Quốc Chiến. Đối chiếu binary Linux AMD64 SHA-256 `47a60a3690b7103dae140e74731428a7f053670b2397879b7caabbf78ab7ab53` và source gateway với bản đang phục vụ. TQSShop khớp 8/8 tài nguyên qua kiểm tra trước và sau.
+- Native `tqsvn-native-release-bbd1319b`, MD5 `bbd1319b41578bd5a0bde1d8795fe763`, 5.596 mục. Thay đúng `lua/server/request.lua` và `ltk/server/events/usecard.lua` trên runtime đã triển khai. Cold boot cô lập, DB mới, TCP/UDP 12/12, backup DB và gateway staging đều PASS. Bundle `af187ec118f78dae`, 5.346 tệp, Card Wire v1, ZIP SHA-256 `898c3c44d9d938872df5de4390f63939b1cfd4fc629633c48388b8c843fa9967`.
+- Trên đúng binary Linux và manifest phát hành, fixture 7 ghế và 5 bot PASS. Cân nhắc trước khi đánh Đào 1.028 ms, Đào nằm trên bàn 626 ms trước hồi máu, Thiểm hiện 458 ms, kết thúc pha đánh 604 ms. Cả hai client nhận `GameOver` ở điểm dừng fixture, 0 phản hồi không hợp lệ và 0 lỗi Lua. Browser Card Wire v1 kiểm trạng thái cân nhắc và hai nước đi gần nhất trên ba kích thước. PWA offline giải mã 1.940 MP3 và range 206/416 PASS.
+- Cloudflare Pages Direct Upload `030dab88`, build/SW `e56e85d0bc2c747940e22e35b0064b24569925e4f42e6c02aae873dfa892ab30`, JS `index-DkdpMY7o.js`. Native cutover tại 0 phòng, 0 ván và 0 kết nối, gateway và tunnel giữ invocation. Thời gian quy trình chuyển bản 30.567 ms.
+- Smoke trên URL phát hành và alias PASS HTML, JS, CSS, SW, manifest/ZIP và byte hai Lua. Lượt đầu alias trả HTML cũ trong lúc đồng bộ, lượt cuối khớp byte và Chrome 390×844 thấy đúng build/bundle với 0 lỗi trang. WSS upgrade và native challenge PASS, helper OAuth 200, session thiếu xác thực 401. DB current, rollback và backup qua `quick_check`, TCP 9527 và cleanup QA PASS. Giữ rollback native `66604919`, Pages `0f47e4ec`.
+- Evidence `scratch/evidence/readable-bots-production-20261202.dSTa5VFp/`. Kiểm cảm nhận trong ván production sau đăng nhập và trên điện thoại thật vẫn mở.
+
 ## 02/12/2026 — Nhịp bot dễ theo dõi trên bàn Quốc Chiến
 
 - Người dùng thử bản production `66604919` và thấy bot hành động quá nhanh, khó nhìn lá bài và kỹ năng. Với `new_heg_mode`, `Request` dùng nhịp cân nhắc 820–1.060 ms khi đánh và 500–740 ms khi kết thúc pha đánh. Dùng thời điểm bắt đầu để thay đổi nhẹ nhịp, giữ chuỗi ngẫu nhiên của luật. Bot bỏ qua câu hỏi đáp bài hoặc kỹ năng tùy chọn vẫn xử lý ngay. Người chơi giữ ưu tiên trả lời.
@@ -3296,33 +3305,20 @@ CP33 Pages candidate đã LIVE bounded: `https://tqsvn.pages.dev` phát hành so
 ## Ảnh chụp Git (tự động)
 
 <!-- CODEX_SNAPSHOT_START -->
-- Ghi lúc: 2026-12-02T00:44:57.600Z (UTC).
-- Nhánh: `main` · HEAD: `f53cc37d6535`.
-- File thay đổi hiển thị: 14 (đã ẩn tên file có thể nhạy cảm và không tính chính tài liệu này).
+- Ghi lúc: 2026-12-02T00:50:47.179Z (UTC).
+- Nhánh: `main` · HEAD: `ede1282a48ae`.
+- File thay đổi hiển thị: 1 (đã ẩn tên file có thể nhạy cảm và không tính chính tài liệu này).
 
 ```text
- M deploy/freekill-native/scripts/native-runtime-source.mjs
- M deploy/freekill-native/scripts/promote-card-wire-v1.mjs
  M docs/CODEX_PLAN.md
- M game/web/scripts/real-lua-e2e/run.ts
- M game/web/scripts/smart-ai-response.test.ts
- M game/web/src/GameBoardScreen.tsx
- M game/web/src/PlayerPhotoPanel.tsx
- M game/web/src/engine/hostLua.ts
- M game/web/src/store/boardState.ts
- M game/web/src/store/gameStore.ts
- M game/web/src/styles.css
- M runtime/flist.txt
- M runtime/packages/freekill-core/ltk/server/events/usecard.lua
- M runtime/packages/freekill-core/lua/server/request.lua
 ```
 
 Ba commit gần nhất:
 
 ```text
+ede1282a Make Hegemony bot actions easier to follow
 f53cc37d Record verified Hegemony latency production release
 c5c77e97 Reduce native and browser latency in Hegemony
-a9d48be1 Record verified full production release for Hegemony audio and marks
 ```
 
 > Ảnh chụp này chỉ phản ánh metadata Git lúc chạy lệnh. Để biết trạng thái **ngay bây giờ**, chạy `git status --short`; không suy diễn PASS từ danh sách file.

@@ -1,5 +1,11 @@
 # CODEX_PLAN — đường đi đến Tam Quốc Sát mobile chơi được
 
+## 02/12/2026 — Phát hành nhịp bot dễ theo dõi lên production
+
+- [x] Push `ede1282a`, build web đúng pin, cài hai Lua vào native staging và kiểm đúng binary Linux. Cold boot, TCP/UDP, backup DB/gateway và ca 7 ghế PASS.
+- [x] Phát hành Pages `030dab88` và native `bbd1319b`. Hai URL smoke, WebSocket, byte hai Lua, DB, dịch vụ, cleanup và Shop 8/8 PASS.
+- [ ] Kiểm cảm nhận nhịp trong ván production sau đăng nhập và trên điện thoại thật.
+
 ## 02/12/2026 — Nhịp bot dễ theo dõi trên bàn Quốc Chiến
 
 - [x] Tách nhịp cân nhắc của bot khỏi thời gian lá bài công khai nằm trên bàn, giữ ưu tiên và đồng hồ phản hồi của người chơi.
