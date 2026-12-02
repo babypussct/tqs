@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { localizedGameLog, useDisplayText } from './engine/displayText';
 import type { BoardEquipment } from './store/boardState';
 import { useGameStore } from './store/gameStore';
@@ -55,7 +56,10 @@ export default function GameBoardScreen({ leave, busy, dispatch, direct, toggleT
   toggleTrust?: () => void; prelightSkill: (skillName: string, prelight: boolean) => void;
   regularSkills?: RegularSkill[]; getGeneralSkills?: (name: string) => string[]; getSkillAudioExtension?: (name: string) => string; nativeAudioEvents?: boolean;
 }) {
-  const { players, board, ownId, roomName, gameplay, pendingRequest, fakeSkills, nativeVfxEvents } = useGameStore((s) => s);
+  const { players, board, ownId, roomName, gameplay, pendingRequest, fakeSkills, nativeVfxEvents } = useGameStore(useShallow((s) => ({
+    players: s.players, board: s.board, ownId: s.ownId, roomName: s.roomName, gameplay: s.gameplay,
+    pendingRequest: s.pendingRequest, fakeSkills: s.fakeSkills, nativeVfxEvents: s.nativeVfxEvents,
+  })));
   const text = useDisplayText();
   const isMobilePortrait = useMediaQuery('(max-width: 600px) and (orientation: portrait)');
   const isMobileLandscape = useMediaQuery('(orientation: landscape) and (max-height: 520px)');

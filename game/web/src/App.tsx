@@ -1,5 +1,6 @@
 import { soundManager } from './engine/webAudioSfx';
 import { useEffect, useMemo, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { GameAdapter } from './engine/gameAdapter';
 import { useGameStore } from './store/gameStore';
 import GameBoardScreen from './GameBoardScreen';
@@ -50,7 +51,12 @@ export default function App() {
   }, [updates]);
   const loadedManifest = useGameStore((s) => s.manifest);
   useEffect(() => { if (loadedManifest) void updates.check(); }, [loadedManifest, updates]);
-  const snapshot = useGameStore();
+  const snapshot = useGameStore(useShallow((s) => ({
+    phase: s.phase, roundId: s.roundId, connection: s.connection, progress: s.progress, error: s.error,
+    result: s.result, regularSkills: s.regularSkills, pendingRequest: s.pendingRequest,
+    skillInvoke: s.skillInvoke, initialGeneral: s.initialGeneral,
+    trusting: s.players.find((player) => player.id === s.ownId)?.netState === 'trust',
+  })));
   const [busy, setBusy] = useState(false);
   const [networkOnline, setNetworkOnline] = useState(navigator.onLine);
   const [exitAction, setExitAction] = useState<'leave' | 'disconnect' | null>(null);
@@ -60,7 +66,7 @@ export default function App() {
     window.addEventListener('offline', changed);
     return () => { window.removeEventListener('online', changed); window.removeEventListener('offline', changed); };
   }, []);
-  const trusting = snapshot.players.find((player) => player.id === snapshot.ownId)?.netState === 'trust';
+  const trusting = snapshot.trusting;
   // Gameplay requests already own a prompt, countdown and action bar inside
   // GameBoardScreen. Keeping the legacy global warning for them consumes
   // portrait height twice and pushes the hand rail below the fold. Native

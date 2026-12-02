@@ -277,6 +277,7 @@ export default defineConfig({
     __APP_BUILT_AT__: JSON.stringify(buildTimestamp),
   },
   plugins: [react(), servePackagesPlugin, serveRealLuaFixturePlugin, buildStampPlugin],
+  optimizeDeps: { include: ['zustand/react/shallow'] },
   server: {
     proxy: {
       '/gateway': {

@@ -136,7 +136,13 @@ test('native socket patches apply after the complete production patch sequence',
   const validation = path.join(patchDir, 'tqs-native-packet-validation.patch');
   applyPatch(source, validation, true);
   applyPatch(source, validation);
+  const noDelayPatch = path.join(patchDir, 'tqs-native-tcp-no-delay.patch');
+  applyPatch(source, noDelayPatch, true);
+  applyPatch(source, noDelayPatch);
+  execFileSync('patch', ['--dry-run', '--force', '--reverse', '-p1', '-d', source,
+    '-i', noDelayPatch], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   const hardened = readFileSync(path.join(source, 'src/network/client_socket.cpp'), 'utf8');
+  assert.match(hardened, /m_socket\.set_option\(tcp::no_delay\(true\), option_error\)/u);
   assert.match(hardened, /maxPacketBytes = 4 \* 1024 \* 1024/u);
   assert.match(hardened, /!builder.accepted/u);
   assert.doesNotMatch(hardened, /cbor_describe/u);

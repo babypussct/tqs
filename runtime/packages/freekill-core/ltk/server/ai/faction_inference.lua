@@ -195,14 +195,12 @@ function FactionInference:relation(target)
   end
   local evidence = 0
   for _, observation in ipairs(self.observations) do
-    local actor, affected = lookup(ai.room, observation.actor), nil
     for _, id in ipairs(observation.targets) do
-      affected = lookup(ai.room, id)
       local reference
       if target.id == observation.actor then
-        reference = affected
+        reference = lookup(ai.room, id)
       elseif target.id == id then
-        reference = actor
+        reference = lookup(ai.room, observation.actor)
       end
       -- Reference must have a PUBLIC kingdom (or be the BOT itself).
       local kingdom = reference and knownKingdom(ai, reference)

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useGameStore } from './store/gameStore';
 import { BUILD, buildLabel } from './system/buildInfo';
 import { fetchFresh, useUpdateStore, type UpdateCoordinator } from './system/updates';
@@ -8,7 +9,9 @@ import SystemDialog from './SystemDialog';
 export default function StatusFooter({ gateway, updates, disconnect }: {
   gateway: string; updates: UpdateCoordinator; disconnect: () => void;
 }) {
-  const { phase, connection, manifest, progress } = useGameStore();
+  const { phase, connection, manifest, progress } = useGameStore(useShallow((s) => ({
+    phase: s.phase, connection: s.connection, manifest: s.manifest, progress: s.progress,
+  })));
   const update = useUpdateStore();
   const [modal, setModal] = useState<'signal' | 'version' | null>(null);
   const [sample, setSample] = useState<SignalSample>({ online: navigator.onLine, rtt: null, failed: false });

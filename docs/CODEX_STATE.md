@@ -1,5 +1,14 @@
 # CODEX_STATE — bàn giao công việc TQS
 
+## 02/12/2026 — Giảm độ trễ máy chủ và nhịp bot Quốc Chiến
+
+- Tìm thấy `Request:_finish()` chèn tối thiểu 800 ms cho yêu cầu bot, kể cả khi bot bỏ qua. Với `new_heg_mode`, bỏ khoảng chờ khi bot hủy hoặc trả lựa chọn trống. Khi bot có nước đi, chờ phần còn lại của mốc 280 ms cho `PlayCard` hoặc 140 ms cho yêu cầu khác. Mốc bao gồm thời gian SmartAI đã tính và giữ nguyên thứ tự ưu tiên phản hồi của người chơi. Giảm tra cứu ghế ngoài các hành động công khai liên quan trong suy luận phe.
+- Bật `TCP_NODELAY` ở socket native chiều máy chủ. Web giới hạn cập nhật của App, bàn đấu và thanh trạng thái theo trường thực dùng. Cập nhật hash patch C++, hai mục `runtime/flist.txt` và luồng promotion để đưa đúng thay đổi `Request` vào runtime Card Wire v1. Promotion chạy lặp cho cùng byte, bản native A/B chỉ khác hai Lua và socket C++.
+- Đối chứng native ARM64 cục bộ, 7 ghế gồm 5 bot và 2 client, cùng kịch bản cố định. Bỏ qua `800 ms → <1 ms`, đánh Đào `801 → 281 ms`, hai lần xếp bài Quan Tinh `802–803 → 142–143 ms`. Đào hồi đúng 1 HP, Quan Tinh và Bát Quái PASS, hai client nhận `GameOver` giới hạn của fixture, 0 phản hồi AI không hợp lệ, 0 traceback và cổng QA đóng sau mỗi lượt.
+- PASS SmartAI 16/16, gameplay/store/connection/recovery/Prompt4 116/116, QA server 69/69, Card Wire source 47/47, Chrome 46/46, Chrome/Wasmoon 76/76, typecheck toàn repo, Lua 5.4, pin 14/14 và native patch 15/15, build web đúng pin `36ca1010b757`. Lượt Chrome đầu gặp Vite nạp lại React khi tối ưu dependency từ trang fixture, đã sửa bằng cách cấu hình prebundle. Lượt build và Chrome/Wasmoon với upstream cục bộ lệch pin được chạy lại trên đúng 14 pin.
+- Ván có seed và đội hình cố định đã chạy 12 lượt qua hai vòng, ghi 159 quyết định, 130 chấp nhận, 0 phản hồi không hợp lệ và 0 lỗi Lua. Fixture chủ động phát `GameOver` ở lượt 12. Một lượt thử có đội hình ngẫu nhiên đã dừng sau 11 lượt khi bộ chiếu Card Wire từ chối một tiêu ký công khai dạng bảng. Bước kế tiếp tái hiện lỗi đó theo tướng/kỹ năng để kiểm schema.
+- Evidence `scratch/evidence/hegemony-pacing-20261202.EBBIt81g/`. Chưa phát hành hoặc đo độ trễ từ mạng và thiết bị thật.
+
 ## 02/12/2026 — Phát hành toàn bộ SmartAI tiêu ký, âm thanh và giao diện Quốc Chiến
 
 - Source `e37bce7e9d7d1e69c5bb7a215236ef99066e703e` (34 file) đã commit/push `origin/main`. Phạm vi gồm SmartAI dùng Âm Dương Ngư, Tiên Phong, Châu Liên Bích Hợp, Dã Tâm Gia; audio nguồn FreeKill/PWA và các cải thiện đăng nhập, sảnh, thao tác trận và GameOver. Không có delta nguồn Shop, gateway hoặc native C++ từ release trước; Shop kiểm 8/8 asset, gateway source SHA-256 `b27fc988e4299e82bd5699ab0ce613f7c70a0fa3fccd94e21ec6e7fcf8b196a3` trước/sau cutover.
@@ -3269,20 +3278,33 @@ CP33 Pages candidate đã LIVE bounded: `https://tqsvn.pages.dev` phát hành so
 ## Ảnh chụp Git (tự động)
 
 <!-- CODEX_SNAPSHOT_START -->
-- Ghi lúc: 2026-12-01T17:21:33.240Z (UTC).
-- Nhánh: `main` · HEAD: `e37bce7e9d7d`.
-- File thay đổi hiển thị: 1 (đã ẩn tên file có thể nhạy cảm và không tính chính tài liệu này).
+- Ghi lúc: 2026-12-02T00:10:07.068Z (UTC).
+- Nhánh: `main` · HEAD: `a9d48be1bee5`.
+- File thay đổi hiển thị: 14 (đã ẩn tên file có thể nhạy cảm và không tính chính tài liệu này).
 
 ```text
+ M deploy/freekill-native/patches/freekill-asio/tqs-native-socket-lifecycle.patch
+ M deploy/freekill-native/qa/card-wire-native-source.test.mjs
+ M deploy/freekill-native/scripts/native-runtime-source.mjs
+ M deploy/freekill-native/scripts/promote-card-wire-v1.mjs
+ M deploy/freekill-native/upstream-baseline.env
  M docs/CODEX_PLAN.md
+ M game/web/scripts/smart-ai-response.test.ts
+ M game/web/src/App.tsx
+ M game/web/src/GameBoardScreen.tsx
+ M game/web/src/StatusFooter.tsx
+ M game/web/vite.config.ts
+ M runtime/flist.txt
+ M runtime/packages/freekill-core/ltk/server/ai/faction_inference.lua
+ M runtime/packages/freekill-core/lua/server/request.lua
 ```
 
 Ba commit gần nhất:
 
 ```text
+a9d48be1 Record verified full production release for Hegemony audio and marks
 e37bce7e Release Hegemony mark AI, native audio and mobile UI improvements
 45e73f03 Record verified SmartAI and soul picker production release
-571a7256 Balance Hegemony AI factions and enable web soul selection
 ```
 
 > Ảnh chụp này chỉ phản ánh metadata Git lúc chạy lệnh. Để biết trạng thái **ngay bây giờ**, chạy `git status --short`; không suy diễn PASS từ danh sách file.

@@ -1,0 +1,13 @@
+--- a/src/network/client_socket.cpp
++++ b/src/network/client_socket.cpp
+@@ -21,5 +21,10 @@
+ void ClientSocket::start() {
+   if (is_closed || is_closing) return;
++  // Flush small, sequential game notifications without waiting for a TCP ACK.
++  boost::system::error_code option_error;
++  m_socket.set_option(tcp::no_delay(true), option_error);
++  if (option_error) spdlog::warn("Could not enable TCP_NODELAY: {}", option_error.message());
++
+   // Keep the read buffer alive until the coroutine and its pending I/O finish.
+   asio::co_spawn(m_socket.get_executor(), reader(),
+     [self = shared_from_this()](std::exception_ptr error) {

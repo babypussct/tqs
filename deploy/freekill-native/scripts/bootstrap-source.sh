@@ -42,6 +42,7 @@ CARD_WIRE_BRIDGE_PATCH_FILE="$DEPLOY_DIR/patches/freekill-asio/tqs-card-wire-can
 CARD_WIRE_SNAPSHOT_PATCH_FILE="$DEPLOY_DIR/$TQS_UPSTREAM_PATCH_CARD_WIRE_SNAPSHOT_PATH"
 CLIENT_SOCKET_STREAM_PATCH_FILE="$DEPLOY_DIR/$TQS_UPSTREAM_PATCH_CLIENT_SOCKET_STREAM_PATH"
 SOCKET_LIFECYCLE_PATCH_FILE="$DEPLOY_DIR/$TQS_UPSTREAM_PATCH_SOCKET_LIFECYCLE_PATH"
+TCP_NO_DELAY_PATCH_FILE="$DEPLOY_DIR/$TQS_UPSTREAM_PATCH_TCP_NO_DELAY_PATH"
 PACKET_VALIDATION_PATCH_FILE="$DEPLOY_DIR/$TQS_UPSTREAM_PATCH_PACKET_VALIDATION_PATH"
 ROUTER_REQUEST_PATCH_FILE="$DEPLOY_DIR/$TQS_UPSTREAM_PATCH_ROUTER_REQUEST_PATH"
 RPC_WIRE_PATCH_FILE="$DEPLOY_DIR/$TQS_UPSTREAM_PATCH_RPC_WIRE_PATH"
@@ -64,6 +65,7 @@ CMAKE_SHA256="5a6c61cb62b38e153148a2c8d4af7b3d387f0c8c32b6dbceb5eb4af113efd65a"
 [[ -f "$CARD_WIRE_SNAPSHOT_PATCH_FILE" ]] || die "Missing card-wire snapshot compression patch: $CARD_WIRE_SNAPSHOT_PATCH_FILE"
 [[ -f "$CLIENT_SOCKET_STREAM_PATCH_FILE" ]] || die "Missing client socket stream patch: $CLIENT_SOCKET_STREAM_PATCH_FILE"
 [[ -f "$SOCKET_LIFECYCLE_PATCH_FILE" ]] || die "Missing native socket lifecycle patch: $SOCKET_LIFECYCLE_PATCH_FILE"
+[[ -f "$TCP_NO_DELAY_PATCH_FILE" ]] || die "Missing native TCP_NODELAY patch: $TCP_NO_DELAY_PATCH_FILE"
 [[ -f "$PACKET_VALIDATION_PATCH_FILE" ]] || die "Missing native packet validation patch: $PACKET_VALIDATION_PATCH_FILE"
 [[ -f "$ROUTER_REQUEST_PATCH_FILE" ]] || die "Missing native router request patch: $ROUTER_REQUEST_PATCH_FILE"
 [[ -f "$RPC_WIRE_PATCH_FILE" ]] || die "Missing native RPC wire patch: $RPC_WIRE_PATCH_FILE"
@@ -75,6 +77,7 @@ CMAKE_SHA256="5a6c61cb62b38e153148a2c8d4af7b3d387f0c8c32b6dbceb5eb4af113efd65a"
 printf '%s  %s\n' "$TQS_UPSTREAM_PATCH_CARD_WIRE_SNAPSHOT_SHA256" "$CARD_WIRE_SNAPSHOT_PATCH_FILE" | sha256sum -c --status || die "Card-wire snapshot compression patch digest mismatch"
 printf '%s  %s\n' "$TQS_UPSTREAM_PATCH_CLIENT_SOCKET_STREAM_SHA256" "$CLIENT_SOCKET_STREAM_PATCH_FILE" | sha256sum -c --status || die "Client socket stream patch digest mismatch"
 printf '%s  %s\n' "$TQS_UPSTREAM_PATCH_SOCKET_LIFECYCLE_SHA256" "$SOCKET_LIFECYCLE_PATCH_FILE" | sha256sum -c --status || die "Native socket lifecycle patch digest mismatch"
+printf '%s  %s\n' "$TQS_UPSTREAM_PATCH_TCP_NO_DELAY_SHA256" "$TCP_NO_DELAY_PATCH_FILE" | sha256sum -c --status || die "Native TCP_NODELAY patch digest mismatch"
 printf '%s  %s\n' "$TQS_UPSTREAM_PATCH_PACKET_VALIDATION_SHA256" "$PACKET_VALIDATION_PATCH_FILE" | sha256sum -c --status || die "Native packet validation patch digest mismatch"
 printf '%s  %s\n' "$TQS_UPSTREAM_PATCH_ROUTER_REQUEST_SHA256" "$ROUTER_REQUEST_PATCH_FILE" | sha256sum -c --status || die "Native router request patch digest mismatch"
 printf '%s  %s\n' "$TQS_UPSTREAM_PATCH_RPC_WIRE_SHA256" "$RPC_WIRE_PATCH_FILE" | sha256sum -c --status || die "Native RPC wire patch digest mismatch"
@@ -228,6 +231,13 @@ if ! patch --dry-run --force --reverse -p1 -d "$SOURCE_DIR" < "$PACKET_VALIDATIO
   patch --batch --forward -p1 -d "$SOURCE_DIR" < "$PACKET_VALIDATION_PATCH_FILE" >/dev/null
 fi
 printf 'Native packet validation patch: %s\n' "$(basename "$PACKET_VALIDATION_PATCH_FILE")"
+
+if ! patch --dry-run --force --reverse -p1 -d "$SOURCE_DIR" < "$TCP_NO_DELAY_PATCH_FILE" >/dev/null; then
+  patch --dry-run --batch --forward -p1 -d "$SOURCE_DIR" < "$TCP_NO_DELAY_PATCH_FILE" >/dev/null ||
+    die "Native TCP_NODELAY patch does not apply cleanly to $actual_source"
+  patch --batch --forward -p1 -d "$SOURCE_DIR" < "$TCP_NO_DELAY_PATCH_FILE" >/dev/null
+fi
+printf 'Native TCP_NODELAY patch: %s\n' "$(basename "$TCP_NO_DELAY_PATCH_FILE")"
 
 if ! patch --dry-run --force --reverse -p1 -d "$SOURCE_DIR" < "$REGISTRY_OWNERSHIP_PATCH_FILE" >/dev/null; then
   if ! patch --dry-run --force --reverse -p1 -d "$SOURCE_DIR" < "$TASK_OWNERSHIP_PATCH_FILE" >/dev/null; then

@@ -1,5 +1,13 @@
 # CODEX_PLAN — đường đi đến Tam Quốc Sát mobile chơi được
 
+## 02/12/2026 — Giảm độ trễ máy chủ và nhịp bot Quốc Chiến
+
+- [x] Bỏ khoảng chờ cho bot bỏ qua, rút ngắn nhịp đánh và đáp, giữ ưu tiên phản hồi của người chơi. Giảm tra cứu phe, bật `TCP_NODELAY` chiều native và giới hạn render web qua selector.
+- [x] Đối chứng native cục bộ 7 ghế trên cùng kịch bản, giữ hiệu ứng Quan Tinh/Bát Quái/Đào và `GameOver` của fixture. Bỏ qua `800 ms → <1 ms`, đánh Đào `801 → 281 ms`, Quan Tinh `802–803 → 142–143 ms`.
+- [x] Ván có seed/đội hình cố định chạy 12 lượt, 159 quyết định, 0 phản hồi không hợp lệ và 0 lỗi Lua, kết thúc theo giới hạn fixture.
+- [x] PASS build đúng 14 pin, patch digest, SmartAI, typecheck, QA server/source, Chrome 46/46 và Chrome/Wasmoon 76/76. Promotion Card Wire v1 lặp lại cùng byte.
+- [ ] Tái hiện tiêu ký công khai dạng bảng bị bộ chiếu từ chối trong lượt thử có đội hình ngẫu nhiên. Nghiệm thu toàn ván và độ trễ trên production/thiết bị thật khi phát hành.
+
 ## 02/12/2026 — Phát hành toàn bộ SmartAI tiêu ký, âm thanh và giao diện
 
 - [x] Commit/push 34 file `e37bce7e`; build đúng pin, typecheck, unit 165/165, QA server 69/69, audit source 47/47, Chrome 46/46, Lua 76/76, auth popup và PWA 1.940 MP3 PASS.

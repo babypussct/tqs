@@ -3045,6 +3045,84 @@ test('SmartAI response guard handles malformed prompts, invalid replies, and met
   }
 });
 
+test('Hegemony request pacing waits only for a bot action and counts time spent deciding', async () => {
+  const runtime = new LuaRuntime({
+    files: mountRuntimePackages(),
+    callbacks: { send() {}, ui() {}, setup() {}, log() {} },
+  });
+  await runtime.start();
+  try {
+    const results = runtime.eval<unknown[]>(`
+      FileIO.cd('packages/freekill-core')
+      local Request = dofile('lua/server/request.lua')
+      FileIO.cd('../..')
+      local function run(mode, command, reply, think, humanReply, humanOnly)
+        local clock, waits, timer, decisions = 0, {}, false, 0
+        os.getms = function() return clock end
+        local room = {
+          timeout = 10, getTag = Util.FalseFunc,
+          getSettings = function() return mode end,
+          checkNoHuman = function() end, notifyMoveFocus = function() end,
+          logic = { trigger = function() end },
+          room = {
+            setRequestTimer = function(_, ms) assert(ms == 10500); timer = true end,
+            destroyRequestTimer = function() timer = false end,
+          },
+          delay = function(self, ms)
+            assert(not timer and not self.current_request and self.last_request)
+            waits[#waits + 1] = ms
+          end,
+          yield = function() error('unexpected wait for a reply') end,
+        }
+        local function seat(id, state)
+          local controller = {
+            getState = function() return state end, thinking = function() return false end,
+            setThinking = function() end, doRequest = function() end,
+            waitForReply = function() return humanReply end,
+          }
+          return { id = id, room = room, serverplayer = controller, _observers = { controller },
+            doNotify = function() end,
+            ai = { makeReply = function()
+              decisions = decisions + 1
+              clock = clock + think * 1000
+              return reply
+            end },
+          }
+        end
+        local bot, human = seat(1, fk.Player_Robot), seat(2, fk.Player_Online)
+        local players = humanOnly and { human } or humanReply and { bot, human } or { bot }
+        room.players = players
+        local request = Request:new(players, command, 1)
+        request.send_encode = false
+        request:ask()
+        return { wait = waits[1] or 0, bot = decisions, replied = #request.winners }
+      end
+      local heg = 'new_heg_mode'
+      return {
+        run(heg, 'PlayCard', {card = 1}, 25),
+        run(heg, 'AskForResponseCard', {card = 2}, 45),
+        run(heg, 'PlayCard', {card = 1}, 300),
+        run(heg, 'PlayCard', '', 4),
+        run(heg, 'AskForOptions', {'Cancel'}, 4),
+        run(heg, 'AskForChoices', {}, 4),
+        run(heg, 'AskForUseCard', {card = 2}, 10, '__cancel'),
+        run(heg, 'AskForUseCard', {card = 2}, 10, 'accepted'),
+        run(heg, 'PlayCard', {}, 0, 'accepted', true),
+        run('aaa_role_mode', 'PlayCard', '', 25),
+      }
+    `);
+    assert.deepEqual(results, [
+      { wait: 255, bot: 1, replied: 1 }, { wait: 95, bot: 1, replied: 1 },
+      { wait: 0, bot: 1, replied: 1 }, { wait: 0, bot: 1, replied: 0 },
+      { wait: 0, bot: 1, replied: 1 }, { wait: 0, bot: 1, replied: 1 },
+      { wait: 130, bot: 1, replied: 1 }, { wait: 0, bot: 0, replied: 1 },
+      { wait: 0, bot: 0, replied: 1 }, { wait: 775, bot: 1, replied: 0 },
+    ]);
+  } finally {
+    runtime.close();
+  }
+});
+
 test('generic active chooser rejects empty cancelable replies and replays card-dependent targets', async () => {
   const runtime = new LuaRuntime({
     files: mountRuntimePackages(),

@@ -12,7 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { updatePublicGeneralSource } from './hegemony-public-general.mjs';
 import { updateRequestVisibility } from './card-wire-request-runtime.mjs';
-import { editOnce, updateRpcStreamSource } from './native-runtime-source.mjs';
+import { editOnce, updateRequestPacing, updateRpcStreamSource } from './native-runtime-source.mjs';
 import { updateYingshisWire } from './yingshis-wire-runtime.mjs';
 import { updateYiguiRuntime } from './hegemony-yigui-runtime.mjs';
 import { updateXuanhuoRuntime } from './hegemony-xuanhuo-runtime.mjs';
@@ -266,6 +266,7 @@ for (const [relative, reviewedFile, previousHash] of wireModules) {
 }
 
 updateYingshisWire(core);
+updateRequestPacing(core, path.join(repositoryRuntime, 'packages/freekill-core/lua/server/request.lua'));
 updateYiguiRuntime(hegemony);
 updateXuanhuoRuntime(hegemony);
 

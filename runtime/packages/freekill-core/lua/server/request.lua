@@ -4,6 +4,7 @@
 ---@field public n integer @ 产生n个winner后，询问直接结束
 ---@field public accept_cancel? boolean @ 是否将取消也算作是收到肯定答复
 ---@field public ai_start_time integer? @ 只剩AI思考开始的时间（微秒），delay专用
+---@field private ai_has_action boolean? @ AI returned an action to resolve
 ---@field public timeout? integer @ 本次耗时（秒），默认为房间内配置的出手时间
 ---@field public command string @ command自然就是command
 ---@field public data table<integer, any> @ 每个player对应的询问数据
@@ -222,6 +223,10 @@ function Request:_checkReply(player, use_ai)
         reply = "__cancel"
       else
         reply = ai_reply
+        if reply ~= "" and reply ~= "__cancel" and reply ~= "Cancel" and
+          (type(reply) ~= "table" or (next(reply) ~= nil and reply[1] ~= "Cancel")) then
+          self.ai_has_action = true
+        end
       end
     else
       -- 还没轮到AI呢，所以需要标记为未答复
@@ -398,6 +403,15 @@ function Request:_finish()
   end
   room.current_request = nil
   room.last_request = self
+
+  if self.ai_start_time and room:getSettings("gameMode") == "new_heg_mode" then
+    if self.ai_has_action and not room.game_finished then
+      local pace = self.command == "PlayCard" and 280 or 140
+      local remaining = pace - (os.getms() - self.ai_start_time) / 1000
+      if remaining > 0 then room:delay(remaining) end
+    end
+    return
+  end
 
   for _, isHuman in pairs(self.send_success) do
     if not self.ai_start_time then break end
