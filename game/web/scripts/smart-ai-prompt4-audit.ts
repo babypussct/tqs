@@ -818,13 +818,13 @@ export async function runPrompt4Audit(files: Map<string, Uint8Array> = candidate
   try {
     await runtime.start();
     const activeProfiles = files.has('packages/freekill-core/ltk/server/ai/hegemony_active.lua')
-      ? 'local activeProfiles = dofile("packages/freekill-core/ltk/server/ai/hegemony_active.lua")\n'
+      ? 'FileIO.cd("packages/freekill-core")\nlocal activeProfiles = require("ltk.server.ai.hegemony_active")\nFileIO.cd("../..")\n'
       : 'local activeProfiles = nil\n';
     const viewAsProfiles = files.has('packages/freekill-core/ltk/server/ai/hegemony_view_as.lua')
       ? 'local viewAsProfiles = dofile("packages/freekill-core/ltk/server/ai/hegemony_view_as.lua")\n'
       : 'local viewAsProfiles = nil\n';
     const triggerProfiles = files.has('packages/freekill-core/ltk/server/ai/hegemony_trigger.lua')
-      ? 'local triggerProfiles = dofile("packages/freekill-core/ltk/server/ai/hegemony_trigger.lua")\n'
+      ? 'FileIO.cd("packages/freekill-core")\nlocal triggerProfiles = require("ltk.server.ai.hegemony_trigger")\nFileIO.cd("../..")\n'
       : 'local triggerProfiles = nil\n';
     const audit = activeProfiles + viewAsProfiles + triggerProfiles + literalHegemonyGrants(files) + LUA_PROMPT4_AUDIT;
     const luaReport = await runtime.eval<LuaPrompt4Report>(`local cardDecisionFirst = nil\n${audit}`);

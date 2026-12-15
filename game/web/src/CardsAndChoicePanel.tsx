@@ -41,6 +41,7 @@ export default function CardsAndChoicePanel({ request, prompt, busy, view, respo
         <DialogCardItem
           key={card.token}
           asDiv={viewing}
+          card={card}
           name={card.name}
           suit={card.suit}
           number={card.number}

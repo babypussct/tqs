@@ -35,8 +35,8 @@ end
 --- 取消选择此牌外的所有牌，一般用于选真牌使用
 function RoomScene:unselectOtherCards(cid)
   local dat = { selected = false }
-  for id, _ in pairs(self:getAllItems("CardItem")) do
-    if id ~= cid then
+  for id, item in pairs(self:getAllItems("CardItem")) do
+    if id ~= cid and item.selected ~= false then
       self:update("CardItem", id, dat)
     end
   end
@@ -45,8 +45,8 @@ end
 --- 取消此目标外的所有目标
 function RoomScene:unselectOtherTargets(pid)
   local dat = { selected = false }
-  for id, _ in pairs(self:getAllItems("Photo")) do
-    if id ~= pid then
+  for id, item in pairs(self:getAllItems("Photo")) do
+    if id ~= pid and item.selected ~= false then
       self:update("Photo", id, dat)
     end
   end

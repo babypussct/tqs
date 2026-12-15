@@ -504,7 +504,7 @@ async function runSuite(page: Page) {
       await dialog.waitFor();
       assert.equal((await snapshot(p)).actions.length, 0);
       assert.equal((await snapshot(p)).requestId, id);
-      assert.match(await dialog.innerText(), /Trong giai đoạn ra bài/);
+      assert.match(await dialog.innerText(), /Lá cơ bản[\s\S]*phạm vi công kích/i);
       const detailSuit = dialog.locator('.sg-sheet-suit');
       assert.equal(await detailSuit.evaluate((node) => getComputedStyle(node).backgroundColor), 'rgba(0, 0, 0, 0)');
       assert.equal(await detailSuit.evaluate((node) => getComputedStyle(node).webkitTextStrokeWidth), '0.8px');
@@ -1254,7 +1254,11 @@ async function runSuite(page: Page) {
       assert.equal(await p.getByRole('button', { name: 'Vào phòng', exact: true }).isDisabled(), true);
       await search.fill('không có');
       await p.getByText('Không tìm thấy phòng phù hợp.', { exact: true }).waitFor();
-      await search.clear();
+      await p.getByRole('button', { name: 'Xóa bộ lọc', exact: true }).click();
+      assert.equal(await p.locator('.sg-room-name-text').count(), 2);
+      await p.getByRole('button', { name: 'Không khóa', exact: true }).click();
+      assert.deepEqual(await p.locator('.sg-room-name-text').allTextContents(), ['Hổ Lao']);
+      await p.getByRole('button', { name: 'Tất cả', exact: true }).click();
       assert.equal(await p.locator('.sg-room-name-text').count(), 2);
       await p.evaluate(() => window.__tqsE2e.begin('choices'));
       await p.getByRole('heading', { name: 'E2E cục bộ', exact: true }).waitFor();

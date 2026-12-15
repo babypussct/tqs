@@ -1,0 +1,8 @@
+path,operation,before_sha256,after_sha256,pin,blob,source
+packages/freekill-core/ltk/server/ai/hegemony_trigger.lua,replace,9128ade94e9d9341f3c3ba38849b071cc75487450b910c5702ac98d16fbe8104,dfe5425f0948c182a17ad34921cf33c749ec5d53008b0d0811154675c04b6457,,,M2a.1 reviewed judgment owners and shared policies
+packages/freekill-core/ltk/server/ai/tqsvn/registry.lua,replace,9aef3880bbf31ab7c0707789eb701d3c87947cc077f51c7c4727097fe322e655,f975ba8cec6eb4a2ae9674a9c5b1b5386d1af310e6137b800b554b2e63dd1b25,,,M2a.1 reviewed judgment owners and shared policies
+packages/freekill-core/ltk/server/ai/tqsvn/shared/resource_cost.lua,add,,88b4b8c9eae674b8fc53f685e375988ff61c68abb5415b608c292126269e5924,,,M2a.1 reviewed judgment owners and shared policies
+packages/freekill-core/ltk/server/ai/tqsvn/shared/retrial.lua,add,,fcb2ed343129ecc7432d3986153761766bb8019b79cc2dd38a0fb4176924db83,,,M2a.1 reviewed judgment owners and shared policies
+packages/freekill-core/ltk/server/ai/tqsvn/skills/ex__guicai.lua,add,,5dd05c662c03e992bb301f1db69cd109e45e259d09be38f107eb2782cbb8ad2e,,,M2a.1 reviewed judgment owners and shared policies
+packages/freekill-core/ltk/server/ai/tqsvn/skills/guidao.lua,add,,707f7ebd720862e42da310e4b7c158ca418f009ab097656a27549b71db6c2d39,,,M2a.1 reviewed judgment owners and shared policies
+packages/freekill-core/ltk/server/ai/tqsvn/skills/tiandu.lua,add,,c823c549a5d3c445e72fa1af40ac5822c57d1f2664a837d1870878b0f817deaf,,,M2a.1 reviewed judgment owners and shared policies

@@ -207,6 +207,10 @@ async function verifyRoomPools(page: Page, snapshot: string) {
     const original = lua.call<{generals: number; cards: number}>('__web_room_pool_summary', 'new_heg_mode', []);
     const filtered = lua.call<{generals: number; cards: number}>('__web_room_pool_summary', 'new_heg_mode', disabled);
     assert.ok(filtered.generals < original.generals && filtered.cards < original.cards);
+    const poolAccordion = page.locator('.sg-create-pool');
+    if (await poolAccordion.getAttribute('open') === null) {
+      await page.locator('.sg-create-pool > summary').click();
+    }
     const generalCheckbox = page.locator(`input[data-pack-id="${generalPack}"]`);
     const cardCheckbox = page.locator(`input[data-pack-id="${cardPack}"]`);
     assert.ok(await generalCheckbox.isChecked() && await cardCheckbox.isChecked());

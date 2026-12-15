@@ -129,7 +129,7 @@ export default function CardVfxOverlay({
         gender: card.gender ?? 'male',
         extension: card.extension,
         trueName: card.trueName,
-        equipType: getCardEquipAudioType(card.cardName),
+        equipType: getCardEquipAudioType({ name: card.cardName, trueName: card.trueName }),
       });
     }
   }, [flyingCards, playSounds]);
@@ -166,7 +166,7 @@ export default function CardVfxOverlay({
         const pos = positions[card.id];
         if (!pos) return null;
 
-        const category = getCardCategory(card.cardName);
+        const category = getCardCategory({ name: card.cardName, trueName: card.trueName });
         const artCandidates = getNativeCardArtCandidates({
           name: card.cardName,
           trueName: card.trueName,

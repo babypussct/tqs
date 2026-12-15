@@ -1,0 +1,4 @@
+path,operation,before_sha256,after_sha256,pin,blob,source
+packages/freekill-core/ltk/server/ai/hegemony_trigger.lua,replace,6916b13c98248082aea9bed2c4f75a79d23fea79e500a890217078cc68ff2846,81b36dbb77d8c728292e8c5e775488e46dc3bd149714d4db62ef4b6fa5bee36f,,,M2c.6 reviewed Jiushi owner (Hegemony rule provenance in ownership)
+packages/freekill-core/ltk/server/ai/tqsvn/registry.lua,replace,05d3203084bdc5e1a0c0c9a116d9272a3be0b2907544aa49eaeec4c87c59762c,8fcd263eae3ac9828c889be8623a26bd627a84803b59ffc8d58e84830b816063,,,M2c.6 reviewed Jiushi owner (Hegemony rule provenance in ownership)
+packages/freekill-core/ltk/server/ai/tqsvn/skills/ol_heg__jiushi.lua,add,,f2e88c126db00b3e99479a5bfdb38add5662ac0efcaa1abfac27ccd15fdc9075,,,M2c.6 reviewed Jiushi owner (Hegemony rule provenance in ownership)

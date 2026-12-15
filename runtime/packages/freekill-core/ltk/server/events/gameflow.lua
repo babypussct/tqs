@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
+local AllianceMarks = require "ltk.server.tqsvn_card_marks"
 
 local function drawInit(room, player, n, fix_ids)
   -- TODO: need a new function to call the UI
@@ -31,6 +32,7 @@ local function drawInit(room, player, n, fix_ids)
   for _, id in ipairs(cardIds) do
     table.removeOne(room.draw_pile, id)
     room:setCardArea(id, Card.PlayerHand, player.id)
+    AllianceMarks.resend(room, id)
   end
   room:syncDrawPile()
   return cardIds

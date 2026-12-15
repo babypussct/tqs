@@ -85,7 +85,7 @@ try {
   if (!baseURL) throw new Error('Vite did not expose a local URL');
   browser = await chromium.launch({ executablePath, headless: true });
   const errors: string[] = [];
-  async function openFixture(bytes: Buffer): Promise<Page> {
+  async function openFixture(bytes: Buffer, visual = false): Promise<Page> {
     const page = await browser!.newPage({ baseURL, viewport: { width: 390, height: 844 } });
     page.setDefaultTimeout(12_000);
     page.on('pageerror', (error) => errors.push(error.message));
@@ -95,7 +95,7 @@ try {
     await page.route('**/__tqs_fixture_key.txt', (route) => route.fulfill({
       status: 200, contentType: 'text/plain', body: publicKey,
     }));
-    await page.goto('/real-lua-e2e.html');
+    await page.goto(visual ? '/real-lua-e2e.html?visual' : '/real-lua-e2e.html');
     await page.waitForFunction(() => window.__tqsRealLuaE2e.ready || !!window.__tqsRealLuaE2e.bootError,
       undefined, { timeout: 90_000 });
     const bootError = await page.evaluate(() => window.__tqsRealLuaE2e.bootError);
@@ -1315,12 +1315,12 @@ try {
     ['Vietnamese display translates generals/cards/skills while preserving hidden generals and wire IDs', async (p) => {
       await p.evaluate(() => window.__tqsRealLuaE2e.beginPlay(true));
       assert.deepEqual(await p.evaluate(() => window.__tqsRealLuaE2e.displayLabels()),
-        ['Biện Phu Nhân', 'Điển Vi', 'Cường Tập', 'Vô Giải (Quốc Chiến)', 'Sát', 'Lôi Sát']);
+        ['Biện Phu Nhân', 'Điển Vi', 'Cường Tập', 'Vô Giải Khả Kích · Quốc', 'Sát', 'Lôi Sát']);
       await p.getByText('Biện Phu Nhân', { exact: true }).waitFor();
       await p.getByText('Điển Vi', { exact: true }).waitFor();
       await p.getByRole('button', { name: 'Sát', exact: true }).waitFor();
       await p.getByRole('button', { name: 'Cường Tập', exact: true }).waitFor();
-      await p.getByRole('button', { name: 'Vô Giải', exact: true }).waitFor();
+      await p.getByRole('button', { name: 'Vô Giải Khả Kích · Quốc', exact: true }).waitFor();
       await p.getByText('Thế lực: Ngụy', { exact: true }).waitFor();
       await p.getByText('Chủ tướng ẩn', { exact: true }).waitFor();
       assert.equal(await p.getByText('ld__bianfuren', { exact: true }).count(), 0);
@@ -2036,6 +2036,128 @@ try {
       assert.equal(await p.getByRole('region', { name: 'Xem bài và chọn phương án' }).count(), 0);
       assert.equal((await snapshot(p)).replies.length, 0);
     }],
+    ['M5 authenticated header utilities and waiting-room roles follow server state', async (p) => {
+      const openUtilities = async () => {
+        const header = p.locator('.sg-lord-header');
+        assert.equal(await header.locator('img').count(), 0);
+        assert.doesNotMatch(await header.innerText(), /THẦN|Đại Đô Đốc|Quân Giai Cấp/);
+        for (const name of ['Binh Thư Tân Thủ', 'Quân Sư Hỗ Trợ']) {
+          const button = header.getByRole('button', { name, exact: true });
+          await button.click();
+          const dialog = p.getByRole('dialog', { name, exact: true });
+          await dialog.waitFor();
+          await p.keyboard.press('Escape');
+          await dialog.waitFor({ state: 'detached' });
+          assert.equal(await button.evaluate(el => el === document.activeElement), true);
+        }
+        const audio = header.locator('button[title*="hiệu ứng âm thanh"]');
+        const previousTitle = await audio.getAttribute('title');
+        await audio.click();
+        assert.notEqual(await audio.getAttribute('title'), previousTitle);
+        await audio.click();
+        assert.equal(await audio.getAttribute('title'), previousTitle);
+      };
+      await p.setViewportSize({ width: 320, height: 568 });
+      try {
+        await p.evaluate(() => window.__tqsRealLuaE2e.beginRoomPacks());
+        await p.locator('.sg-lord-header').waitFor();
+        assert.equal(await p.locator('.sg-lord-role').innerText(), 'Người chơi');
+        await openUtilities();
+        await p.getByRole('button', { name: 'Tạo phòng Quốc Chiến' }).click();
+        await p.waitForFunction(() => window.__tqsRealLuaE2e.snapshot().sent.some(item => item.command === 'CreateRoom'));
+        await p.evaluate(() => window.__tqsRealLuaE2e.acknowledgeCreatedRoom());
+        await p.evaluate(() => window.__tqsRealLuaE2e.store.getState().update({
+          capacity: 4,
+          players: [
+            { id: 17, name: 'Người chủ có tên rất dài để kiểm tra giao diện', avatar: '', owner: true, ready: false },
+            { id: 18, name: 'Khách', avatar: '', owner: false, ready: false },
+            { id: -1, name: 'Robot', avatar: '', owner: false, ready: true, netState: 'robot' },
+          ],
+        }));
+        await p.locator('.sg-waiting-screen').waitFor();
+        assert.equal(await p.locator('.sg-lord-role').innerText(), 'Chủ phòng');
+        const cards = p.locator('.sg-seat-card');
+        assert.equal(await cards.count(), 4);
+        assert.equal(await cards.locator('img').count(), 0);
+        assert.doesNotMatch(await p.locator('.sg-roster-grid').innerText(), /Đồng minh|Chủ Tướng/);
+        assert.equal(await cards.nth(0).getAttribute('data-readiness'), 'exempt');
+        assert.match(await cards.nth(0).innerText(), /Không cần sẵn sàng/);
+        assert.equal(await cards.nth(1).getAttribute('data-readiness'), 'waiting');
+        assert.equal(await cards.nth(2).getAttribute('data-readiness'), 'ready');
+        assert.equal(await cards.nth(2).locator('.sg-tag-bot').innerText(), 'Máy');
+        assert.equal(await cards.nth(3).getAttribute('aria-label'), 'Ghế trống 4');
+        assert.equal(await p.getByRole('button', { name: 'Sẵn sàng', exact: true }).count(), 0);
+        assert.equal(await p.getByRole('button', { name: 'Bắt đầu', exact: true }).isDisabled(), true);
+        await openUtilities();
+        for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 },
+          { width: 844, height: 390 }, { width: 1280, height: 720 }]) {
+          await p.setViewportSize(viewport);
+          const header = p.locator('.sg-lord-header');
+          assert.ok(await header.evaluate(el => el.scrollWidth <= el.clientWidth), 'header overflows');
+          assert.equal(await header.locator('button').count(), 3);
+          for (const button of await header.locator('button').all()) {
+            await button.click({ trial: true });
+          }
+          const seatLayout = await cards.evaluateAll(elements => elements.filter(card => card.hasAttribute('data-readiness')).map(card => {
+            const bounds = card.getBoundingClientRect();
+            const body = card.querySelector('.sg-seat-player-body')!;
+            const avatar = card.querySelector('.sg-seat-avatar')!;
+            const name = card.querySelector('.sg-seat-player-name')!;
+            const bodyBounds = body.getBoundingClientRect();
+            return {
+              inside: [body, avatar, name].every(element => {
+                const rect = element.getBoundingClientRect();
+                return rect.left >= bounds.left && rect.right <= bounds.right + 1 && rect.width > 0;
+              }),
+              bodyFits: body.scrollWidth <= body.clientWidth + 1,
+              bodyUsesWidth: bodyBounds.width >= card.clientWidth - 24,
+              nameEllipsis: getComputedStyle(name).textOverflow === 'ellipsis',
+              nameTruncated: name.scrollWidth > name.clientWidth,
+            };
+          }));
+          assert.ok(seatLayout.every(seat => seat.inside && seat.bodyFits && seat.bodyUsesWidth && seat.nameEllipsis),
+            `seat layout clips at ${viewport.width}x${viewport.height}: ${JSON.stringify(seatLayout)}`);
+          assert.ok(seatLayout[0].nameTruncated, 'long owner name should truncate inside its own seat');
+          const evidenceDir = path.resolve(root, '../../scratch/evidence/pregame-m5');
+          mkdirSync(evidenceDir, { recursive: true });
+          await p.screenshot({ path: path.join(evidenceDir, `waiting-${viewport.width}x${viewport.height}.png`), fullPage: true });
+          for (const name of ['Chuyển sang quan sát', 'Rời phòng']) {
+            const action = p.getByRole('button', { name, exact: true });
+            await action.click({ trial: true });
+            assert.ok(await action.evaluate(el => {
+              const rect = el.getBoundingClientRect();
+              return rect.top >= 0 && rect.bottom <= window.innerHeight + 1;
+            }), `${name} is clipped vertically after scrolling`);
+          }
+          if (viewport.height <= 390) {
+            await p.screenshot({ path: path.join(evidenceDir, `waiting-${viewport.width}x${viewport.height}-scrolled.png`) });
+          }
+        }
+        await p.evaluate(() => {
+          const state = window.__tqsRealLuaE2e.store.getState();
+          state.update({ capacity: 3, players: state.players.map(player => ({ ...player, ready: !player.owner })) });
+        });
+        assert.equal(await p.getByRole('button', { name: 'Bắt đầu', exact: true }).isEnabled(), true);
+        await p.evaluate(() => {
+          const state = window.__tqsRealLuaE2e.store.getState();
+          state.update({ players: state.players.map(player => ({ ...player, owner: player.id === 18, ready: false })) });
+        });
+        assert.equal(await p.locator('.sg-lord-role').innerText(), 'Người chơi');
+        assert.equal(await p.getByRole('button', { name: 'Sẵn sàng', exact: true }).isEnabled(), true);
+        assert.equal(await p.getByRole('button', { name: 'Bắt đầu', exact: true }).count(), 0);
+        await p.evaluate(() => {
+          const state = window.__tqsRealLuaE2e.store.getState();
+          state.update({ roomIsObserver: true, players: state.players.filter(player => player.id !== 17),
+            observers: [{ id: 17, name: 'Người quan sát thử', avatar: '' }] });
+        });
+        assert.equal(await p.locator('.sg-lord-role').innerText(), 'Người quan sát');
+        assert.equal(await p.locator('.sg-lord-name').innerText(), 'Người quan sát thử');
+        assert.equal(await p.getByRole('button', { name: 'Sẵn sàng', exact: true }).count(), 0);
+        assert.equal(await p.getByRole('button', { name: 'Lấy chỗ chơi', exact: true }).isEnabled(), true);
+      } finally {
+        await p.setViewportSize({ width: 390, height: 844 });
+      }
+    }],
     ['UI-02 lobby and waiting-room buttons send the expected commands on a short phone', async (p) => {
       await p.setViewportSize({ width: 320, height: 568 });
       try {
@@ -2050,6 +2172,7 @@ try {
         await button('Làm mới').click();
         assert.equal(await button('Vào phòng').isDisabled(), true);
         assert.equal(await button('Quan sát').isDisabled(), true);
+        await button('Nhập mật khẩu').click();
         await p.getByLabel('Mật khẩu phòng Quan Độ').fill('fixture');
         await button('Quan sát').click();
         await button('Vào phòng').click();
@@ -2112,6 +2235,8 @@ try {
         assert.ok(geometry.scrollWidth <= viewport.width, info);
       }
       await p.setViewportSize({ width: 390, height: 844 });
+      assert.equal(await p.locator('.sg-create-pool').getAttribute('open'), null, 'Pool selector starts collapsed on mobile');
+      await p.locator('.sg-create-pool > summary').click();
       const packageInputs = p.locator('input[data-pack-id]');
       assert.ok(await packageInputs.count() >= 2);
       const generals = p.locator(`input[data-pack-id="${general}"]`);
@@ -2156,6 +2281,7 @@ try {
         cards: ['m_lord_cards', 'hegemony_cards', 'missing_pack'],
       }));
       await p.getByRole('heading', { name: 'Tạo phòng mới' }).waitFor();
+      await p.locator('.sg-create-pool > summary').click();
       const general = p.locator('input[data-pack-id="hegemony_standard"]');
       const card = p.locator('input[data-pack-id="hegemony_cards"]');
       assert.equal(await general.isChecked(), false);
@@ -2177,6 +2303,146 @@ try {
       await p.waitForFunction(() => window.__tqsRealLuaE2e.snapshot().sent.some((item) => item.command === 'CreateRoom'));
       const created = await p.evaluate(() => window.__tqsRealLuaE2e.acknowledgeCreatedRoom());
       assert.deepEqual(created.disabledPack, ['hegemony_standard', 'hegemony_cards']);
+      assert.deepEqual((await snapshot(p)).luaErrors, []);
+    }],
+    ['M4 mid-session admin policy refresh updates locks without losing user pack selections', async (p) => {
+      await p.evaluate(() => window.__tqsRealLuaE2e.beginRoomPacks());
+      await p.getByRole('heading', { name: 'Tạo phòng mới' }).waitFor();
+      if (await p.locator('.sg-create-pool').getAttribute('open') === null) {
+        await p.locator('.sg-create-pool > summary').click();
+      }
+      const formation = p.locator('input[data-pack-id="formation"]');
+      const standard = p.locator('input[data-pack-id="hegemony_standard"]');
+      assert.equal(await formation.isChecked(), true);
+      assert.equal(await standard.isChecked(), true);
+      await formation.uncheck();
+      assert.equal(await formation.isChecked(), false);
+      // Admin locks hegemony_standard mid-session after a session refresh.
+      await p.evaluate(() => window.__tqsRealLuaE2e.refreshAdminPolicy({
+        generals: ['hegemony_standard'],
+        cards: [],
+      }));
+      assert.equal(await standard.isChecked(), false, 'Admin-locked pack must immediately uncheck in UI');
+      assert.equal(await standard.isDisabled(), true, 'Admin-locked pack must immediately lock in UI');
+      assert.equal(await formation.isChecked(), false, 'Player own pack choice must survive admin policy update');
+      assert.equal(await formation.isDisabled(), false);
+      await p.getByRole('button', { name: 'Tạo phòng Quốc Chiến' }).click();
+      await p.waitForFunction(() => window.__tqsRealLuaE2e.snapshot().sent.some((item) => item.command === 'CreateRoom'));
+      const created = await p.evaluate(() => window.__tqsRealLuaE2e.acknowledgeCreatedRoom());
+      assert.deepEqual(created.disabledPack, ['hegemony_standard', 'formation']);
+      assert.deepEqual((await snapshot(p)).luaErrors, []);
+    }],
+    ['M4 create-room refresh removes old admin locks and applies new locks while retaining user choices', async (p) => {
+      await p.evaluate(() => window.__tqsRealLuaE2e.beginRoomPacks({ generals: ['hegemony_standard'], cards: [] }));
+      await p.getByRole('heading', { name: 'Tạo phòng mới' }).waitFor();
+      if (await p.locator('.sg-create-pool').getAttribute('open') === null) {
+        await p.locator('.sg-create-pool > summary').click();
+      }
+      const formation = p.locator('input[data-pack-id="formation"]');
+      const standard = p.locator('input[data-pack-id="hegemony_standard"]');
+      const cards = p.locator('input[data-pack-id="hegemony_cards"]');
+      assert.equal(await standard.isDisabled(), true);
+      await formation.uncheck();
+      assert.equal(await cards.isChecked(), true);
+      // Change policy during the adapter's awaited refresh, after the UI captured its submission.
+      await p.evaluate(() => window.__tqsRealLuaE2e.setPolicyOnNextRoomRefresh({ generals: [], cards: ['hegemony_cards'] }));
+      await p.getByRole('button', { name: 'Tạo phòng Quốc Chiến' }).click();
+      await p.waitForFunction(() => window.__tqsRealLuaE2e.snapshot().sent.some((item) => item.command === 'CreateRoom'));
+      assert.equal(await standard.isChecked(), true);
+      assert.equal(await standard.isEnabled(), true);
+      assert.equal(await cards.isChecked(), false);
+      assert.equal(await cards.isDisabled(), true);
+      assert.equal(await formation.isChecked(), false);
+      const created = await p.evaluate(() => window.__tqsRealLuaE2e.acknowledgeCreatedRoom());
+      assert.deepEqual(created.disabledPack, ['hegemony_cards', 'formation']);
+      assert.equal(created.password, '');
+      assert.deepEqual((await snapshot(p)).luaErrors, []);
+    }],
+    ['M6 optional room password sends CreateRoom secret without leaking into store or DOM', async (p) => {
+      await p.setViewportSize({ width: 390, height: 844 });
+      await p.evaluate(() => window.__tqsRealLuaE2e.beginRoomPacks());
+      await p.getByRole('heading', { name: 'Tạo phòng mới' }).waitFor();
+
+      const pwInput = p.locator('#room-password');
+      const toggleBtn = p.locator('.sg-password-toggle');
+      const submitBtn = p.getByRole('button', { name: 'Tạo phòng Quốc Chiến' });
+
+      assert.equal(await pwInput.getAttribute('type'), 'password');
+      assert.equal(await toggleBtn.getAttribute('aria-pressed'), 'false');
+
+      // Whitespace-only password disables creation with clear error message.
+      await pwInput.fill('   ');
+      assert.equal(await submitBtn.isDisabled(), true);
+      assert.match(await p.locator('#create-room-help').innerText(), /khoảng trắng/);
+
+      // Valid password enables submit and toggle switches masked <-> visible cleanly.
+      const secret = 'QuocChien#M6!';
+      await pwInput.fill(secret);
+      assert.equal(await submitBtn.isDisabled(), false);
+      await toggleBtn.click();
+      assert.equal(await pwInput.getAttribute('type'), 'text');
+      assert.equal(await toggleBtn.getAttribute('aria-pressed'), 'true');
+      await toggleBtn.click();
+      assert.equal(await pwInput.getAttribute('type'), 'password');
+
+      // Check zero horizontal overflow, vertical reachability, and real hit-test
+      // clickability across phone widths and simulated virtual-keyboard short heights.
+      for (const size of [
+        { width: 320, height: 568 },
+        { width: 390, height: 844 },
+        { width: 390, height: 420 },
+        { width: 360, height: 400 },
+      ]) {
+        await p.setViewportSize(size);
+        await pwInput.scrollIntoViewIfNeeded();
+        await pwInput.focus();
+        const inputMetrics = await p.evaluate(() => {
+          const el = document.querySelector('#room-password')?.getBoundingClientRect();
+          return {
+            inView: Boolean(
+              el && el.width > 0 && el.height > 0
+              && el.left >= -1 && el.right <= window.innerWidth + 1
+              && el.top >= -1 && el.bottom <= window.innerHeight + 1
+            ),
+          };
+        });
+        assert.equal(inputMetrics.inView, true, `M6 password input not fully visible at ${size.width}x${size.height}`);
+
+        await submitBtn.scrollIntoViewIfNeeded();
+        await submitBtn.click({ trial: true });
+        const metrics = await p.evaluate(() => {
+          const btn = document.querySelector('.sg-create-btn')?.getBoundingClientRect();
+          return {
+            overflow: document.documentElement.scrollWidth - window.innerWidth,
+            btnVisible: Boolean(
+              btn && btn.width > 0 && btn.height > 0
+              && btn.left >= -1 && btn.right <= window.innerWidth + 1
+              && btn.top >= -1 && btn.bottom <= window.innerHeight + 1
+            ),
+          };
+        });
+        assert.ok(metrics.overflow <= 1, `M6 create room form overflowed at ${size.width}x${size.height} by ${metrics.overflow}px`);
+        assert.equal(metrics.btnVisible, true, `M6 submit button not within viewport bounds at ${size.width}x${size.height}`);
+      }
+
+      // Perform the actual create-room click while still in the 360x400 simulated virtual-keyboard viewport.
+      await submitBtn.click();
+      await p.waitForFunction(() => window.__tqsRealLuaE2e.snapshot().sent.some((item) => item.command === 'CreateRoom'));
+      const created = await p.evaluate(() => window.__tqsRealLuaE2e.acknowledgeCreatedRoom());
+      assert.equal(created.password, secret);
+
+      // Once entered into waiting room, verify secret is absent from store, storage, and DOM.
+      await p.getByRole('heading', { name: 'TRƯỚNG CHỈ HUY' }).waitFor();
+      const leaked = await p.evaluate((needle) => {
+        const bodyText = document.body.innerText || '';
+        const localDump = JSON.stringify(localStorage);
+        const sessionDump = JSON.stringify(sessionStorage);
+        const { sent: _sent, ...snapRest } = window.__tqsRealLuaE2e.snapshot();
+        const snapDump = JSON.stringify(snapRest);
+        return bodyText.includes(needle) || localDump.includes(needle)
+          || sessionDump.includes(needle) || snapDump.includes(needle);
+      }, secret);
+      assert.equal(leaked, false, 'room password must never appear in waiting room DOM, storage, or gameStore');
       assert.deepEqual((await snapshot(p)).luaErrors, []);
     }],
     ['QA caller pool uses native disabledGenerals without exposing internal IDs', async (p) => {
@@ -2208,6 +2474,7 @@ try {
     }],
     ['UI-02 disables room creation when all native GeneralPacks are off', async (p) => {
       await p.evaluate(() => window.__tqsRealLuaE2e.beginRoomPacks());
+      await p.locator('.sg-create-pool > summary').click();
       const all = p.locator('input[data-pack-type="generals"]');
       const count = await all.count();
       assert.ok(count > 0);
@@ -3192,6 +3459,12 @@ try {
     ? tests.filter(([name]) => name.startsWith('Native Lua MoveCards keeps draw/discard'))
     : process.argv.includes('--private-card-faces')
     ? tests.filter(([name]) => name.startsWith('Private request faces'))
+    : process.argv.includes('--waiting-m5')
+    ? tests.filter(([name]) => name.startsWith('M5 ') || name.startsWith('UI-02 lobby and waiting-room buttons'))
+    : process.argv.includes('--password-m6')
+    ? tests.filter(([name]) => name.startsWith('M6 '))
+    : process.argv.includes('--lobby-m4')
+    ? tests.filter(([name]) => name.startsWith('M4 '))
     : process.argv.includes('--room-pools')
     ? tests.filter(([name]) => name.startsWith('UI-02'))
     : tests.filter(([name]) => !name.startsWith('Anh Vũ Bôi') && !name.startsWith('Quan Tinh ')
@@ -3202,6 +3475,7 @@ try {
     let scenarioPage = page;
     try {
       if (name === PLAYER_PILES_SCENARIO || name === RECENT_ACTIONS_SCENARIO) scenarioPage = await openFixture(cardWireBundle());
+      if (name.startsWith('M5 ')) scenarioPage = await openFixture(zipped, true);
       await test(scenarioPage);
       console.log(`PASS ${name}`);
       passed++;

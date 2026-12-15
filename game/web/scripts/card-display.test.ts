@@ -6,7 +6,12 @@ import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
+  buildCardNativeDetails,
+  CardDetailSheet,
   CardSuitMark,
+  DialogCardItem,
+  formatCardMarkLabel,
+  RichCardDescription,
   SelectedCardSummary,
   getSuitInfo,
   formatRank,
@@ -18,6 +23,7 @@ import {
   getNativeCardArtUrl,
   type CardData,
 } from '../src/HandCardItem';
+import { sortHandcards } from '../src/GameplayControls';
 
 const rootDir = fileURLToPath(new URL('../', import.meta.url));
 
@@ -135,10 +141,10 @@ test('resolveCardText resolves translations with layered fallback without leakin
   assert.equal(slashResult.displayName, 'Sát');
   assert.equal(slashResult.description, 'Đánh 1 mục tiêu trong tầm.');
 
-  // Case 2: Description absent from dictionary -> resolves from baseline without leaking ':ex_nihilo'
+  // Case 2: Description absent from dictionary -> resolves from upstream VI_ADDITIONS without leaking ':ex_nihilo'
   const exNihiloResult = resolveCardText({ name: 'ex_nihilo' }, textResolver);
   assert.equal(exNihiloResult.displayName, 'Vô Trung Sinh Hữu');
-  assert.match(exNihiloResult.description, /rút 2 lá bài/i);
+  assert.match(exNihiloResult.description, /rút 2 lá/i);
   assert.ok(!exNihiloResult.description.startsWith(':'));
 
   // Case 3: Virtual card with trueName fallback
@@ -175,16 +181,42 @@ test('resolveCardText resolves translations with layered fallback without leakin
   assert.equal(prefixedEquipResult.displayName, 'Chư Cát Liên Nỗ');
 });
 
-test('card display names remove a mode suffix without changing the native card identity', () => {
-  assert.equal(normalizeCardDisplayName('Vô Giải (Quốc Chiến)'), 'Vô Giải');
-  assert.equal(normalizeCardDisplayName('Vô Giải （国战）'), 'Vô Giải');
-  assert.equal(normalizeCardDisplayName('Vô Giải Khả Kích'), 'Vô Giải Khả Kích');
+test('card display names preserve authentic upstream variant titles without destructive stripping', () => {
+  assert.equal(normalizeCardDisplayName('Vô Giải Khả Kích · Quốc'), 'Vô Giải Khả Kích · Quốc');
+  assert.equal(normalizeCardDisplayName('  Vô Giải Khả Kích  '), 'Vô Giải Khả Kích');
 
-  const result = resolveCardText(
-    { name: 'heg__nullification' },
-    (key) => key === 'heg__nullification' ? 'Vô Giải (Quốc Chiến)' : key,
-  );
-  assert.equal(result.displayName, 'Vô Giải');
+  const hegNull = resolveCardText({ name: 'heg__nullification' }, (key) => key);
+  assert.equal(hegNull.displayName, 'Vô Giải Khả Kích · Quốc');
+  assert.match(hegNull.description, /cùng thế lực/i);
+
+  const saBlade = resolveCardText({ name: 'sa__blade' }, (key) => key);
+  assert.equal(saBlade.displayName, 'Thanh Long Yển Nguyệt Đao');
+  assert.match(saBlade.description, /không thể ngửa lá tướng/i);
+
+  const imperialOrder = resolveCardText({ name: 'imperial_order' }, (key) => key);
+  assert.match(imperialOrder.description, /không do sử dụng/i);
+
+  const sixSwords = resolveCardText({ name: 'six_swords' }, (key) => key);
+  assert.match(sixSwords.description, /cùng thế lực.*phạm vi công kích \+1/i);
+
+  const ironArmor = resolveCardText({ name: 'iron_armor' }, (key) => key);
+  assert.match(ironArmor.description, /Hỏa Thiêu Liên Doanh.*Hỏa Công.*Hỏa Sát/i);
+  assert.match(ironArmor.description, /thế lực nhỏ/i);
+
+  const jadeSeal = resolveCardText({ name: 'jade_seal' }, (key) => key);
+  assert.match(jadeSeal.description, /thế lực lớn.*Tri Kỷ Tri Bỉ/i);
+
+  const dragonPhoenix = resolveCardText({ name: 'dragon_phoenix' }, (key) => key);
+  assert.match(dragonPhoenix.description, /mục tiêu bỏ 1 lá.*hấp hối/i);
+
+  const peaceSpell = resolveCardText({ name: 'peace_spell' }, (key) => key);
+  assert.match(peaceSpell.description, /sát thương thuộc tính.*rút 2 lá/i);
+
+  const luminousPearl = resolveCardText({ name: 'luminous_pearl' }, (key) => key);
+  assert.match(luminousPearl.description, /giới hạn số lượng lá/i);
+
+  const befriend = resolveCardText({ name: 'befriend_attacking' }, (key) => key);
+  assert.match(befriend.description, /rút 1 lá.*rút 3 lá/i);
 });
 
 test('GameplayControls uses the card presentation while preserving the gameplay button contract', () => {
@@ -337,30 +369,31 @@ test('portrait toolbar uses compact icons without removing accessible action nam
   assert.match(css, /@media \(max-width: 600px\) and \(orientation: portrait\) and \(pointer: coarse\)/);
 });
 
-test('current trial labels appear on boot/login and BETA in lobby without hardcoded 2.4.1', () => {
-  const bootScreen = readFileSync(path.join(rootDir, 'src/BootScreen.tsx'), 'utf8');
-  const loginScreen = readFileSync(path.join(rootDir, 'src/LoginScreen.tsx'), 'utf8');
-  const lobbyScreen = readFileSync(path.join(rootDir, 'src/LobbyScreen.tsx'), 'utf8');
+test('current trial labels appear on entry stage and BETA in lobby/waiting room without hardcoded 2.4.1', () => {
+  const entryStage = readFileSync(path.join(rootDir, 'src/features/entry/EntryStage.tsx'), 'utf8');
+  const lobbyView = readFileSync(path.join(rootDir, 'src/features/lobby/LobbyView.tsx'), 'utf8');
+  const waitingRoomView = readFileSync(path.join(rootDir, 'src/features/room/WaitingRoomView.tsx'), 'utf8');
 
-  assert.doesNotMatch(bootScreen, /2\.4\.1/);
-  assert.match(bootScreen, /Phiên bản:\s*Thử nghiệm/);
+  assert.doesNotMatch(entryStage, /2\.4\.1/);
+  assert.match(entryStage, /Phiên bản:\s*Thử nghiệm/);
 
-  assert.doesNotMatch(loginScreen, /2\.4\.1/);
-  assert.match(loginScreen, /Phiên bản:\s*Thử nghiệm/);
+  assert.doesNotMatch(lobbyView, /2\.4\.1/);
+  assert.match(lobbyView, /Bản\s*BETA/);
 
-  assert.doesNotMatch(lobbyScreen, /2\.4\.1/);
-  assert.match(lobbyScreen, /Bản\s*BETA/);
+  assert.doesNotMatch(waitingRoomView, /2\.4\.1/);
+  assert.match(waitingRoomView, /Bản\s*BETA/);
 });
 
-test('IdleHandCard maintains identical 4-layer structure to active cards', () => {
+test('IdleHandCard maintains identical upstream card structure to active HandCardItem without top-right badge clutter', () => {
   const itemSource = readFileSync(path.join(rootDir, 'src/HandCardItem.tsx'), 'utf8');
   const idleFn = itemSource.slice(itemSource.indexOf('export function IdleHandCard'));
   assert.ok(idleFn.length > 0);
   assert.match(idleFn, /className=\{`sg-card-top-left card-suit-ink \$\{suitInfo\.colorClass\}`\}/);
   assert.match(idleFn, /className="sg-card-rank"/);
   assert.match(idleFn, /className=\{`sg-card-suit \$\{suitInfo\.colorClass\}`\}/);
-  assert.match(idleFn, /className="sg-card-type-badge"/);
-  assert.match(idleFn, /<CardArt card=\{card\} \/>/);
+  assert.doesNotMatch(idleFn, /className="sg-card-type-badge"/);
+  assert.match(idleFn, /<CardArt card=\{card\} fallbackTitle=\{displayName\} \/>/);
+  assert.match(idleFn, /<CardFaceOverlays card=\{card\} text=\{text\} \/>/);
   assert.match(idleFn, /className="sg-card-banner"/);
   assert.doesNotMatch(idleFn, /sg-card-badge-cluster/);
 });
@@ -373,9 +406,120 @@ test('DialogCardItem and expanded pile footnote badges preserve native QML card 
 
   assert.match(itemSource, /export function DialogCardItem/);
   assert.match(itemSource, /sg-dialog-card-back/);
+  assert.doesNotMatch(itemSource, /🎴/);
   assert.match(itemSource, /sg-card-area-badge/);
-  assert.match(cardSelectionSource, /<DialogCardItem/);
-  assert.match(cardsAndChoiceSource, /<DialogCardItem/);
-  assert.match(nativeDialogSource, /<DialogCardItem/);
+  assert.match(cardSelectionSource, /<DialogCardItem[\s\S]*card=\{card\}/);
+  assert.match(cardsAndChoiceSource, /<DialogCardItem[\s\S]*card=\{card\}/);
+  assert.match(nativeDialogSource, /<DialogCardItem[\s\S]*card=\{card\}/);
   assert.match(nativeDialogSource, /<GeneralPortrait/);
+
+  const hiddenMarkup = renderToStaticMarkup(createElement(DialogCardItem, { hidden: true }));
+  assert.match(hiddenMarkup, /sg-dialog-card-back-emblem/);
+  assert.doesNotMatch(hiddenMarkup, /🎴/);
+
+  const allianceCardMarkup = renderToStaticMarkup(createElement(DialogCardItem, {
+    card: {
+      name: 'burning_camps',
+      suit: 3,
+      number: 12,
+      type: 'trick',
+      marks: [{ origName: '@@alliance-public', name: '@@alliance-public', value: '' }],
+    },
+  }));
+  assert.match(allianceCardMarkup, /sg-card-mark-pill">Hợp<\/span>/);
+  assert.doesNotMatch(allianceCardMarkup, /sg-card-type-badge/);
+});
+
+test('upstream Lua-first card metadata, virtual colors, rides, newer lord cards, and sorting match FreeKill', () => {
+  // NoSuit virtual card color per PokerCard.qml
+  assert.deepEqual(getSuitInfo(5, 'red'), { symbol: '◇', name: 'Bài đỏ', colorClass: 'suit-red' });
+  assert.deepEqual(getSuitInfo(5, 'black'), { symbol: '◇', name: 'Bài đen', colorClass: 'suit-black' });
+  assert.deepEqual(getSuitInfo(5, 'nocolor'), { symbol: '◇', name: 'Không chất', colorClass: 'suit-nosuit' });
+
+  // Exact-name rides before prefix strip
+  const mobRide = getCardCategory('mobile__liulongcanjia');
+  assert.equal(mobRide.subtype, 'offensive_ride');
+  assert.equal(mobRide.uiName, '-3');
+  const lordRide = getCardCategory('liulongcanjia');
+  assert.equal(lordRide.subtype, 'defensive_ride');
+  assert.equal(lordRide.uiName, '±1');
+  assert.equal(getCardCategory('white_kylin').uiName, '+2');
+  assert.equal(getCardCategory('tianlu').uiName, '-3');
+
+  // Previously unclassified cards (six_swords + 8 newer lord cards)
+  assert.equal(getCardCategory('six_swords').subtype, 'weapon');
+  assert.equal(getCardCategory('six_swords').range, 2);
+  assert.equal(getCardCategory('blood_seal').subtype, 'treasure');
+  assert.equal(getCardCategory('yan_blood_armor').subtype, 'armor');
+  assert.equal(getCardCategory('siming_brush').subtype, 'treasure');
+  assert.equal(getCardCategory('nemesis_slayer').subtype, 'weapon');
+  assert.equal(getCardCategory('nemesis_slayer').range, 3);
+  assert.equal(getCardCategory('zhenchaoyazi').subtype, 'armor');
+  assert.equal(getCardCategory('chushibiao').subtype, 'treasure');
+  assert.equal(getCardCategory('dragon_nunchaku').subtype, 'weapon');
+  assert.equal(getCardCategory('bawang_blade').subtype, 'weapon');
+
+  // Lua-projected metadata overrides static defaults (e.g. dynamic scaly_wings range)
+  const scaly: CardData = { name: 'scaly_wings', type: 'equip', subtype: 'weapon', range: 3 };
+  const scalyCat = getCardCategory(scaly);
+  assert.equal(scalyCat.subtype, 'weapon');
+  assert.equal(scalyCat.range, 3);
+  const scalyDetails = buildCardNativeDetails(scaly, scalyCat, (k) => k);
+  assert.ok(scalyDetails.some((d) => d.label === 'Phạm vi công kích' && d.value === 'X (hiện tại: 3)'));
+
+  // Card marks & special skills
+  assert.equal(formatCardMarkLabel({ origName: '@@alliance-public', name: '@@alliance-public', value: '' }, (k) => k), 'Hợp');
+  assert.equal(formatCardMarkLabel({ origName: '@@alliance-inhand-phase', name: '@@alliance-inhand-phase', value: '' }, (k) => k), 'Hợp');
+  assert.notEqual(formatCardMarkLabel({ origName: '@@alliance_other', name: '@@alliance_other', value: '' }, (k) => k), 'Hợp');
+  const ironChainDetails = buildCardNativeDetails(
+    { name: 'iron_chain', type: 'trick', specialSkills: ['recast'], marks: [{ origName: '@@alliance-public', name: '@@alliance-public', value: '' }] },
+    getCardCategory({ name: 'iron_chain', type: 'trick' }),
+    (k) => k,
+    [],
+    'prohibit',
+  );
+  assert.ok(ironChainDetails.some((d) => d.label === 'Kỹ năng đặc biệt' && /Trùng Chú/i.test(d.value)));
+  assert.ok(ironChainDetails.some((d) => d.label === 'Dấu trên lá bài' && /Hợp/.test(d.value)));
+  assert.ok(ironChainDetails.some((d) => d.label === 'Trạng thái hạn chế' && /Không thể dùng/i.test(d.value)));
+
+  // Safe RichCardDescription rendering (no raw HTML injection)
+  const richMarkup = renderToStaticMarkup(createElement(RichCardDescription, {
+    source: "Trang bị · Vũ khí [<a href=':rare_treasure'>Kỳ Trân</a>]<br/><b>Phạm vi</b>: <font color=\"red\">3</font><script>alert(1)</script><a href='javascript:evil()'>bad</a>",
+    onLinkClick: () => {},
+  }));
+  assert.match(richMarkup, /<button[^>]*class="sg-rich-link"[^>]*>Kỳ Trân<\/button>/);
+  assert.match(richMarkup, /<br\/>/);
+  assert.match(richMarkup, /<strong class="sg-rich-bold">Phạm vi<\/strong>/);
+  assert.match(richMarkup, /style="color:red"/);
+  assert.doesNotMatch(richMarkup, /<script|javascript:/i);
+
+  // CardDetailSheet renders mini-card preview, rich description & structured native details
+  const sheetHtml = renderToStaticMarkup(createElement(CardDetailSheet, {
+    isOpen: true,
+    onClose: () => {},
+    displayName: 'Dương Toại Thương',
+    category: getCardCategory({ name: 'yangsui_spear', type: 'equip', subtype: 'weapon', range: 3 }),
+    suitInfo: getSuitInfo(4),
+    rank: '5',
+    description: 'fallback',
+    richDescription: "Trang bị · Vũ khí [<a href=':rare_treasure'>Kỳ Trân</a>]<br/><b>Phạm vi công kích</b>: 3",
+    card: { name: 'yangsui_spear', suit: 4, number: 5, type: 'equip', subtype: 'weapon', range: 3 },
+  }));
+  assert.match(sheetHtml, /sg-sheet-mini-card/);
+  assert.match(sheetHtml, /sg-rich-link/);
+  assert.match(sheetHtml, /Phạm vi công kích/);
+
+  // Upstream DashboardModel.qml sorting: Spade(1) < Club(2) < Heart(3) < Diamond(4),
+  // and Basic < Trick < DelayedTrick < Weapon < Armor < DefensiveRide < OffensiveRide < Treasure
+  const sampleItems = [
+    { id: 1, enabled: true, selected: false, card: { name: 'jade_seal', suit: 4, number: 1, type: 'equip', subtype: 'treasure' } },
+    { id: 2, enabled: true, selected: false, card: { name: 'indulgence', suit: 3, number: 6, type: 'trick', subtype: 'delayed_trick' } },
+    { id: 3, enabled: true, selected: false, card: { name: 'slash', suit: 1, number: 7, type: 'basic' } },
+    { id: 4, enabled: true, selected: false, card: { name: 'ex_nihilo', suit: 3, number: 7, type: 'trick' } },
+    { id: 5, enabled: true, selected: false, card: { name: 'qinggang_sword', suit: 1, number: 6, type: 'equip', subtype: 'weapon', range: 2 } },
+    { id: 6, enabled: true, selected: false, card: { name: 'eight_diagram', suit: 2, number: 2, type: 'equip', subtype: 'armor' } },
+  ];
+  assert.deepEqual(sortHandcards(sampleItems, 'type').map((i) => i.id), [3, 4, 2, 5, 6, 1]);
+  assert.deepEqual(sortHandcards(sampleItems, 'suit').map((i) => i.id), [5, 3, 6, 2, 4, 1]);
+  assert.deepEqual(sortHandcards(sampleItems, 'number').map((i) => i.id), [1, 6, 5, 2, 3, 4]);
 });

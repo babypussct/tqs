@@ -13,8 +13,7 @@ import { emptyBoard } from './store/boardState';
 import { GAMEPLAY_REQUESTS } from './store/gameplayState';
 import RequestDeadline from './RequestDeadline';
 import NativeDialogPanel from './NativeDialogPanel';
-import BootScreen from './BootScreen';
-import LoginScreen from './LoginScreen';
+import EntryStage from './features/entry/EntryStage';
 import LobbyScreen, { WaitingRoomScreen } from './LobbyScreen';
 import InitialGeneralPanel from './InitialGeneralPanel';
 import StatusFooter from './StatusFooter';
@@ -52,7 +51,7 @@ export default function App() {
   const loadedManifest = useGameStore((s) => s.manifest);
   useEffect(() => { if (loadedManifest) void updates.check(); }, [loadedManifest, updates]);
   const snapshot = useGameStore(useShallow((s) => ({
-    phase: s.phase, roundId: s.roundId, connection: s.connection, progress: s.progress, error: s.error,
+    phase: s.phase, roundId: s.roundId, connection: s.connection, bootStage: s.bootStage, progress: s.progress, error: s.error,
     result: s.result, regularSkills: s.regularSkills, pendingRequest: s.pendingRequest,
     skillInvoke: s.skillInvoke, initialGeneral: s.initialGeneral,
     trusting: s.players.find((player) => player.id === s.ownId)?.netState === 'trust',
@@ -136,13 +135,19 @@ export default function App() {
 
   return (
     <main className={`shell ${shellVariant}`}>
-      <header className="app-header">
-        <div><span className="eyebrow">TQS · Quốc Chiến</span><h1>Tam Quốc Sát <em>Mobile</em></h1><p className="intro">Chiến trường Quốc Chiến trên trình duyệt.</p></div>
-        <span className={`status ${snapshot.connection.kind === 'online' ? 'connected' : ''}`}>{snapshot.connection.kind === 'online' ? 'Đã kết nối' : snapshot.connection.kind === 'authenticating' ? 'Đang xác thực' : 'Chưa kết nối'}</span>
-      </header>
       {!networkOnline && <p className="notice" role="status">Bạn đang ngoại tuyến. Kết nối mạng để đăng nhập hoặc tiếp tục ván.</p>}
-      <BootScreen phase={snapshot.phase} progress={snapshot.progress} error={snapshot.error}
-        retry={() => run(() => adapter.boot())} />
+      {(snapshot.phase === 'boot' || snapshot.phase === 'login') && (
+        <EntryStage
+          phase={snapshot.phase}
+          bootStage={snapshot.bootStage}
+          progress={snapshot.progress}
+          error={snapshot.error}
+          retryBoot={() => run(() => adapter.boot())}
+          adapter={adapter}
+          run={run}
+          busy={busy}
+        />
+      )}
       {snapshot.error && ['lobby', 'room', 'playing'].includes(snapshot.phase) &&
         <div className="notice error-notice" role="alert">{snapshot.error}</div>}
       {exitAction && snapshot.phase === 'playing' && <section className="panel" role="alertdialog" aria-labelledby="exit-title" aria-describedby="exit-warning">
@@ -159,7 +164,6 @@ export default function App() {
         </div>
       </section>}
       {showGlobalDeadline && <RequestDeadline request={snapshot.pendingRequest} />}
-      {snapshot.phase === 'login' && <LoginScreen adapter={adapter} run={run} busy={busy} />}
       {snapshot.phase === 'lobby' && <LobbyScreen adapter={adapter} run={run} busy={busy} />}
       {snapshot.phase === 'room' && snapshot.result && <GameResultPanel result={snapshot.result} busy={busy}
         onDismiss={() => useGameStore.getState().update({ result: null })}

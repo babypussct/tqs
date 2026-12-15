@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
+local AllianceMarks = require "ltk.server.tqsvn_card_marks"
 
 ---@class MoveEventWrappers: Object
 local MoveEventWrappers = {} -- mixin
@@ -196,6 +197,14 @@ function MoveCards:main()
   end
 
   room:notifyMoveCards(nil, moveCardsData, self.id)
+  local seen = {}
+  for _, entry in ipairs(filtercards) do
+    local id = entry[1]
+    if not seen[id] then
+      seen[id] = true
+      AllianceMarks.resend(room, id)
+    end
+  end
   for _, p in ipairs(room.players) do
     p.card_tracker:applyMoveDatas(moveCardsData)
   end
@@ -408,6 +417,10 @@ function MoveEventWrappers:notifyMoveCards(players, moveDatas, event_id)
       if type(v.visiblePlayers) == "table" then
         if type(v.visiblePlayers[1]) == "table" then
           v.visiblePlayers = table.map(v.visiblePlayers, Util.IdMapper)
+        elseif type(v.visiblePlayers[1]) == "number" then
+          -- TQS_HEG_VIEWER_IDS: already-idlized lists must not become nil.
+          -- Keep the list intact for physical-audience visibility checks.
+          v.visiblePlayers = table.simpleClone(v.visiblePlayers)
         else
           ---@diagnostic disable-next-line: undefined-field
           v.visiblePlayers = v.visiblePlayers.id

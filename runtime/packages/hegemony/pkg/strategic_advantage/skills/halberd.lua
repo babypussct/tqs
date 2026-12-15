@@ -82,14 +82,7 @@ Fk:loadTranslationTable{
 skill:addAI(Fk.Ltk.AI.newActiveStrategy {
   think = function(_, ai)
     if ai:getSelectedSkill() ~= "#sa__halberd_active" then return end
-    for _, target in ipairs(ai:getEnabledTargets()) do
-      if ai:isEnemy(target) and target:getHandcardNum() == 0 then
-        ai:selectTarget(target, true)
-        local feasible = ai:okButtonEnabled()
-        ai:selectTarget(target, false)
-        if feasible then return { {}, { target } }, 90 end
-      end
-    end
+    return require("ltk.server.ai.tqsvn.weapon_tactics").halberd(ai)
   end,
 })
 

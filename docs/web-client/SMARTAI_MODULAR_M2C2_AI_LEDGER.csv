@@ -1,0 +1,4 @@
+path,operation,before_sha256,after_sha256,pin,blob,source
+packages/freekill-core/ltk/server/ai/hegemony_trigger.lua,replace,005f3e7ab6f379bbd824326c04f85f95d72fba95f99b55cd2ce0da0ce3940f3b,4164ce4a8296705df702ab6906d549dee33dbb0e596d271aefd90bdb7a700c26,,,M2c.2 reviewed Qianhuan owner
+packages/freekill-core/ltk/server/ai/tqsvn/registry.lua,replace,29baa8bb064d0e34cd5060501ed775a110bcf66ce969cae8c61b27e3ca02cd88,6a3d5f2ba8957c8426f6739aaf3ffdf5a2c239625c5ec6375cbe233754d2015e,,,M2c.2 reviewed Qianhuan owner
+packages/freekill-core/ltk/server/ai/tqsvn/skills/qianhuan.lua,add,,a23fa7a043c3bb81a5b93d109f2b147614bfe09d74ab23f3d6a5147e8a1fda8c,,,M2c.2 reviewed Qianhuan owner

@@ -262,4 +262,157 @@ int main() {
     '-I', path.join(source, 'src'), probe, '-o', binary], { encoding: 'utf8', stdio: 'pipe' });
   execFileSync(binary, [], { encoding: 'utf8', stdio: 'pipe' });
 
+  const roomPasswordPatch = path.join(patchDir, 'tqs-room-password-sanitize.patch');
+  applyPatch(source, roomPasswordPatch, true);
+  applyPatch(source, roomPasswordPatch);
+  const sanitizedRoom = readFileSync(path.join(source, 'src/server/room/room.cpp'), 'utf8');
+  assert.match(sanitizedRoom, /#include "server\/room\/room_settings_sanitize\.h"/u);
+  assert.match(sanitizedRoom, /Tqs::parseAndSanitizeRoomSettings\(settings\)/u);
+  assert.doesNotMatch(sanitizedRoom, /broadcast\("ChangeRoom",\s*packet\.cborData\)/u);
+  assert.match(sanitizedRoom, /broadcast\("ChangeRoom",\s*buf \+ settings\)/u);
+  execFileSync('patch', ['--dry-run', '--force', '--reverse', '-p1', '-d', source,
+    '-i', roomPasswordPatch], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+
+  let cborFlags = [];
+  try {
+    const pc = execFileSync('pkg-config', ['--cflags', '--libs', 'libcbor'], {
+      encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    if (pc) cborFlags = pc.split(/\s+/u);
+  } catch {
+    if (existsSync('/opt/homebrew/include/cbor.h')) {
+      cborFlags = ['-I/opt/homebrew/include', '-L/opt/homebrew/lib', '-lcbor'];
+    } else {
+      cborFlags = ['-lcbor'];
+    }
+  }
+  const pwProbe = path.join(root, 'room-settings-sanitize.cpp');
+  writeFileSync(pwProbe, `#include "server/room/room_settings_sanitize.h"
+#include <cassert>
+#include <cstdlib>
+#include <string>
+
+static std::string serializeMap(cbor_item_t *map) {
+  unsigned char *buf = nullptr;
+  size_t cap = 0;
+  size_t len = cbor_serialize_alloc(map, &buf, &cap);
+  std::string out(reinterpret_cast<const char *>(buf), len);
+  std::free(buf);
+  return out;
+}
+
+static void addStrPair(cbor_item_t *map, const char *k, const char *v) {
+  cbor_item_t *ck = cbor_build_string(k);
+  cbor_item_t *cv = cbor_build_string(v);
+  assert(cbor_map_add(map, (struct cbor_pair){ ck, cv }));
+  cbor_decref(&ck);
+  cbor_decref(&cv);
+}
+
+int main() {
+  // 1. Map with exact password, gameMode, prefix keys, and extra fields
+  {
+    cbor_item_t *m = cbor_new_definite_map(5);
+    addStrPair(m, "gameMode", "new_heg_mode");
+    addStrPair(m, "gameModeExtra", "ignored_as_mode");
+    addStrPair(m, "password", "TqsSecret#M6!");
+    addStrPair(m, "passwordHint", "keep-this-prefix-key");
+    addStrPair(m, "roomLabel", "QuocChien");
+    std::string raw = serializeMap(m);
+    cbor_decref(&m);
+
+    auto res = Tqs::parseAndSanitizeRoomSettings(raw);
+    assert(res.gameMode == "new_heg_mode");
+    assert(res.password == "TqsSecret#M6!");
+    assert(res.sanitizedSettings.find("TqsSecret#M6!") == std::string::npos);
+
+    struct cbor_load_result lr;
+    cbor_item_t *decoded = cbor_load(
+      reinterpret_cast<cbor_data>(res.sanitizedSettings.data()),
+      res.sanitizedSettings.size(),
+      &lr
+    );
+    assert(lr.error.code == CBOR_ERR_NONE && decoded && cbor_isa_map(decoded));
+    assert(cbor_map_size(decoded) == 4);
+    bool sawHint = false, sawMode = false, sawPassword = false;
+    auto pairs = cbor_map_handle(decoded);
+    for (size_t i = 0; i < cbor_map_size(decoded); ++i) {
+      std::string k;
+      assert(Tqs::extractCborString(pairs[i].key, k));
+      if (k == "password") sawPassword = true;
+      if (k == "passwordHint") sawHint = true;
+      if (k == "gameMode") sawMode = true;
+    }
+    assert(!sawPassword && sawHint && sawMode);
+    cbor_decref(&decoded);
+  }
+
+  // 2. Prefix key "password2" must NOT set room password; "gameMode2" must NOT set gameMode
+  {
+    cbor_item_t *m = cbor_new_definite_map(2);
+    addStrPair(m, "gameMode2", "wrong_mode");
+    addStrPair(m, "password2", "not_the_password");
+    std::string raw = serializeMap(m);
+    cbor_decref(&m);
+
+    auto res = Tqs::parseAndSanitizeRoomSettings(raw);
+    assert(res.gameMode.empty());
+    assert(res.password.empty());
+    assert(res.sanitizedSettings == raw);
+  }
+
+  // 3. Indefinite-length (chunked) CBOR "password" key must still be extracted and stripped
+  {
+    cbor_item_t *m = cbor_new_definite_map(2);
+    addStrPair(m, "gameMode", "new_heg_mode");
+    cbor_item_t *indefKey = cbor_new_indefinite_string();
+    cbor_item_t *c1 = cbor_build_string("pass");
+    cbor_item_t *c2 = cbor_build_string("word");
+    assert(cbor_string_add_chunk(indefKey, c1));
+    assert(cbor_string_add_chunk(indefKey, c2));
+    cbor_decref(&c1);
+    cbor_decref(&c2);
+    cbor_item_t *val = cbor_build_string("ChunkSecret99");
+    assert(cbor_map_add(m, (struct cbor_pair){ indefKey, val }));
+    cbor_decref(&indefKey);
+    cbor_decref(&val);
+    std::string raw = serializeMap(m);
+    cbor_decref(&m);
+
+    auto res = Tqs::parseAndSanitizeRoomSettings(raw);
+    assert(res.gameMode == "new_heg_mode");
+    assert(res.password == "ChunkSecret99");
+    assert(res.sanitizedSettings.find("ChunkSecret99") == std::string::npos);
+  }
+
+  // 4. Duplicate "password" keys and non-string "password" value are all stripped
+  {
+    cbor_item_t *m = cbor_new_definite_map(3);
+    addStrPair(m, "password", "FirstSecret");
+    addStrPair(m, "password", "SecondSecret");
+    addStrPair(m, "gameMode", "new_heg_mode");
+    std::string raw = serializeMap(m);
+    cbor_decref(&m);
+
+    auto res = Tqs::parseAndSanitizeRoomSettings(raw);
+    assert(res.password == "FirstSecret");
+    assert(res.sanitizedSettings.find("FirstSecret") == std::string::npos);
+    assert(res.sanitizedSettings.find("SecondSecret") == std::string::npos);
+  }
+
+  // 5. Malformed CBOR falls back to empty CBOR map without echoing raw bytes
+  {
+    auto res = Tqs::parseAndSanitizeRoomSettings("not-valid-cbor-password-secret");
+    assert(res.gameMode.empty());
+    assert(res.password.empty());
+    assert(res.sanitizedSettings.size() == 1 && static_cast<unsigned char>(res.sanitizedSettings[0]) == 0xA0);
+  }
+}
+`);
+  const pwBinary = path.join(root, 'room-settings-sanitize');
+  execFileSync(process.env.CXX || 'c++', ['-std=c++20', '-Wall', '-Wextra', '-Werror',
+    '-I', path.join(source, 'src'), pwProbe, ...cborFlags, '-o', pwBinary], {
+    encoding: 'utf8', stdio: 'pipe',
+  });
+  execFileSync(pwBinary, [], { encoding: 'utf8', stdio: 'pipe' });
 });

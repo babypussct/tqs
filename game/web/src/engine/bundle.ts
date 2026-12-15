@@ -10,6 +10,24 @@ export interface GatewayManifest {
   cardWireVersion?: 0 | 1;
 }
 
+export type BootStage = 'manifest' | 'download' | 'checksum' | 'unpack' | 'ready' | 'error';
+
+export interface BootStageMeta {
+  stage: BootStage;
+  label: string;
+  step: number;
+  totalSteps: number;
+}
+
+export const BOOT_STAGE_META: Record<BootStage, BootStageMeta> = {
+  manifest: { stage: 'manifest', label: 'Đang kiểm tra phiên bản…', step: 1, totalSteps: 4 },
+  download: { stage: 'download', label: 'Đang tải dữ liệu Quốc Chiến…', step: 2, totalSteps: 4 },
+  checksum: { stage: 'checksum', label: 'Đang xác minh dữ liệu…', step: 3, totalSteps: 4 },
+  unpack: { stage: 'unpack', label: 'Đang chuẩn bị tài nguyên…', step: 4, totalSteps: 4 },
+  ready: { stage: 'ready', label: 'Sẵn sàng vào chiến trường', step: 4, totalSteps: 4 },
+  error: { stage: 'error', label: 'Không thể tải dữ liệu – Thử lại', step: 0, totalSteps: 4 },
+};
+
 export interface LoadedBundle {
   manifest: GatewayManifest;
   files: Map<string, Uint8Array>;
@@ -38,16 +56,20 @@ export function assertManifest(raw: unknown): asserts raw is GatewayManifest {
 }
 
 /** Fetch and verify bytes before they ever enter the Lua filesystem. */
-export async function loadGatewayBundle(baseUrl: string, signal?: AbortSignal, progress?: (stage: string) => void): Promise<LoadedBundle> {
+export async function loadGatewayBundle(
+  baseUrl: string,
+  signal?: AbortSignal,
+  progress?: (message: string, stage: BootStage) => void,
+): Promise<LoadedBundle> {
   const base = baseUrl.replace(/\/$/, '');
-  progress?.('Đang kết nối cổng doanh trại…');
+  progress?.(BOOT_STAGE_META.manifest.label, 'manifest');
   const metaResponse = await fetch(`${base}/manifest.json`, { cache: 'no-store', signal });
   if (!metaResponse.ok) throw new Error(`Manifest HTTP ${metaResponse.status}`);
   const raw: unknown = await metaResponse.json();
   assertManifest(raw);
   const manifest = raw;
 
-  progress?.('Đang tải dữ liệu chiến trường…');
+  progress?.(BOOT_STAGE_META.download.label, 'download');
   const response = await fetch(`${base}/${manifest.bundle}`, { signal });
   if (!response.ok) throw new Error(`Bundle HTTP ${response.status}`);
   const declaredSize = Number(response.headers.get('content-length') ?? 0);
@@ -55,14 +77,14 @@ export async function loadGatewayBundle(baseUrl: string, signal?: AbortSignal, p
   const bytes = new Uint8Array(await response.arrayBuffer());
   if (bytes.length > MAX_BUNDLE_BYTES) throw new Error('Bundle vượt giới hạn tải');
 
-  progress?.('Đang kiểm tra tính toàn vẹn…');
+  progress?.(BOOT_STAGE_META.checksum.label, 'checksum');
   const digest = await crypto.subtle.digest('SHA-1', bytes);
   const hash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
   if (hash.toLowerCase() !== manifest.bundleHash.toLowerCase()) {
     throw new Error('Bundle checksum không khớp manifest; đã chặn đăng nhập');
   }
 
-  progress?.('Đang chuẩn bị dữ liệu chiến trường…');
+  progress?.(BOOT_STAGE_META.unpack.label, 'unpack');
   let declaredTotal = 0;
   const unzipped = unzipSync(bytes, { filter: (file) => {
     declaredTotal += file.originalSize;

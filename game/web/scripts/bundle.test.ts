@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { zipSync } from 'fflate';
-import { loadGatewayBundle } from '../src/engine/bundle';
+import { BOOT_STAGE_META, loadGatewayBundle, type BootStage } from '../src/engine/bundle';
 
 const encoder = new TextEncoder();
 const defaultFiles = {
@@ -42,9 +42,21 @@ async function withFixture<T>(data: ReturnType<typeof fixture>, run: () => Promi
 
 test('bundle loader verifies manifest, checksum, paths and entrypoints', async () => {
   await withFixture(fixture(), async () => {
-    const loaded = await loadGatewayBundle('/gateway');
+    const observedStages: BootStage[] = [];
+    const observedLabels: string[] = [];
+    const loaded = await loadGatewayBundle('/gateway', undefined, (label, stage) => {
+      observedLabels.push(label);
+      observedStages.push(stage);
+    });
     assert.equal(loaded.files.size, 4);
     assert.deepEqual(loaded.files.get('packages/hegemony/init.lua'), defaultFiles['packages/hegemony/init.lua']);
+    assert.deepEqual(observedStages, ['manifest', 'download', 'checksum', 'unpack']);
+    assert.deepEqual(observedLabels, [
+      BOOT_STAGE_META.manifest.label,
+      BOOT_STAGE_META.download.label,
+      BOOT_STAGE_META.checksum.label,
+      BOOT_STAGE_META.unpack.label,
+    ]);
   });
 });
 

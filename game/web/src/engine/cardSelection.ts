@@ -1,11 +1,33 @@
 /** Card IDs and Poxi rules stay in GameConnection. React only receives opaque
  * per-request tokens and the metadata of cards which FreeKill marks visible. */
-export interface CardChoice {
-  token: string;
-  hidden: boolean;
+export interface CardFaceMark {
+  origName: string;
+  name: string;
+  value: string;
+}
+
+export interface VisibleCardFace {
   name?: string;
+  trueName?: string;
   suit?: string | number;
   number?: number;
+  color?: 'black' | 'red' | 'nocolor' | 'unknown';
+  type?: 'basic' | 'trick' | 'equip' | 'notype';
+  subtype?: 'basic' | 'normal_trick' | 'delayed_trick' | 'weapon' | 'armor' | 'defensive_ride' | 'offensive_ride' | 'treasure' | 'unknown';
+  extension?: string;
+  picName?: string;
+  range?: number;
+  uiName?: string;
+  virtName?: string;
+  marks?: CardFaceMark[];
+  specialSkills?: string[];
+  dynamicName?: string;
+  dynamicDesc?: string;
+}
+
+export interface CardChoice extends VisibleCardFace {
+  token: string;
+  hidden: boolean;
 }
 export interface CardGroup { name: string; cards: CardChoice[] }
 export interface CardSelectionPrompt {
@@ -25,17 +47,53 @@ export interface CardSelection {
   poxi?: { type: string; data: [string, number[]][]; extra: Record<string, unknown> };
 }
 
+const VALID_FACE_COLORS = new Set(['black', 'red', 'nocolor', 'unknown']);
+const VALID_FACE_TYPES = new Set(['basic', 'trick', 'equip', 'notype']);
+const VALID_FACE_SUBTYPES = new Set([
+  'basic', 'normal_trick', 'delayed_trick',
+  'weapon', 'armor', 'defensive_ride', 'offensive_ride', 'treasure', 'unknown',
+]);
+
 /** Explicit public-card projection for dialogs. Native face providers may
  * return extra internal fields; those fields must never reach React/store.
  * Call this only after the Lua visibility check for the addressed viewer. */
-export function visibleCardFace(face: { name?: string; suit?: string | number; number?: number } | null) {
+export function visibleCardFace(face: (VisibleCardFace & Record<string, unknown>) | null): VisibleCardFace {
   if (!face) return {};
-  const result: { name?: string; suit?: string | number; number?: number } = {};
+  const result: VisibleCardFace = {};
   if (typeof face.name === 'string' && face.name.length <= 120 &&
       !/[\u0000-\u001F\u007F]/.test(face.name)) result.name = face.name;
+  if (typeof face.trueName === 'string' && face.trueName.length <= 120 &&
+      !/[\u0000-\u001F\u007F]/.test(face.trueName)) result.trueName = face.trueName;
   if ((typeof face.suit === 'string' && face.suit.length <= 32 && !/[\u0000-\u001F\u007F]/.test(face.suit)) ||
-      (typeof face.suit === 'number' && Number.isInteger(face.suit) && face.suit >= 0 && face.suit <= 4)) result.suit = face.suit;
+      (typeof face.suit === 'number' && Number.isInteger(face.suit) && face.suit >= 0 && face.suit <= 5)) result.suit = face.suit;
   if (typeof face.number === 'number' && Number.isInteger(face.number) && face.number >= 0 && face.number <= 13) result.number = face.number;
+  if (typeof face.color === 'string' && VALID_FACE_COLORS.has(face.color)) result.color = face.color as VisibleCardFace['color'];
+  if (typeof face.type === 'string' && VALID_FACE_TYPES.has(face.type)) result.type = face.type as VisibleCardFace['type'];
+  if (typeof face.subtype === 'string' && VALID_FACE_SUBTYPES.has(face.subtype)) result.subtype = face.subtype as VisibleCardFace['subtype'];
+  if (typeof face.extension === 'string' && face.extension.length <= 120 && /^[A-Za-z0-9_-]+$/.test(face.extension)) result.extension = face.extension;
+  if (typeof face.picName === 'string' && face.picName.length <= 120 && /^[A-Za-z0-9_-]+$/.test(face.picName)) result.picName = face.picName;
+  if (typeof face.range === 'number' && Number.isInteger(face.range) && face.range >= 0 && face.range <= 99) result.range = face.range;
+  if (typeof face.uiName === 'string' && face.uiName.length > 0 && face.uiName.length <= 40 && !/[\u0000-\u001F\u007F]/.test(face.uiName)) result.uiName = face.uiName;
+  if (typeof face.virtName === 'string' && face.virtName.length > 0 && face.virtName.length <= 160 && !/[\u0000-\u001F\u007F]/.test(face.virtName)) result.virtName = face.virtName;
+  if (Array.isArray(face.specialSkills)) {
+    const skills = face.specialSkills.slice(0, 8).filter((s): s is string =>
+      typeof s === 'string' && s.length > 0 && s.length <= 80 && !/[\u0000-\u001F\u007F]/.test(s));
+    if (skills.length > 0) result.specialSkills = skills;
+  }
+  if (Array.isArray(face.marks)) {
+    const marks: CardFaceMark[] = [];
+    for (const raw of face.marks.slice(0, 12)) {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+      const m = raw as unknown as Record<string, unknown>;
+      const origName = typeof m.origName === 'string' && m.origName.length <= 120 && !/[\u0000-\u001F\u007F]/.test(m.origName) ? m.origName : '';
+      const name = typeof m.name === 'string' && m.name.length <= 120 && !/[\u0000-\u001F\u007F]/.test(m.name) ? m.name : origName;
+      const val = typeof m.value === 'string' && m.value.length <= 120 && !/[\u0000-\u001F\u007F]/.test(m.value) ? m.value : '';
+      if (origName) marks.push({ origName, name, value: val });
+    }
+    if (marks.length > 0) result.marks = marks;
+  }
+  if (typeof face.dynamicName === 'string' && face.dynamicName.length > 0 && face.dynamicName.length <= 160 && !/[\u0000-\u001F\u007F]/.test(face.dynamicName)) result.dynamicName = face.dynamicName;
+  if (typeof face.dynamicDesc === 'string' && face.dynamicDesc.length > 0 && face.dynamicDesc.length <= 8000 && !/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(face.dynamicDesc)) result.dynamicDesc = face.dynamicDesc;
   return result;
 }
 
@@ -100,7 +158,7 @@ export function boundedPrivateRecord(value: unknown): Record<string, unknown> | 
 }
 
 export function parseCardSelection(command: string, payload: unknown,
-  visibleCard: (id: number) => { name?: string; suit?: string | number; number?: number } | null,
+  visibleCard: (id: number) => (VisibleCardFace & Record<string, unknown>) | null,
   tokenFactory: () => string = () => crypto.randomUUID()): CardSelection | null {
   const single = command === 'AskForCardChosen';
   if (!single && command !== 'AskForPoxi') return null;

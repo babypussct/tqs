@@ -207,6 +207,22 @@ test('C01 pinned Lua Fk:translate, React public DOM logs and options; no hidden 
       const evidenceDir = fileURLToPath(new URL('../../../../reports/evidence/', import.meta.url));
       mkdirSync(evidenceDir, { recursive: true });
       await page.screenshot({ path: path.join(evidenceDir, 'C01-L01-react-dom-390.png'), fullPage: true });
+      await page.evaluate(() => {
+        const store = window.__tqsRealLuaE2e.store.getState();
+        const choices = ['command4', 'command5'];
+        store.update({ pendingRequest: { ...store.pendingRequest!, requestId: 9002,
+          choicePrompt: { choices, allChoices: choices, min: 1, max: 1, cancelable: false,
+            skill: 'start_command', prompt: '', single: true } } });
+      });
+      await panel.getByRole('heading', { name: 'Chọn Quân Lệnh' }).waitFor();
+      await panel.getByRole('button', { name: /Quân Lệnh 4.*khóa định/u }).waitFor();
+      await panel.getByRole('button', { name: /Quân Lệnh 5.*Lật mặt tướng/u }).waitFor();
+      assert.equal(await panel.locator('.command-effect').evaluateAll(nodes =>
+        nodes.length === 2 && nodes.every(node => node.scrollWidth <= node.clientWidth + 1 &&
+          node.scrollHeight <= node.clientHeight + 1 && node.getBoundingClientRect().right <= window.innerWidth)), true);
+      assert.equal((await page.evaluate(() => window.__tqsRealLuaE2e.snapshot())).replies.length, 0);
+      assert.deepEqual(pageErrors, []);
+      await page.screenshot({ path: path.join(evidenceDir, 'command-options-390.png'), fullPage: true });
       await page.close();
     } finally {
       await browser?.close();

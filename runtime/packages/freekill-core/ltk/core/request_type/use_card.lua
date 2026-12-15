@@ -75,9 +75,18 @@ function ReqUseCard:targetValidity(pid)
   return not not ret
 end
 
+-- Only reuse the private wildcard matcher. A card and its legality can
+-- change after every material, target or interaction update.
+local wildcard
 ---@param card Card
 function ReqUseCard:cardFeasible(card)
-  local exp = Exppattern:Parse(self.pattern or ".")
+  local exp
+  if not self.pattern or self.pattern == "." then
+    wildcard = wildcard or Exppattern:Parse(".")
+    exp = wildcard
+  else
+    exp = Exppattern:Parse(self.pattern)
+  end
   local player = self.player
   if self.extra_data and self.extra_data.fix_user then
     player = Fk:currentRoom():getPlayerById(self.extra_data.fix_user)
@@ -146,8 +155,10 @@ function ReqUseCard:selectTarget(playerid, data)
     local skill = card:getSkill(player)
     if selected then
       table.insert(self.selected_targets, playerid)
+    elseif #self.selected_targets == 1 and self.selected_targets[1] == playerid then
+      -- No remaining target to validate. Still refresh eligibility and buttons below.
+      self.selected_targets = {}
     else
-      -- 存储剩余目标
       local previous_targets = table.filter(self.selected_targets, function(id)
         return id ~= playerid
       end)

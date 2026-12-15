@@ -1,0 +1,38 @@
+/* Scoped pre-game design tokens (Boot, Login, Lobby, WaitingRoom).
+   Intentionally scoped to .sg-pregame-shell so :root and gameplay board
+   styles remain completely isolated from pre-game visual refactors. */
+.sg-pregame-shell {
+  --pg-font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --pg-font-display: "Be Vietnam Pro", Georgia, serif;
+
+  --pg-bg-deep: #0e0a07;
+  --pg-surface: rgba(24, 17, 12, 0.94);
+  --pg-surface-elevated: rgba(34, 24, 17, 0.96);
+  --pg-surface-input: rgba(12, 9, 7, 0.92);
+
+  --pg-border-bronze: #8c642e;
+  --pg-border-bronze-soft: rgba(160, 115, 55, 0.42);
+  --pg-border-gold: #ffd97d;
+
+  --pg-text-primary: #f7eed8;
+  --pg-text-title: #fff2b2;
+  --pg-text-muted: #c9b89d;
+  --pg-text-subtle: #a8947b;
+
+  --pg-accent-gold: #d49b38;
+  --pg-accent-gold-hi: #ffe285;
+  --pg-accent-crimson: #a8241a;
+
+  --pg-status-ok: #2ecc71;
+  --pg-status-warn: #f39c12;
+  --pg-status-err: #e74c3c;
+
+  --pg-radius-sm: 6px;
+  --pg-radius-md: 10px;
+  --pg-radius-lg: 12px;
+
+  --pg-z-content: 10;
+  --pg-z-header: 50;
+
+  font-family: var(--pg-font-sans);
+}

@@ -12,22 +12,43 @@ export type BoardCardSubtype =
   | 'basic'
   | 'unknown';
 
+export interface BoardCardMark {
+  origName: string;
+  name: string;
+  value: string;
+}
+
+export type BoardCardColor = 'black' | 'red' | 'nocolor' | 'unknown';
+export type BoardCardType = 'basic' | 'trick' | 'equip' | 'notype';
+
 export interface BoardEquipment {
   name: string;
+  trueName?: string;
   suit: number;
   number: number;
+  color?: BoardCardColor;
   /** False is a face-down card; its real metadata never crosses the bridge. */
   known?: boolean;
   /** FreeKill CardModel's table-only presentation fields. */
   footnote?: string;
   virtName?: string;
-  /** Public native subtype; never contains a private card id. */
+  /** Public native type and subtype; never contains a private card id. */
+  type?: BoardCardType;
   subtype?: BoardCardSubtype;
   /** Native weapon range, when this public card is a weapon. */
   range?: number;
+  /** Upstream Card.ui_name / ride modifier (+1, -1, +2, -3, ±1). */
+  uiName?: string;
   /** Package/art hints copied from the public native card model. */
   extension?: string;
   picName?: string;
+  /** Visible @-prefixed card marks (e.g. @@alliance-public). */
+  marks?: BoardCardMark[];
+  /** Card special skills (e.g. recast). */
+  specialSkills?: string[];
+  /** Dynamic name/description evaluated by Lua when present. */
+  dynamicName?: string;
+  dynamicDesc?: string;
 }
 /** Public server/Lua updates only; never store raw MoveCards or hidden cards. */
 type MomentInput =
@@ -182,7 +203,7 @@ function publicMark(value: unknown): string | number | boolean | null {
 }
 
 const LIST_MARKS = new Set(['@hs__luanji-turn', '@hs__tieqi-turn', '@hs__duanchang',
-  '@jianan_skills', '@ld__xuanhuo_skills-turn', '@ol_heg__chenglue-turn', '@ty_heg__zhente-turn',
+  '@jianan_skills', '@ld__xuanhuo_skills-turn', '@ol_heg__chenglue-turn', '@ty_heg__zhente-turn', '@re__qianxi-turn',
   '@xiongnve-turn', '@nos_heg__xiongnve_kingdom-phase', '@&ld__xing', '@&massacre', '@$ld__yigui-turn', '@$os__shenyi']);
 export const RESTRICTED_GENERAL_MARKS = new Set(['@[private]&ld__hun', '@[private]&m_heg__jiancai']);
 const SUIT_MARK_VALUES = new Set(['log_spade', 'log_club', 'log_heart', 'log_diamond']);
@@ -198,6 +219,8 @@ const BOARD_CARD_SUBTYPES = new Set<BoardCardSubtype>([
   'weapon', 'armor', 'defensive_ride', 'offensive_ride', 'treasure',
   'delayed_trick', 'normal_trick', 'basic', 'unknown',
 ]);
+const BOARD_CARD_COLORS = new Set<BoardCardColor>(['black', 'red', 'nocolor', 'unknown']);
+const BOARD_CARD_TYPES = new Set<BoardCardType>(['basic', 'trick', 'equip', 'notype']);
 
 // A FreeKill log template can expand into a long localized annotation. This
 // limit is a transport safeguard, not a clipping threshold for card details.
@@ -218,17 +241,46 @@ function publicCard(value: unknown): BoardEquipment | null {
     suit: card.suit as number,
     number: card.number as number,
   };
+  if (typeof card.trueName === 'string' && card.trueName.length <= 120 && !/[\u0000-\u001F\u007F]/.test(card.trueName))
+    result.trueName = card.trueName;
+  if (typeof card.color === 'string' && BOARD_CARD_COLORS.has(card.color as BoardCardColor))
+    result.color = card.color as BoardCardColor;
   if (card.known === true) result.known = true;
   if (typeof card.footnote === 'string' && card.footnote.length <= MAX_NATIVE_TABLE_TEXT) result.footnote = card.footnote;
   if (typeof card.virtName === 'string' && card.virtName.length <= MAX_NATIVE_TABLE_TEXT) result.virtName = card.virtName;
+  if (typeof card.type === 'string' && BOARD_CARD_TYPES.has(card.type as BoardCardType))
+    result.type = card.type as BoardCardType;
   if (typeof card.subtype === 'string' && BOARD_CARD_SUBTYPES.has(card.subtype as BoardCardSubtype))
     result.subtype = card.subtype as BoardCardSubtype;
   if (typeof card.range === 'number' && Number.isInteger(card.range) && card.range >= 0 && card.range <= 99)
     result.range = card.range;
+  if (typeof card.uiName === 'string' && card.uiName.length > 0 && card.uiName.length <= 40 && !/[\u0000-\u001F\u007F]/.test(card.uiName))
+    result.uiName = card.uiName;
   if (typeof card.extension === 'string' && card.extension.length <= 120 && /^[A-Za-z0-9_-]+$/.test(card.extension))
     result.extension = card.extension;
   if (typeof card.picName === 'string' && card.picName.length <= 120 && /^[A-Za-z0-9_-]+$/.test(card.picName))
     result.picName = card.picName;
+  if (Array.isArray(card.specialSkills)) {
+    const skills = card.specialSkills.slice(0, 8).filter((s): s is string =>
+      typeof s === 'string' && s.length > 0 && s.length <= 80 && !/[\u0000-\u001F\u007F]/.test(s));
+    if (skills.length > 0) result.specialSkills = skills;
+  }
+  if (Array.isArray(card.marks)) {
+    const marks: BoardCardMark[] = [];
+    for (const raw of card.marks.slice(0, 12)) {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+      const m = raw as Record<string, unknown>;
+      const origName = typeof m.origName === 'string' && m.origName.length <= 120 && !/[\u0000-\u001F\u007F]/.test(m.origName) ? m.origName : '';
+      const name = typeof m.name === 'string' && m.name.length <= 120 && !/[\u0000-\u001F\u007F]/.test(m.name) ? m.name : origName;
+      const val = typeof m.value === 'string' && m.value.length <= 120 && !/[\u0000-\u001F\u007F]/.test(m.value) ? m.value : '';
+      if (origName) marks.push({ origName, name, value: val });
+    }
+    if (marks.length > 0) result.marks = marks;
+  }
+  if (typeof card.dynamicName === 'string' && card.dynamicName.length > 0 && card.dynamicName.length <= 160 && !/[\u0000-\u001F\u007F]/.test(card.dynamicName))
+    result.dynamicName = card.dynamicName;
+  if (typeof card.dynamicDesc === 'string' && card.dynamicDesc.length > 0 && card.dynamicDesc.length <= 8000 && !/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(card.dynamicDesc))
+    result.dynamicDesc = card.dynamicDesc;
   return result;
 }
 

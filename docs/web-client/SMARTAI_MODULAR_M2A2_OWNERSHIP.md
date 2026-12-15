@@ -1,0 +1,28 @@
+# SMARTAI-MODULAR M2a.2 — Tiết Mệnh
+
+Batch này chọn `hs__jieming` của Tuân Úc vì policy chọn người nhận bài và policy điều phối sau sát thương dùng cùng một hàm định giá. Baseline là working tree M2a.1 tại HEAD `48ed5baa`.
+
+| Surface | Nguồn và owner hiện hành | Contract cần giữ |
+| --- | --- | --- |
+| Chọn người nhận | Hegemony `pkg/standard/skills/jieming.lua`, pin `e8d93acd34a357f96b0105aef7d661708c211626`, blob `ea7839ffd71648b1eb0f93519b287733189a4f5b`. `Damaged` → `askToChoosePlayers` → `AskForUseActiveSkill`, dashboard `choose_players_skill`, prompt `#jieming-choose`. | Trong Quốc Chiến, `SmartAI.handleAskForUseActiveSkill` gọi Trigger trước current/request skeleton. Chọn trong enabled targets, ưu tiên điểm dương cao nhất và ID nhỏ hơn khi hòa. Chuỗi rỗng kết thúc request, `nil` cho phép fallback. |
+| Consumer cùng prompt | shzl `pkg/fire/skills/jieming.lua`, pin `a6743be11ac36db4efb57c5c2546102e2be805a0`, blob runtime `4b3b58b9dc7bcc83a6d8ca7bf6341a7f5f293089`. Canonical ID `jieming`, cùng dashboard/prompt, rule có số lần kích hoạt theo damage. | Policy hiện tại chọn bằng prompt đã chuẩn hóa. Giữ cả consumer dùng prompt chung khi chuyển đăng ký. Skeleton `AI.reuse("jieming", AI.ChoosePlayersStrategy)` của Tiết Mệnh Quốc Chiến vẫn sở hữu fallback. |
+| Reveal sau cost | `Trigger.revealAfterCost.hs__jieming` qua canonical `main_skill`, `Trigger.hasProfile` và `SmartAI.acceptedTriggerCost`. | Fake skill phải prelight để eligible. Giữ thứ tự accepted cost khớp skill/event, Marks, Trigger và skeleton. Ca từ chối giữ tướng ẩn. Ca chấp nhận thực thi rule lộ tướng. |
+| Thứ tự kết toán | `Trigger.triggerOrder` đọc Damage, canonical ID và offer có dạng `#skill_muti_trigger`. `jiemingValue` dùng cùng định giá với target resolver. | Tự bổ bài khi là người nhận giá trị nhất được điểm 100. Khi bestGain ≥ 20 thì điểm 60 + bestGain/10. Giữ comparator và cách hòa điểm với Kiến Hùng, Di Kế và trigger khác. |
+
+Định giá dùng quan hệ bạn theo AI, HP, max HP, số bài tay, trạng thái sống và thiên lệch tự chọn hiện có. Đọc số bài công khai của người khác. Điểm chọn mục tiêu và contribution cho ordering có thể chuyển cùng owner; dispatch, guard `Damaged`, tie-break tổng và xác thực request thuộc bộ điều phối. Module migration cần kiểm nhánh chọn đồng minh, hòa điểm, thứ tự Kiến Hùng–Tiết Mệnh–Di Kế và consumer `jieming` dùng chung prompt.
+
+## Baseline trước migration
+
+- Native QA trên working tree M2a.1, 52/52 file AI khớp SHA-256. Rule runtime của Hegemony và shzl khớp blob của cả hai pin trong snapshot M0. Evidence `scratch/evidence/smartai-modular-m2a2-baseline-c3zklnva/`.
+- Ba lượt chủ và ba lượt phó. 12/12 fingerprint lặp lại trong từng vị trí, gồm 6 accepted và 6 no_decision chủ đích. Cả 12 ca hiệu ứng đạt: từ chối giữ tướng ẩn, chấp nhận lộ đúng kỹ năng và tự bổ bài đến giới hạn. Không có invalid response hoặc worker error trong sáu lượt chốt; bounded GameOver và cleanup 6/6. Native trace có hai yêu cầu chọn người mỗi lượt; lượt invoke reveal riêng không xuất hiện. Wasmoon kiểm trực tiếp fake effect và shared prompt ở cả hai canonical ID, bộ SmartAI cuối 17/17.
+- Fixture dùng API `prelightSkill` để kích hoạt fake skill. Lượt thử đầu thiếu prelight nên không phát sinh yêu cầu. Sau khi thêm prelight, một lượt dùng nhầm marker hoàn tất M2a.1; đã sửa runner. Hai loạt thử fingerprint trước khi chốt cho thấy offer order biến thiên ở cả danh sách request lẫn tập enabled đi qua `pairs`. Fingerprint cuối giữ thông số request và băm từng tập ghế đã sắp xếp. Rule tie-break bằng ID nhỏ hơn.
+- G5: ngưỡng từ chối/chấp nhận lần lượt chủ 494/463 µs, phó 472/462 µs. RSS và CPU theo từng vị trí và command mix trong `baseline-screening-thresholds.json`, SHA-256 `4dfbc600b2bef2f7bb7487e00c3689d1bb96847cdb8970fc65bf16455465004c`. `CustomDialog` ngoài trace có 0–2 no_decision mỗi lượt. Từng nhóm tài nguyên có 1–2 mẫu. Áp dụng đúng cùng mix/lifecycle khi so candidate.
+- M2a.2 còn OPEN. Tiếp theo module hóa target score, reveal-after-cost và contribution cho Damage ordering, rồi chạy matched native, G5 và xác minh manifest/ZIP/reconstruction.
+
+## Candidate và nghiệm thu
+
+- `tqsvn/skills/hs__jieming.lua` sở hữu target score, cờ reveal-after-cost và điểm contribution `Damaged`. Registry vẫn route theo prompt `#jieming-choose` cho cả hai consumer và theo canonical `hs__jieming` cho reveal/ordering. Trigger giữ guard, precedence và tie-break tổng. [Ledger](SMARTAI_MODULAR_M2A2_AI_LEDGER.csv) ghi 3 file runtime.
+- Evidence `scratch/evidence/smartai-modular-m2a2-candidate-knuynn20/`. Native cùng binary và fixture đã chốt, 6/6 bounded GameOver/cleanup, 12/12 fingerprint và effect, 6 accepted, 6 no_decision chủ đích, 0 invalid/worker error. SmartAI 17/17, Prompt4 5/5, audit exact candidate PASS với 233 tướng, 419 requests, 0 missing.
+- G5 screening 4/4 median đạt. Từ chối/chấp nhận chủ 380/363 µs, phó 374/373 µs. RAM và CPU 6/6 đạt trong command mix đã có baseline. `comparison.json` lưu dữ liệu từng lượt và ngưỡng.
+- Tái dựng từ 5.588 file pin đã xác nhận blob/SHA-256 và chuỗi delta. Candidate và rollback khớp cây native/baseline tương ứng. Manifest 5.607/5.607, QA MD5 `c92221e0d55f56dfc83bd45139e41147`. Hai ZIP QA/release staging 5.357/5.357 file mỗi gói khớp từng byte, QA package vắng mặt. `package-verification.json` và `reconstruction-ledger.json` ghi digest và delta. Lượt đóng gói đầu lọc nhầm QA delta theo đường dẫn AI; xác minh lại bằng delta từ cây release M2a.1 đã review.
+- PASS phạm vi M2a.2. Đối chứng native giới hạn ở hai request Tiết Mệnh; ordering với các trigger tương tác và consumer shzl có coverage Wasmoon. Full-match và retarget toàn scope ở M6.

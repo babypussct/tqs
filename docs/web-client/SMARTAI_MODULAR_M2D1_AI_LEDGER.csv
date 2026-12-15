@@ -1,0 +1,4 @@
+path,operation,before_sha256,after_sha256,pin,blob,source
+packages/freekill-core/ltk/server/ai/hegemony_trigger.lua,replace,81b36dbb77d8c728292e8c5e775488e46dc3bd149714d4db62ef4b6fa5bee36f,3879777ccb1b27cd2f6cda6de69114e951e6539aecc30bb91ed8dfc04c9ac4f4,,,M2d.1 reviewed shared gain invoke policy
+packages/freekill-core/ltk/server/ai/tqsvn/registry.lua,replace,8fcd263eae3ac9828c889be8623a26bd627a84803b59ffc8d58e84830b816063,9d3aea4985f9d75203622efd3975cc11d36b08f4943b9f165bf491ff17e9ece9,,,M2d.1 reviewed shared gain invoke policy
+packages/freekill-core/ltk/server/ai/tqsvn/shared/gain_invoke.lua,add,,8690d443f3813a8fe022e51e8e807c82bf75bedd7c3bf3ac4b296c92e8d1c02c,,,M2d.1 reviewed shared gain invoke policy

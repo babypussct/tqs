@@ -455,7 +455,8 @@ test('UI-01 live C++ audit: battle events, Chinese cards, English turns and skil
 });
 
 test('UI-01 nine-variations equipment descriptions and prompts match pinned upstream rules', () => {
-  assert.match(VI_ADDITIONS[':rob__jink'], /vô hiệu hóa Sát.*lấy một lá Kỳ Trân/);
+  assert.match(displayText(':rob__jink', VI_ADDITIONS), /vô hiệu hóa Sát.*lấy một lá Kỳ Trân/);
+  assert.match(VI_ADDITIONS[':rob__jink'], /<a href=':rare_treasure'>Kỳ Trân<\/a>/);
   assert.match(VI_ADDITIONS[':yangsui_spear'], /tầm đánh 3.*1 sát thương Hỏa không có nguồn/);
   assert.match(VI_ADDITIONS[':white_kylin'], /\+2.*sát thương Lôi.*máu nhiều hơn bạn/);
   assert.match(VI_ADDITIONS[':tianlu'], /−3.*Quân chủ cùng thế lực/);
@@ -1092,4 +1093,27 @@ test('startup socket delivery projects properties in order and publishes one sna
     unsubscribe();
     store.reset();
   }
+});
+
+test('Quốc Chiến displays fallen allies as winners without grouping hidden, wild or surrendered seats', () => {
+  function finish(faction: string, options: { mode?: string; visible?: string; surrender?: boolean } = {}) {
+    let state: GameSnapshot = { ...initialSnapshot, ownId: 3, roomMode: options.mode ?? 'new_heg_mode' };
+    for (const id of [3, -4, 7, 8]) state = reduceUiEvent(state, 'AddPlayer', [id, 'Seat ' + id, '', false, 0]);
+    state = reduceUiEvent(state, 'StartGame', null);
+    for (const id of [3, -4, 7, 8]) {
+      state = reduceUiEvent(state, 'PropertyUpdate', [id, 'role_shown', true]);
+      state = reduceUiEvent(state, 'PropertyUpdate', [id, 'kingdom', id === 7 ? 'wu' : faction]);
+      if (options.visible && id !== 7) state = reduceUiEvent(state, 'VisibleKingdom', [id, options.visible]);
+      if (id === 3 || id === 7) state = reduceUiEvent(state, 'PropertyUpdate', [id, 'dead', true]);
+    }
+    if (options.surrender) state = reduceUiEvent(state, 'PropertyUpdate', [3, 'surrendered', true]);
+    return reduceUiEvent(state, 'GameOver', '-4').result!;
+  }
+  const victory = finish('qun');
+  assert.equal(victory.outcome, 'win');
+  assert.deepEqual(victory.winners.map(p => p.id), [-4, 3]);
+  assert.equal(finish('wild', { visible: 'heg_chu' }).outcome, 'win');
+  for (const faction of ['wild', 'unknown', 'hidden', '']) assert.equal(finish(faction).outcome, 'loss');
+  assert.equal(finish('qun', { surrender: true }).outcome, 'loss');
+  assert.equal(finish('qun', { mode: 'other' }).outcome, 'loss');
 });

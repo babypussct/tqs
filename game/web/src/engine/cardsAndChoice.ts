@@ -1,4 +1,4 @@
-import { boundedPrivateRecord, validCardId, visibleCardFace, type CardChoice } from './cardSelection';
+import { boundedPrivateRecord, validCardId, visibleCardFace, type CardChoice, type VisibleCardFace } from './cardSelection';
 
 /** This native dialog explicitly reveals its cards to the addressed player.
  * IDs, disabled IDs and filter arguments remain private to GameConnection. */
@@ -26,7 +26,7 @@ const choices = (v: unknown): v is string[] => Array.isArray(v) && v.length <= 2
   v.every((s) => typeof s === 'string' && s.length > 0 && s.length <= 1000) && new Set(v).size === v.length;
 
 export function parseCardsAndChoice(payload: unknown,
-  face: (id: number) => { name?: string; suit?: string | number; number?: number } | null,
+  face: (id: number) => (VisibleCardFace & Record<string, unknown>) | null,
   tokenFactory: () => string = () => crypto.randomUUID()): CardsAndChoiceSelection | null {
   if (!record(payload)) return null;
   const { cards, choices: options } = payload;

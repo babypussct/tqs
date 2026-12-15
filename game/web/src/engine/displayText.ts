@@ -21,7 +21,8 @@ export function plainText(text: string): string {
     });
 }
 
-export function displayText(text: string, translations: Record<string, string>, players: { id: number; name: string }[] = []): string {
+/** Resolve an upstream translation while retaining safe markup (<br/>, <b>, <font>, <a>) for structured renderers. */
+export function rawDisplayText(text: string, translations: Record<string, string>, players: { id: number; name: string }[] = []): string {
   const [key, src, dest, ...args] = text.split(':');
   const lookup = (k: string | undefined): string | undefined => {
     if (!k) return undefined;
@@ -84,15 +85,19 @@ export function displayText(text: string, translations: Record<string, string>, 
     return plainText(tr);
   };
 
-  if (!translated) translated = text;
-  if (translated === text && !lookup(key) && !lookup(baseKey)) return plainText(text);
-  return plainText(translated).replace(/%(arg\d*|src|dest|from|to)\b/g, (_token, parameter: string) => {
+  if (!translated) return text;
+  if (translated === text && !lookup(key) && !lookup(baseKey)) return text;
+  return translated.replace(/%(arg\d*|src|dest|from|to)\b/g, (_token, parameter: string) => {
     if (parameter.startsWith('arg')) {
       const index = parameter === 'arg' ? 0 : Number(parameter.slice(3)) - 1;
       return name(args[index]);
     }
     return playerName(parameter === 'src' || parameter === 'from' ? src : dest);
   });
+}
+
+export function displayText(text: string, translations: Record<string, string>, players: { id: number; name: string }[] = []): string {
+  return plainText(rawDisplayText(text, translations, players));
 }
 
 // The C++ server has already expanded some GameLog arguments (including card
@@ -229,4 +234,10 @@ export function useDisplayText() {
   const translations = useGameStore((s) => s.translations);
   const players = useGameStore((s) => s.players);
   return (text: string) => displayText(text, translations, players);
+}
+
+export function useRawDisplayText() {
+  const translations = useGameStore((s) => s.translations);
+  const players = useGameStore((s) => s.players);
+  return (text: string) => rawDisplayText(text, translations, players);
 }

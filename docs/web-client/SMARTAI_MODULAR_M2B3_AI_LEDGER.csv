@@ -1,0 +1,6 @@
+path,operation,before_sha256,after_sha256,pin,blob,source
+packages/freekill-core/ltk/server/ai/hegemony_trigger.lua,replace,bd66fe2d40897aca1e7583daca2d60c717ca8b6f308e967b3ae80948cc64dbd2,22adcd16bef6ee0c91c4cf69a76121dc164421c430265ec6c96ea3c648c82a92,,,M2b.3 reviewed Qiaobian owners
+packages/freekill-core/ltk/server/ai/tqsvn/registry.lua,replace,9305e8661c74c2625a8136631e336abcdd9ac0f1302a6844f737271119d8fbf4,ee647c90efbeb9c732b37266013395413ad3aeca2e682aa2d085fa1dc2ea5512,,,M2b.3 reviewed Qiaobian owners
+packages/freekill-core/ltk/server/ai/tqsvn/shared/target_selection.lua,replace,186537b8bda61453b8322d09574c1d4f89d29960c5f75ce91a5eeff36863c3c2,345f713b768a225fc2604a504f3bacab2f63d0305770a14caf8ee81cba7386ba,,,M2b.3 reviewed Qiaobian owners
+packages/freekill-core/ltk/server/ai/tqsvn/skills/jianan__qiaobian.lua,add,,6379b9781e983f81d5c35cd50855322e2a8e780e808a3b77080792443cdfafea,,,M2b.3 reviewed Qiaobian owners
+packages/freekill-core/ltk/server/ai/tqsvn/skills/qiaobian.lua,add,,43d0e61fccb35b100e100d092645ad2f5dbab16e34917d3a83256028a02745bf,,,M2b.3 reviewed Qiaobian owners

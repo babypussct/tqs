@@ -39,8 +39,8 @@ export const VI_HEGEMONY_TRANSLATIONS: Record<string, string> = {
   '#grand_ensign_skill': 'Minh Quân Đại Độc',
   '#grand_ensign-invoke': 'Minh Quân Đại Độc: bạn có thể bỏ 2 lá để ngăn sát thương bạn phải chịu.',
 
-  heg__nullification: 'Vô Giải (Quốc Chiến)',
-  heg__nullification_skill: 'Vô Giải (Quốc Chiến)',
+  heg__nullification: 'Vô Giải Khả Kích · Quốc',
+  heg__nullification_skill: 'Vô Giải Khả Kích · Quốc',
   ':heg__nullification': 'Cẩm nang<br/><b>Thời điểm</b>: trước khi Cẩm nang có hiệu lực với mục tiêu<br/><b>Mục tiêu</b>: lá Cẩm nang này<br/><b>Hiệu quả</b>: hóa giải lá này. Bạn khiến khi lá này được kết toán với mục tiêu là những người cùng thế lực với người tương ứng, lá này không phải mục tiêu hợp lệ của 【Vô Giải Khả Kích】; trước khi lá này có hiệu lực với một trong những người đó, hóa giải lá này.',
 
   hualiu: 'Hoa Lưu',
@@ -51,7 +51,7 @@ export const VI_HEGEMONY_TRANSLATIONS: Record<string, string> = {
   ':ice__slash': 'Bài cơ bản<br/><b>Thời điểm</b>: giai đoạn hành động<br/><b>Mục tiêu</b>: một người trong phạm vi công kích<br/><b>Hiệu quả</b>: gây 1 sát thương băng cho mục tiêu.<br/>(Khi một người gây sát thương băng không phải sát thương liên hoàn, nếu người chịu sát thương này có bài, nguồn sát thương có thể ngăn sát thương này, rồi lần lượt bỏ 2 lá của người đó).',
 
   imperial_order: 'Sắc Lệnh',
-  ':imperial_order': 'Cẩm nang<br/><b>Thời điểm</b>: giai đoạn hành động<br/><b>Mục tiêu</b>: tất cả người chưa xác định thế lực<br/><b>Hiệu quả</b>: mục tiêu chọn: 1. Ngửa 1 lá tướng, rồi rút 1 lá; 2. Bỏ 1 lá trang bị; 3. Mất 1 máu.<br/><br/>※Trước khi lá này vào chồng bài bỏ do được sử dụng, loại lá này khỏi ván; cho đến hết lượt, những người chưa xác định thế lực lần lượt thực hiện hiệu ứng của lá này.',
+  ':imperial_order': 'Cẩm nang<br/><b>Thời điểm</b>: giai đoạn hành động<br/><b>Mục tiêu</b>: tất cả người chưa xác định thế lực<br/><b>Hiệu quả</b>: mục tiêu chọn: 1. Ngửa 1 lá tướng, rồi rút 1 lá; 2. Bỏ 1 lá trang bị; 3. Mất 1 máu.<br/><br/>※Trước khi lá này vào chồng bài bỏ không do sử dụng, loại lá này khỏi ván; trước khi kết thúc lượt, những người chưa xác định thế lực lần lượt thực hiện hiệu ứng của lá này.',
   imperial_order_skill: 'Sắc Lệnh',
   '#imperial_order_skill': 'Tất cả người chưa xác định thế lực chọn: 1. Ngửa 1 lá tướng, rồi rút 1 lá; 2. Bỏ 1 lá trang bị; 3. Mất 1 máu.',
   imperial_order_reveal: 'Ngửa 1 lá tướng, rồi rút 1 lá',
@@ -87,9 +87,9 @@ export const VI_HEGEMONY_TRANSLATIONS: Record<string, string> = {
   redistribute: 'Điều Tề Diêm Mai',
   ':redistribute': 'Cẩm nang<br/><b>Thời điểm</b>: giai đoạn hành động<br/><b>Mục tiêu</b>: 2 người có số lá trên tay khác nhau<br/><b>Hiệu quả</b>: nếu số lá trên tay của tất cả mục tiêu không giống nhau, mục tiêu có ít lá nhất rút 1 lá, các mục tiêu còn lại bỏ 1 lá trên tay. Sau đó nếu số lá trên tay của tất cả mục tiêu giống nhau, bạn có thể giao lá đã bỏ theo cách này cho một người.',
 
-  sa__blade: 'Phương Thiên Họa Kích',
+  sa__blade: 'Thanh Long Yển Nguyệt Đao',
   ':sa__blade': 'Lá trang bị · Vũ khí<br/><b>Phạm vi công kích</b>: 3<br/><b>Kỹ năng vũ khí</b>: TOẢ ĐỊNH KỸ, Khi bạn sử dụng 【Sát】, cho đến khi kết toán sử dụng lá này kết thúc, mục tiêu của 【Sát】 này không thể ngửa lá tướng.',
-  '#sa__blade_skill': 'Phương Thiên Họa Kích',
+  '#sa__blade_skill': 'Thanh Long Yển Nguyệt Đao',
   '#sa__halberd_targets': 'Phương Thiên Họa Kích',
   '#sa__halberd-ask': 'Phương Thiên Họa Kích: khiến tùy ý số người có thế lực đôi một khác nhau và khác thế lực với các mục tiêu đã chọn, cùng tùy ý số người chưa xác định thế lực, trở thành mục tiêu.',
 
@@ -128,13 +128,13 @@ export const VI_HEGEMONY_TRANSLATIONS: Record<string, string> = {
   ":@!!companion": "① Trong giai đoạn hành động, bạn có thể bỏ 1 dấu “Châu liên bích hợp” để rút 2 lá; ② bạn có thể bỏ 1 dấu “Châu liên bích hợp” để xem như sử dụng 【Đào】.",
   ":@!!wild": "Bạn có thể bỏ 1 dấu “Dã tâm gia” để thực hiện hiệu ứng của “Tiên Khu”, “Âm Dương Ngư” hoặc “Châu liên bích hợp”.",
   ":@!!yinyangfish": "① Trong giai đoạn hành động, bạn có thể bỏ 1 dấu “Âm Dương Ngư” để rút 1 lá; ② khi bắt đầu giai đoạn bỏ bài, bạn có thể bỏ 1 dấu “Âm Dương Ngư”, trong lượt này giới hạn bài trên tay +2.",
-  ":alliance&": "GIAI ĐOẠN HÀNH ĐỘNG GIỚI HẠN 1 LẦN, Bạn có thể giao tối đa 3 lá trên tay có dấu “Hợp” cho một người khác thế lực hoặc chưa xác định thế lực; nếu dùng cách này giao lá cho người khác thế lực, bạn rút số lá tương đương.",
+  ":alliance&": "Mỗi giai đoạn hành động một lần, bạn có thể công khai giao 1–3 lá trên tay có dấu Hợp cho một người khác phe hoặc chưa xác định phe. Chỉ khi hai bên được xác định là khác phe, bạn mới rút bù số lá đã giao.",
   ":battle_royal&": "【Đào】 không chuyển hóa chỉ có thể được sử dụng hoặc đánh ra như 【Sát】 hoặc 【Thiểm】.",
   ":command1": "Gây 1 sát thương cho người do người phát động chỉ định.",
   ":command2": "Rút 1 lá, rồi giao 2 lá cho người phát động.",
   ":command3": "Mất 1 máu.",
-  ":command4": "Trong lượt này không thể sử dụng hoặc đánh ra bài trên tay, và tất cả kỹ năng không phải khóa định mất hiệu lực.",
-  ":command5": "Nằm ngang, trong lượt này không thể hồi máu.",
+  ":command4": "Trong lượt này, bạn không thể dùng hoặc đánh ra bài trên tay. Các kỹ năng không phải khóa định đều mất hiệu lực.",
+  ":command5": "Lật mặt tướng. Trong lượt này, bạn không thể hồi máu.",
   ":command6": "Chọn 1 lá trên tay và 1 lá trong khu trang bị, bỏ các lá còn lại.",
   ":companion_skill&": "Bạn có thể bỏ 1 dấu “Châu liên bích hợp” để xem như sử dụng 【Đào】 hoặc rút 2 lá.",
   ":heavenly_army_skill&": "Bạn có thể sử dụng hoặc đánh ra 1 lá “Thiên binh” như 【Sát】.",

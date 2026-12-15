@@ -83,6 +83,9 @@ Fk:loadTranslationTable{
 
 tribladeSkill:addAI(Fk.Ltk.AI.newChooseCardsAndPlayersStrategy {
   choose_cards = function(_, ai)
+    if ai:isHegemonyAI() then
+      return require("ltk.server.ai.tqsvn.weapon_tactics").payment(ai, ai:getEnabledCards(), 1)
+    end
     local cards = ai:getEnabledCards()
     ai:sortCards(cards, "keep_value")
     if cards[1] and ai:getCardValue(cards[1]) <= 5 then return { cards[1] }, 1 end

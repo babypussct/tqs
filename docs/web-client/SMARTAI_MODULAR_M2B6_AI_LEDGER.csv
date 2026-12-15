@@ -1,0 +1,5 @@
+path,operation,before_sha256,after_sha256,pin,blob,source
+packages/freekill-core/ltk/server/ai/hegemony_trigger.lua,replace,f80897db6f078c201921fe733358e2edd84b6ec702a1b4ab93b219029b2df59b,d38d243a841e0cb89efbb44f813d18d9da32efeee2bdfd1c2a4b224a2301db83,,,M2b.6 reviewed Chengguan and Shiren owners
+packages/freekill-core/ltk/server/ai/tqsvn/registry.lua,replace,194c8b536dcc335399ecc20fbb6e8d90d2977477a90bedbd65afa94bf0cc0872,458d6baf5861d61cdcd28451ed1679661a4abd2c546b9a096e24da0eb12c2cdc,,,M2b.6 reviewed Chengguan and Shiren owners
+packages/freekill-core/ltk/server/ai/tqsvn/skills/heg__chengguan.lua,add,,852cab72b4699ec07d8457d5b5b474e38c84e3eb0a7d0eab8420595f77156465,,,M2b.6 reviewed Chengguan and Shiren owners
+packages/freekill-core/ltk/server/ai/tqsvn/skills/heg__shiren.lua,add,,ff782bcc6e3b09a3ec16cb44cc9cfb8fe9926c60238759cccf790c416ed33524,,,M2b.6 reviewed Chengguan and Shiren owners

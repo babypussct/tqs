@@ -14,7 +14,8 @@ alliance:addEffect("active", {
   max_card_num = 3,
   min_card_num = 1,
   card_filter = function(self, player, to_select, selected)
-    return Fk:getCardById(to_select):hasMark("@@alliance", MarkEnum.CardTempMarkSuffix) and table.contains(player.player_cards[Player.Hand], to_select) and #selected <= 3
+    return Fk:getCardById(to_select):hasMark("@@alliance", MarkEnum.CardTempMarkSuffix) and table.contains(player.player_cards[Player.Hand], to_select)
+      and #selected < 3 and not table.contains(selected, to_select)
   end,
   target_num = 1,
   target_filter = function(self, player, to_select, selected, selected_cards)
@@ -38,5 +39,13 @@ Fk:loadTranslationTable{
   [":alliance&"] = "出牌阶段限一次，你可将有“合”标记的至多三张手牌交给与你势力不同或未确定势力的一名角色，若你以此法交给与你势力不同的角色牌，你摸等量的牌。",
   ["#alliance&"] = "合纵：你可将至多3张有“合”标记的手牌交给势力不同或无势力的角色，前者你摸等量的牌",
 }
+
+alliance:addAI(Fk.Ltk.AI.newActiveStrategy {
+  think = function(_, ai)
+    if ai:isHegemonyAI() and ai:getSelectedSkill() == "alliance&" then
+      return require("ltk.server.ai.tqsvn.skills.alliance").think(ai)
+    end
+  end,
+})
 
 return alliance

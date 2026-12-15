@@ -1,0 +1,4 @@
+path,operation,before_sha256,after_sha256,pin,blob,source
+packages/freekill-core/ltk/server/ai/hegemony_trigger.lua,replace,9ad27bfedad3c0ef7b50198697b9c78e7876fff74533d0eb5545a715c4af93a8,f80897db6f078c201921fe733358e2edd84b6ec702a1b4ab93b219029b2df59b,,,M2b.5 reviewed Wenji owner
+packages/freekill-core/ltk/server/ai/tqsvn/registry.lua,replace,970fb741a6b6a39a69684ff055b38d1ee7b25d06d586ac182ba058ca277b31c6,194c8b536dcc335399ecc20fbb6e8d90d2977477a90bedbd65afa94bf0cc0872,,,M2b.5 reviewed Wenji owner
+packages/freekill-core/ltk/server/ai/tqsvn/skills/ld__wenji.lua,add,,54d3f6fac6925d1553ce393e812fbdf7c9fd470a0542dde05803d5b4d405327f,,,M2b.5 reviewed Wenji owner

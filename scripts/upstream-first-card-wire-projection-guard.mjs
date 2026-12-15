@@ -78,6 +78,16 @@ if (fs.existsSync(target)) {
       '2c7963613b33e1c8719dee1d39fab3d0fccbc627270390b2eb88b3ba181ba87a',
       '7d81112770286b1f850f8a3e94baa0b74147ffb6e427dbbb53f3aaf6db94f74f',
       'cd39cca4612f42ccf2d2b26b8bd846366934399e08a8f809fc27f459693dd9dc',
+      // M2d.6 projector before the Chiêu Nhiên public suit mark schema.
+      'be56df7bb8f4d8ff1e09bcbcf64008e4adfc7ecc446ba8bd6899ab0a82053266',
+      // Frozen M3a.1 projector before the Sishiling public skill-list schema.
+      '206310a6152d97244b8fb679ee9403ee03a86275ee0e438b85da8b76ff71ec31',
+      // Frozen M3a.2 projector before the owner-only Jiaohua choice history.
+      'ae5f80052ceb9200c54faf9d0c569b108bd48a2cd6b7f7fa95b14a72a6523f77',
+      // Native QA revision before redacting Jinghe's server-only cleanup map.
+      '58aba4a5764e45a8a4027541f8696a97815b931414b5110e238f562085ddd358',
+      // Before projection of the public Qianxi color restriction.
+      '10db9a97b149d69028bb526205142bf68ec2c1bfec80ec313b74b831f701649e',
     ]);
     assert.ok(reviewedPriorRevisions.has(createHash('sha256').update(installed).digest('hex')),
       'candidate projector differs from reviewed previous revisions');

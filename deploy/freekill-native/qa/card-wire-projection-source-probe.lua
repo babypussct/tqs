@@ -845,9 +845,12 @@ check("Hegemony list marks enforce producer schemas for each physical viewer", f
     {"@hs__duanchang", {"caocao", "deputyGeneral"}, "anjiang"},
     {"@jianan_skills", {"jianan__ld__jieyue"}, "yiji"},
     {"@ld__xuanhuo_skills-turn", {"xuanhuo__hs__tieqi"}, "yiji"},
+    {"sishiling_used", {"heg__shunfu", "ld__fengying", "jianglue", "yongjin", "luanwu"}, "yiji"},
     {"@ol_heg__chenglue-turn", {"log_spade", "log_heart"}, "log_nosuit"},
     {"@quanbian-phase", {"log_club", "log_diamond"}, "log_nosuit"},
+    {"@zhaoran-phase", {"log_spade", "log_nosuit"}, "slash"},
     {"@ty_heg__zhente-turn", {"red", "black"}, "blue"},
+    {"@re__qianxi-turn", {"red", "black"}, "blue"},
     {"@xiongnve-turn", {"wei", "shu"}, "unknown"},
     {"@nos_heg__xiongnve_kingdom-phase", {"wu"}, "unknown"},
     {"@$ld__yigui-turn", {"slash"}, "fire_slash"},
@@ -864,6 +867,18 @@ check("Hegemony list marks enforce producer schemas for each physical viewer", f
       for _, bad in ipairs({{invalid}, {100}, {[2] = value[1]}, {extra = value[1]}, 1, "bad"}) do
         fails(audience[1], audience[2], "SetPlayerMark", {11, name, bad}, name)
       end
+    end
+    local mark = "mobile__jiaohua"
+    local choices = {"basic", "trick", "equip"}
+    local history = emit(audience[1], audience[2], "SetPlayerMark", {11, mark, choices})[3]
+    if audience[2] == owner then
+      assert(history ~= choices and table.concat(history, ",") == "basic,trick,equip")
+    else
+      assert(history == 0)
+    end
+    assert(emit(audience[1], audience[2], "SetPlayerMark", {11, mark, 0})[3] == 0)
+    for _, bad in ipairs({{}, {"slash"}, {"trick", "trick"}, {100}, {[2]="basic"}, {extra="equip"}, 1, "basic"}) do
+      fails(audience[1], audience[2], "SetPlayerMark", {11, mark, bad}, mark)
     end
     local mingfa = "@@ty_heg__mingfa_delay"
     local ids = {12, 11}
@@ -1054,6 +1069,11 @@ check("Hegemony mark snapshots share the notification visibility schemas", funct
     ["@[private]&m_heg__jiancai"] = {value = {"guojia"}, players = {12}},
     ["@@ty_heg__mingfa_delay"] = {12},
     ["@quanbian-phase"] = {"log_heart"},
+    ["@zhaoran-phase"] = {"log_diamond"},
+    ["sishiling_used"] = {"heg__shunfu", "luanwu"},
+    ["@re__qianxi-turn"] = {"red", "black"},
+    mobile__jiaohua = {"trick", "equip"},
+    ty_heg__jinghe_skills = {[11] = "huoqi", [12] = "guanyue"},
     ["heg__bingxin-turn"] = {"slash"},
     ["ld__xing_skills"] = {"yiji"},
     jueyong = {{100, 12}},
@@ -1067,12 +1087,24 @@ check("Hegemony mark snapshots share the notification visibility schemas", funct
       {seat, spectator, "Observe"}, {otherSeat, spectator, "Observe"}}) do
     local result = cbor.decode(emit(audience[1], audience[2], audience[3], snapshot).payload.players[11].mark)
     assert(result.jueyong == 0)
+    assert(table.concat(result["@re__qianxi-turn"], ",") == "red,black")
+    assert(result.ty_heg__jinghe_skills == 0)
+    for _, value in ipairs({marks.ty_heg__jinghe_skills, {}, 0}) do
+      assert(emit(audience[1], audience[2], "SetPlayerMark", {11, "ty_heg__jinghe_skills", value})[3] == 0)
+    end
     assert(emit(audience[1], audience[2], "SetPlayerMark", {11, "jueyong", marks.jueyong})[3] == 0)
     assert(emit(audience[1], audience[2], "SetPlayerMark", {11, "jueyong", 0})[3] == 0)
     assert(result["@hs__tieqi-turn"][1] == "guojia")
     assert(result["@hs__duanchang"][1] == "deputyGeneral")
     assert(result["@@ty_heg__mingfa_delay"][1] == 12)
     assert(result["@quanbian-phase"][1] == "log_heart")
+    assert(result["@zhaoran-phase"][1] == "log_diamond")
+    assert(table.concat(result.sishiling_used, ",") == "heg__shunfu,luanwu")
+    if audience[2] == owner then
+      assert(table.concat(result.mobile__jiaohua, ",") == "trick,equip")
+    else
+      assert(result.mobile__jiaohua == 0)
+    end
     assert(result["heg__bingxin-turn"][1] == "slash")
     assert(result["ld__xing_skills"][1] == "yiji")
     assert(result["@[private]&ld__hun"].value[1] == (audience[2] == owner and "caocao" or "anjiang"))
@@ -1085,7 +1117,8 @@ check("Hegemony mark snapshots share the notification visibility schemas", funct
   end
   assert(cbor.decode(snapshot.players[11].mark)["@[private]&ld__hun"].value[1] == "caocao")
   assert(cbor.decode(snapshot.players[11].mark).jueyong[1][1] == 100)
-  for _, name in ipairs({"@@ty_heg__mingfa_delay", "@quanbian-phase", "heg__bingxin-turn", "ld__xing_skills"}) do
+  assert(cbor.decode(snapshot.players[11].mark).ty_heg__jinghe_skills[12] == "guanyue")
+  for _, name in ipairs({"@@ty_heg__mingfa_delay", "@quanbian-phase", "@zhaoran-phase", "sishiling_used", "mobile__jiaohua", "@re__qianxi-turn", "heg__bingxin-turn", "ld__xing_skills"}) do
     local original = marks[name]
     marks[name] = {100}
     snapshot.players[11].mark = cbor.encode(marks)

@@ -25,6 +25,7 @@ function AIGameLogic:initialize(ai, base_benefit)
   self.projected = {}
   self.removedEquipment = {}
   self.takenEquipmentOffers = {}
+  self.projectedWineId = false
   self.xianglePayments = setmetatable({}, { __mode = "k" })
 end
 
@@ -798,6 +799,7 @@ function AIGameLogic:handleCardEffect(event, cardEffectEvent)
           Xiangle.applies(cardEffectEvent.card, cardEffectEvent.to) then
         local use = cardEffectEvent.use
         local reserved = use and self.xianglePayments[use] or {}
+        if self.projectedWineId then reserved[self.projectedWineId] = true end
         if use then self.xianglePayments[use] = reserved end
         local payment, cost = Xiangle.cheapestPayment(self.ai, self.player:getCardIds("h"), cardEffectEvent.card, reserved)
         if not payment then return end

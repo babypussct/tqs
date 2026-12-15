@@ -1,9 +1,16 @@
-import { useId, useState, useEffect, useRef } from 'react';
+import { Fragment, useId, useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
-import { useDisplayText } from './engine/displayText';
+import type {
+  CSSProperties,
+  KeyboardEvent as ReactKeyboardEvent,
+  MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent,
+  ReactNode,
+} from 'react';
+import { plainText, useDisplayText, useRawDisplayText } from './engine/displayText';
+import { VI_ADDITIONS } from './engine/vietnamese';
 import { objectValue } from './engine/gameplayInteraction';
-import type { GameplayItem } from './store/gameplayState';
+import type { CardTipEntry, GameplayItem } from './store/gameplayState';
 import { CATALOG_CARD_ART_NAMES, catalogCardArtUrl } from './catalogCardArt';
 
 /** Keep portal tooltips within the viewport even for long translated cards. */
@@ -11,34 +18,62 @@ function cardTooltipStyle(rect: DOMRect | null): CSSProperties | undefined {
   if (!rect || typeof window === 'undefined') return undefined;
   const viewportWidth = window.innerWidth;
   const viewportHeight = window.innerHeight;
-  const halfWidth = Math.min(130, Math.max(0, (viewportWidth - 16) / 2));
+  const halfWidth = Math.min(148, Math.max(0, (viewportWidth - 16) / 2));
   const x = Math.max(8 + halfWidth, Math.min(viewportWidth - 8 - halfWidth, rect.left + rect.width / 2));
-  const above = rect.top >= 104 || viewportHeight - rect.bottom < rect.top;
+  const above = rect.top >= 112 || viewportHeight - rect.bottom < rect.top;
   const available = above ? rect.top - 16 : viewportHeight - rect.bottom - 16;
   return {
     position: 'fixed',
     left: x,
     top: above ? Math.max(8, rect.top - 8) : Math.min(viewportHeight - 8, rect.bottom + 8),
     transform: above ? 'translate(-50%, -100%)' : 'translateX(-50%)',
-    maxHeight: Math.max(40, Math.min(180, available)),
+    maxHeight: Math.max(48, Math.min(220, available)),
     zIndex: 99999,
     pointerEvents: 'none',
   };
 }
 
+export interface CardMarkEntry {
+  origName: string;
+  name: string;
+  value: string;
+}
+
+export type CardColorValue = 'red' | 'black' | 'nocolor' | 'unknown';
+export type CardTypeValue = 'basic' | 'trick' | 'equip' | 'notype';
+
 export interface CardData {
   name?: string;
   trueName?: string;
   known?: boolean;
-  /** FreeKill package that owns the card definition (e.g. gamemode/mobile). */
+  /** FreeKill package that owns the card definition (e.g. gamemode/mobile/hegemony). */
   extension?: string;
   /** Optional FilterSkill-selected picture name, equivalent to native pic_name. */
   picName?: string;
-  suit?: number;
+  suit?: number | string;
   number?: number;
-  /** Public FreeKill TablePile annotations; never supplied for concealed cards. */
+  /** Upstream Card:getColorString() — used when suit is NoSuit (virtual colored cards). */
+  color?: CardColorValue;
+  /** Upstream Card:getTypeString() — authoritative when supplied by Lua. */
+  type?: CardTypeValue;
+  /** Upstream Card:getSubtypeString() — weapon/armor/defensive_ride/offensive_ride/treasure/delayed_trick. */
+  subtype?: string;
+  /** Dynamic or static Weapon:getAttackRange(owner) projected from Lua. */
+  range?: number;
+  /** Upstream Card.ui_name (e.g. "+1", "-1", "+2", "-3", "±1" on rides). */
+  uiName?: string;
+  /** Public FreeKill TablePile / expanded-pile annotations; never supplied for concealed cards. */
   footnote?: string;
+  /** Virtual card face name (FilterSkill, VirtualEquip, or SetCardVirtName). */
   virtName?: string;
+  /** Visible @ / @@ card marks projected from Lua (e.g. @@alliance-public "Hợp"). */
+  marks?: CardMarkEntry[];
+  /** Attached special card skills from Card.special_skills (e.g. "recast"). */
+  specialSkills?: string[];
+  /** Optional dynamic card name from Card:getDynamicName(). */
+  dynamicName?: string;
+  /** Optional dynamic card description from Card:getDynamicDescription(). */
+  dynamicDesc?: string;
 }
 
 export interface CardSuitInfo {
@@ -50,21 +85,34 @@ export interface CardSuitInfo {
 export interface CardCategoryInfo {
   typeKey: 'basic' | 'trick' | 'delayed' | 'equip' | 'unknown';
   label: string;
+  fullLabel: string;
   className: string;
   badge?: string;
+  subtype?: string;
+  range?: number;
+  uiName?: string;
 }
 
-/** 1: Spade ♠, 2: Club ♣, 3: Heart ♥, 4: Diamond ♦, 5/other: NoSuit ◇ */
-export function getSuitInfo(suit: number | string | undefined): CardSuitInfo {
-  // Native dialogs can carry the FreeKill suit name instead of its numeric ID.
+/**
+ * Upstream FreeKill suit mapping (Card.Spade=1, Club=2, Heart=3, Diamond=4, NoSuit=5).
+ * Mirrors PokerCard.qml: when suit is NoSuit, falls back to virtual card color (red/black).
+ */
+export function getSuitInfo(
+  suit: number | string | undefined,
+  color?: CardColorValue,
+): CardSuitInfo {
   if (typeof suit === 'string') {
-    suit = ({ spade: 1, club: 2, heart: 3, diamond: 4,
-      '1': 1, '2': 2, '3': 3, '4': 4 } as Record<string, number>)[suit.trim().toLowerCase()];
+    suit = ({
+      spade: 1, club: 2, heart: 3, diamond: 4, nosuit: 5,
+      '1': 1, '2': 2, '3': 3, '4': 4, '5': 5,
+    } as Record<string, number>)[suit.trim().toLowerCase()];
   }
   if (suit === 1) return { symbol: '♠', name: 'Bích', colorClass: 'suit-black' };
   if (suit === 2) return { symbol: '♣', name: 'Chuồn', colorClass: 'suit-black' };
   if (suit === 3) return { symbol: '♥', name: 'Cơ', colorClass: 'suit-red' };
   if (suit === 4) return { symbol: '♦', name: 'Rô', colorClass: 'suit-red' };
+  if (color === 'red') return { symbol: '◇', name: 'Bài đỏ', colorClass: 'suit-red' };
+  if (color === 'black') return { symbol: '◇', name: 'Bài đen', colorClass: 'suit-black' };
   return { symbol: '◇', name: 'Không chất', colorClass: 'suit-nosuit' };
 }
 
@@ -79,16 +127,31 @@ export function formatRank(number: number | undefined): string {
 }
 
 /** One visible mark for every public suit/rank pair, including native choice dialogs. */
-export function CardSuitMark({ suit, number }: { suit?: number | string; number?: number }) {
+export function CardSuitMark({
+  suit,
+  number,
+  color,
+}: {
+  suit?: number | string;
+  number?: number;
+  color?: CardColorValue;
+}) {
   if (number === undefined) return null;
-  const info = getSuitInfo(suit);
+  const info = getSuitInfo(suit, color);
   const rank = formatRank(number);
   if (!rank) return null;
-  return <span className={`card-suit-inline card-suit-ink ${info.colorClass}`}
-    aria-label={`${info.name} ${rank}`}>{info.symbol}{rank}</span>;
+  return (
+    <span
+      className={`card-suit-inline card-suit-ink ${info.colorClass}`}
+      aria-label={`${info.name} ${rank}`}
+    >
+      {info.symbol}{rank}
+    </span>
+  );
 }
 
-/** Static whitelist of standard card classifications */
+/** Static fallback tables mirrored 1:1 from runtime/packages/{freekill-core,hegemony} Lua specs.
+ *  Used only when Lua did not supply `card.type` / `card.subtype` (e.g. offline fixtures or string lookups). */
 const BASIC_CARDS = new Set([
   'slash', 'fire_slash', 'fire__slash', 'thunder_slash', 'thunder__slash',
   'jink', 'rob__jink', 'peach', 'analeptic',
@@ -103,7 +166,6 @@ const NORMAL_TRICKS = new Set([
   'duel', 'dismantlement', 'snatch', 'ex_nihilo', 'nullification',
   'god_salvation', 'amazing_grace', 'savage_assault', 'archery_attack', 'threaten_emperor',
   'iron_chain', 'collateral', 'fire_attack',
-  // Hegemony and expansion tricks
   'befriend_attacking', 'known_both', 'await_exhausted', 'burning_camps', 'lure_tiger',
   'fight_together', 'alliance_feast', 'imperial_order', 'heg__nullification',
   'sa__drowning', 'drowning', 'reveal_intention', 'overbearing', 'part_ways',
@@ -111,252 +173,302 @@ const NORMAL_TRICKS = new Set([
   'strengthen_state', 'luanwu_chaos', 'crafty_escape', 'honey_trap',
 ]);
 
-const WEAPONS = new Set([
-  'qinggang_sword', 'double_swords', 'blade', 'spear', 'axe', 'halberd',
-  'kylin_bow', 'crossbow', 'ice_sword', 'guding_blade', 'fan', 'scaly_wings',
-  'triblade', 'dragon_phoenix', 'yangsui_spear', 'serpent_slayer_sword',
-  'sa__blade', 'sa__halberd', 'xbow', 'xuanjian_sword', 'seven_stars_sword',
-  'yitian_sword', 'thunder_blade', 'quenched_blade', 'real__crossbow',
-  'red_spear', 'water_sword', 'poisonous_dagger', 'moon_spear',
-]);
+const STATIC_WEAPON_RANGES: Record<string, number> = {
+  crossbow: 1,
+  zhuge_crossbow: 1,
+  ex_crossbow: 1,
+  real__crossbow: 1,
+  xbow: 1,
+  qinggang_sword: 2,
+  double_swords: 2,
+  ice_sword: 2,
+  guding_blade: 2,
+  six_swords: 2,
+  dragon_phoenix: 2,
+  mobile__dragon_phoenix: 2,
+  serpent_slayer_sword: 2,
+  dragon_nunchaku: 2,
+  bawang_blade: 2,
+  yitian_sword: 2,
+  seven_stars_sword: 2,
+  xuanjian_sword: 2,
+  poisonous_dagger: 2,
+  water_sword: 2,
+  quenched_blade: 2,
+  blade: 3,
+  sa__blade: 3,
+  spear: 3,
+  axe: 3,
+  triblade: 3,
+  yangsui_spear: 3,
+  nemesis_slayer: 3,
+  moon_spear: 3,
+  red_spear: 3,
+  thunder_blade: 3,
+  halberd: 4,
+  sa__halberd: 4,
+  fan: 4,
+  five_elements_fan: 4,
+  kylin_bow: 5,
+  scaly_wings: 0,
+};
+
+const WEAPONS = new Set(Object.keys(STATIC_WEAPON_RANGES));
 
 const ARMORS = new Set([
-  'eight_diagram', 'nioh_shield', 'silver_lion', 'vine', 'breastplate',
+  'eight_diagram', 'nioh_shield', 'silver_lion', 'vine', 'breastplate', 'sa__breastplate',
   'iron_armor', 'amiantus_robe', 'peace_spell', 'grand_ensign',
+  'yan_blood_armor', 'zhenchaoyazi',
   'ex_eight_diagram', 'ex_nioh_shield', 'ex_silver_lion', 'ex_vine',
   'dark_armor', 'glittery_armor', 'js__peace_spell',
 ]);
 
-const DEFENSIVE_RIDES = new Set([
-  'jueying', 'dilu', 'zhuahuangfeidian', 'white_kylin', 'liulongcanjia',
-  'hualiu', 'm_liuyi__liulongcanjia',
-]);
-
-const OFFENSIVE_RIDES = new Set([
-  'chitu', 'dayuan', 'zixing', 'jingfan', 'tianlu', 'mobile__liulongcanjia',
-]);
+const STATIC_RIDES: Record<string, { subtype: 'defensive_ride' | 'offensive_ride'; uiName: string }> = {
+  // Check exact names before stripping package prefixes so mobile__liulongcanjia (-3) never collides with liulongcanjia (±1)
+  mobile__liulongcanjia: { subtype: 'offensive_ride', uiName: '-3' },
+  liulongcanjia: { subtype: 'defensive_ride', uiName: '±1' },
+  m_liuyi__liulongcanjia: { subtype: 'defensive_ride', uiName: '±1' },
+  white_kylin: { subtype: 'defensive_ride', uiName: '+2' },
+  tianlu: { subtype: 'offensive_ride', uiName: '-3' },
+  jueying: { subtype: 'defensive_ride', uiName: '+1' },
+  dilu: { subtype: 'defensive_ride', uiName: '+1' },
+  zhuahuangfeidian: { subtype: 'defensive_ride', uiName: '+1' },
+  hualiu: { subtype: 'defensive_ride', uiName: '+1' },
+  chitu: { subtype: 'offensive_ride', uiName: '-1' },
+  dayuan: { subtype: 'offensive_ride', uiName: '-1' },
+  zixing: { subtype: 'offensive_ride', uiName: '-1' },
+  jingfan: { subtype: 'offensive_ride', uiName: '-1' },
+};
 
 const TREASURES = new Set([
-  'wooden_ox', 'role__wooden_ox', 'jade_seal', 'luminous_pearl', 'dunjia_book',
-  'nine_tripod_cauldrons', 'turban_shell_cup', 'celestial_calabash',
-  'talisman', 'taigong_tactics', 'brocade_box', 'bronze_sparrow',
+  'wooden_ox', 'role__wooden_ox', 'jade_seal', 'luminous_pearl', 'mobile__luminous_pearl',
+  'dunjia_book', 'nine_tripod_cauldrons', 'turban_shell_cup',
+  'blood_seal', 'siming_brush', 'chushibiao',
+  'celestial_calabash', 'talisman', 'taigong_tactics', 'brocade_box', 'bronze_sparrow',
 ]);
 
-export function getCardCategory(rawName: string | undefined): CardCategoryInfo {
-  if (!rawName) return { typeKey: 'unknown', label: '', className: 'type-unknown' };
-  const name = rawName.replace(/^.*__/, ''); // strip package prefix
-  if (BASIC_CARDS.has(name) || BASIC_CARDS.has(rawName)) {
-    return { typeKey: 'basic', label: 'Cơ Bản', className: 'type-basic' };
-  }
-  if (DELAYED_TRICKS.has(name) || DELAYED_TRICKS.has(rawName)) {
-    return { typeKey: 'delayed', label: 'Trì Hoãn', className: 'type-delayed', badge: 'Trì Hoãn' };
-  }
-  if (NORMAL_TRICKS.has(name) || NORMAL_TRICKS.has(rawName)) {
-    return { typeKey: 'trick', label: 'Cẩm Nang', className: 'type-trick', badge: 'Cẩm Nang' };
-  }
-  if (WEAPONS.has(name) || WEAPONS.has(rawName)) {
-    return { typeKey: 'equip', label: 'Vũ Khí', className: 'type-equip', badge: 'Vũ Khí' };
-  }
-  if (ARMORS.has(name) || ARMORS.has(rawName)) {
-    return { typeKey: 'equip', label: 'Phòng Cụ', className: 'type-equip', badge: 'Phòng Cụ' };
-  }
-  if (DEFENSIVE_RIDES.has(name) || DEFENSIVE_RIDES.has(rawName)) {
-    return { typeKey: 'equip', label: 'Tọa Kỵ', className: 'type-equip', badge: '+1 Mã' };
-  }
-  if (OFFENSIVE_RIDES.has(name) || OFFENSIVE_RIDES.has(rawName)) {
-    return { typeKey: 'equip', label: 'Tọa Kỵ', className: 'type-equip', badge: '-1 Mã' };
-  }
-  if (TREASURES.has(name) || TREASURES.has(rawName)) {
-    return { typeKey: 'equip', label: 'Bảo Vật', className: 'type-equip', badge: 'Bảo Vật' };
-  }
-  return { typeKey: 'unknown', label: '', className: 'type-unknown' };
+const STATIC_SPECIAL_SKILLS: Record<string, string[]> = {
+  iron_chain: ['recast'],
+  known_both: ['recast'],
+  fight_together: ['recast'],
+  part_ways: ['recast'],
+};
+
+function stripPackagePrefix(value: string): string {
+  return value.replace(/^.*__/, '');
 }
 
-/** Resolve the common FreeKill equip sound subtype used by UseCardEvent. */
-export function getCardEquipAudioType(rawName: string | undefined): 'weapon' | 'armor' | 'horse' | null {
-  if (!rawName) return null;
-  const name = rawName.replace(/^.*__/, '');
-  if (WEAPONS.has(name) || WEAPONS.has(rawName)) return 'weapon';
-  if (DEFENSIVE_RIDES.has(name) || DEFENSIVE_RIDES.has(rawName) ||
-      OFFENSIVE_RIDES.has(name) || OFFENSIVE_RIDES.has(rawName)) return 'horse';
-  if (ARMORS.has(name) || ARMORS.has(rawName) || TREASURES.has(name) || TREASURES.has(rawName)) return 'armor';
+function lookupStaticRange(names: string[]): number | undefined {
+  for (const name of names) {
+    if (name in STATIC_WEAPON_RANGES) return STATIC_WEAPON_RANGES[name];
+  }
+  for (const name of names) {
+    const base = stripPackagePrefix(name);
+    if (base in STATIC_WEAPON_RANGES) return STATIC_WEAPON_RANGES[base];
+  }
+  return undefined;
+}
+
+function lookupStaticRide(names: string[]): { subtype: 'defensive_ride' | 'offensive_ride'; uiName: string } | undefined {
+  for (const name of names) {
+    if (name in STATIC_RIDES) return STATIC_RIDES[name];
+  }
+  for (const name of names) {
+    const base = stripPackagePrefix(name);
+    if (base in STATIC_RIDES) return STATIC_RIDES[base];
+  }
+  return undefined;
+}
+
+function categoryFromLuaType(
+  type: CardData['type'],
+  subtype: string | undefined,
+  range: number | undefined,
+  uiName: string | undefined,
+  names: string[],
+): CardCategoryInfo | null {
+  if (subtype === 'delayed_trick') {
+    return {
+      typeKey: 'delayed',
+      label: 'Trì Hoãn',
+      fullLabel: 'Cẩm nang trì hoãn',
+      className: 'type-delayed',
+      badge: 'Trì Hoãn',
+      subtype: 'delayed_trick',
+    };
+  }
+  if (subtype === 'weapon') {
+    const resolvedRange = typeof range === 'number' ? range : lookupStaticRange(names);
+    return {
+      typeKey: 'equip',
+      label: 'Vũ Khí',
+      fullLabel: 'Trang bị · Vũ khí',
+      className: 'type-equip',
+      badge: 'Vũ Khí',
+      subtype: 'weapon',
+      range: resolvedRange,
+    };
+  }
+  if (subtype === 'armor') {
+    return {
+      typeKey: 'equip',
+      label: 'Phòng Cụ',
+      fullLabel: 'Trang bị · Phòng cụ',
+      className: 'type-equip',
+      badge: 'Phòng Cụ',
+      subtype: 'armor',
+    };
+  }
+  if (subtype === 'defensive_ride') {
+    const resolvedUi = uiName || lookupStaticRide(names)?.uiName || '+1';
+    return {
+      typeKey: 'equip',
+      label: 'Tọa Kỵ',
+      fullLabel: `Trang bị · Tọa kỵ phòng thủ (${resolvedUi})`,
+      className: 'type-equip',
+      badge: resolvedUi,
+      subtype: 'defensive_ride',
+      uiName: resolvedUi,
+    };
+  }
+  if (subtype === 'offensive_ride') {
+    const resolvedUi = uiName || lookupStaticRide(names)?.uiName || '-1';
+    return {
+      typeKey: 'equip',
+      label: 'Tọa Kỵ',
+      fullLabel: `Trang bị · Tọa kỵ tấn công (${resolvedUi})`,
+      className: 'type-equip',
+      badge: resolvedUi,
+      subtype: 'offensive_ride',
+      uiName: resolvedUi,
+    };
+  }
+  if (subtype === 'treasure') {
+    return {
+      typeKey: 'equip',
+      label: 'Bảo Vật',
+      fullLabel: 'Trang bị · Bảo vật',
+      className: 'type-equip',
+      badge: 'Bảo Vật',
+      subtype: 'treasure',
+    };
+  }
+  if (type === 'basic') {
+    return {
+      typeKey: 'basic',
+      label: 'Cơ Bản',
+      fullLabel: 'Lá cơ bản',
+      className: 'type-basic',
+      subtype: 'basic',
+    };
+  }
+  if (type === 'trick') {
+    return {
+      typeKey: 'trick',
+      label: 'Cẩm Nang',
+      fullLabel: 'Lá cẩm nang',
+      className: 'type-trick',
+      badge: 'Cẩm Nang',
+      subtype: subtype || 'trick',
+    };
+  }
+  if (type === 'equip') {
+    return {
+      typeKey: 'equip',
+      label: 'Trang Bị',
+      fullLabel: 'Lá trang bị',
+      className: 'type-equip',
+      badge: 'Trang Bị',
+      subtype: subtype || 'equip',
+    };
+  }
   return null;
 }
 
-/** Baseline standard card descriptions when Lua translation table is deferred */
-const BASELINE_DESCRIPTIONS: Record<string, string> = {
-  slash: 'Trong giai đoạn ra bài, sử dụng lên một mục tiêu trong phạm vi tấn công. Gây 1 sát thương nếu đối phương không đánh ra 【Thiểm】.',
-  fire_slash: 'Gây 1 sát thương hỏa. Có thể kích hoạt sát thương liên hoàn nếu mục tiêu bị Thiết Tỏa Liên Hoàn.',
-  thunder_slash: 'Gây 1 sát thương lôi. Bỏ qua Phòng Cụ mây tre (Đằng Giáp) và kích hoạt liên hoàn.',
-  jink: 'Đánh ra trong giai đoạn phản hồi để hóa giải một lá 【Sát】 của đối phương.',
-  peach: 'Hồi 1 điểm sinh lực trong giai đoạn ra bài, hoặc dùng để cứu một tướng đang hấp hối.',
-  analeptic: 'Uống trong giai đoạn ra bài giúp đòn 【Sát】 tiếp theo gây thêm +1 sát thương, hoặc uống khi hấp hối để tự hồi 1 máu.',
-  ex_nihilo: 'Sử dụng lên bản thân trong giai đoạn ra bài: Ngay lập tức rút 2 lá bài từ chồng bài rút.',
-  snatch: 'Sử dụng lên một người chơi trong cự ly 1: Lấy 1 lá bài bất kỳ trên tay, vùng trang bị hoặc phán xét của mục tiêu.',
-  dismantlement: 'Hủy 1 lá bài bất kỳ trên tay, vùng trang bị hoặc vùng phán xét của một người chơi khác.',
-  duel: 'Chỉ định 1 người chơi khác quyết đấu: Lần lượt đánh ra 【Sát】. Ai không đánh ra được sẽ chịu 1 sát thương.',
-  nullification: 'Vô hiệu hóa hoàn toàn tác dụng của một lá Cẩm Nang đang thi triển lên mục tiêu.',
-  god_salvation: 'Hồi 1 máu cho tất cả nhân vật bị thương theo thứ tự lượt.',
-  amazing_grace: 'Lật số lá bài bằng số người chơi còn sống, mỗi người lần lượt chọn lấy 1 lá.',
-  savage_assault: 'Tất cả người chơi khác phải đánh ra 【Sát】, nếu không sẽ chịu 1 sát thương.',
-  archery_attack: 'Tất cả người chơi khác phải đánh ra 【Thiểm】, nếu không sẽ chịu 1 sát thương.',
-  iron_chain: 'Chọn tối đa 2 nhân vật để xích hoặc tháo xích, hoặc trùng chú để đổi lá mới.',
-  collateral: 'Chỉ định một người chơi có vũ khí dùng 【Sát】 lên mục tiêu bạn chọn, nếu không bạn lấy vũ khí đó.',
-  fire_attack: 'Mục tiêu công khai 1 lá bài trên tay; nếu bạn bỏ lá cùng chất thì mục tiêu chịu 1 sát thương Hỏa.',
-  threaten_emperor: 'Cẩm nang. Khiến nhân vật thuộc thế lực lớn kết thúc giai đoạn hành động; người đó có thể bỏ 1 lá để nhận 1 lượt bổ sung.',
-  lightning: 'Đặt vào vùng phán xét: Đầu lượt phán xét, nếu lật trúng Bích 2..9 thì chịu 3 sát thương sấm sét.',
-  indulgence: 'Đặt vào vùng phán xét đối phương: Đầu lượt, nếu phán xét không phải Cơ thì bị bỏ qua giai đoạn Ra Bài.',
-  supply_shortage: 'Đặt vào vùng phán xét đối phương: Đầu lượt, nếu phán xét không phải Chuồn thì bị bỏ qua giai đoạn Rút Bài.',
+/**
+ * Resolve card category using Lua-projected `type`/`subtype`/`range`/`uiName` FIRST,
+ * falling back to exact-name then stripped-name static tables derived from upstream Lua.
+ */
+export function getCardCategory(cardOrName: CardData | string | undefined): CardCategoryInfo {
+  if (!cardOrName) {
+    return { typeKey: 'unknown', label: '', fullLabel: '', className: 'type-unknown' };
+  }
+  const card: CardData = typeof cardOrName === 'string' ? { name: cardOrName } : cardOrName;
+  const names = [card.name, card.trueName].filter((v): v is string => typeof v === 'string' && v.length > 0);
 
-  // Weapons
-  crossbow: 'Vũ khí tầm 1. Khóa định: Trong giai đoạn ra bài, không giới hạn số lần dùng 【Sát】.',
-  zhuge_crossbow: 'Vũ khí tầm 1. Khóa định: Trong giai đoạn ra bài, không giới hạn số lần dùng 【Sát】.',
-  qinggang_sword: 'Vũ khí tầm 2. Khóa định: Khi bạn dùng 【Sát】, bỏ qua hoàn toàn mọi phòng cụ của mục tiêu.',
-  double_swords: 'Vũ khí tầm 2. Khi dùng 【Sát】 lên mục tiêu khác giới, họ chọn bỏ 1 lá trên tay hoặc bạn rút 1 lá.',
-  blade: 'Vũ khí tầm 3. Khi 【Sát】 bị hóa giải, có thể ngay lập tức dùng thêm 1 lá 【Sát】 khác lên cùng mục tiêu.',
-  spear: 'Vũ khí tầm 3. Có thể coi 2 lá bài bất kỳ trên tay như một lá 【Sát】.',
-  axe: 'Vũ khí tầm 3. Khi 【Sát】 bị hóa giải, có thể bỏ 2 lá để ép đòn 【Sát】 trúng đích.',
-  halberd: 'Vũ khí tầm 4. Nếu 【Sát】 là lá bài duy nhất trên tay, có thể chỉ định tối đa 3 mục tiêu.',
-  kylin_bow: 'Vũ khí tầm 5. Khi 【Sát】 gây sát thương, bạn có thể bắn hạ một lá Tọa Kỵ của mục tiêu.',
-  ice_sword: 'Vũ khí tầm 2. Khi 【Sát】 trúng mục tiêu, có thể bỏ 2 lá của họ thay vì gây sát thương.',
-  guding_blade: 'Vũ khí tầm 2. Khi 【Sát】 gây sát thương lên mục tiêu không có bài trên tay, sát thương tăng thêm 1 điểm.',
-  fan: 'Vũ khí tầm 4. Bạn có thể coi một lá 【Sát】 thường như 【Hỏa Sát】.',
-  scaly_wings: 'Vũ khí có phạm vi bằng số máu đã mất. Sau khi dùng 【Sát】, những người trong phạm vi không phải mục tiêu không thể sử dụng bài cho đến khi 【Sát】 kết toán.',
-  triblade: 'Vũ khí tầm 3. Sau khi gây sát thương bằng 【Sát】, bỏ 1 lá trên tay để gây 1 sát thương cho nhân vật trong cự ly 1.',
-  six_swords: 'Vũ khí tầm 2. Khóa định: Khoảng cách từ người khác đến các tướng Ngô +1.',
-  dragon_phoenix: 'Vũ khí tầm 2. Khi dùng 【Sát】 gây sát thương, có thể lấy 1 lá trang bị của mục tiêu.',
-  yangsui_spear: 'Vũ khí tầm 3, Kỳ Trân. Khóa định: sau khi 【Sát】 gây sát thương, mục tiêu chịu thêm 1 sát thương Hỏa.',
-  serpent_slayer_sword: 'Vũ khí tầm 2, Kỳ Trân. Sau khi 【Sát】 gây sát thương, hồi 1 máu; diệt Quân chủ/Dã tâm gia.',
+  const fromLua = categoryFromLuaType(card.type, card.subtype, card.range, card.uiName, names);
+  if (fromLua) return fromLua;
 
-  // Armors
-  eight_diagram: 'Phòng cụ: Mỗi khi cần đánh ra 【Thiểm】, bạn có thể phán xét. Nếu bài phán xét màu đỏ, tính như đã ra 【Thiểm】.',
-  nioh_shield: 'Phòng cụ: Khóa định: Mọi lá 【Sát】 màu đen sử dụng lên bạn đều hoàn toàn vô hiệu.',
-  silver_lion: 'Phòng cụ: Khóa định: Chỉ chịu tối đa 1 sát thương mỗi lần nhận đòn. Khi mất giáp, hồi 1 máu.',
-  vine: 'Phòng cụ: Khóa định: Miễn nhiễm Sát thường, Nam Man, Vạn Tiễn; nhưng chịu thêm 1 sát thương khi trúng Hỏa.',
-  breastplate: 'Phòng cụ: Khi chịu sát thương dẫn đến hấp hối, có thể bỏ lá này để hồi về 1 máu.',
-  iron_armor: 'Phòng cụ: Khóa định: Khi có bài trong vùng phán xét, miễn nhiễm sát thương từ Sát và Cẩm Nang.',
-  amiantus_robe: 'Phòng cụ, Kỳ Trân: Miễn nhiễm sát thương thuộc tính; khi bị Sát nhắm tới có thể bỏ 1 bài gây 1 sát thương Hỏa.',
+  // Check exact names first so variant cards (e.g. mobile__liulongcanjia) keep their real subtype & modifier.
+  for (const exact of names) {
+    if (exact in STATIC_RIDES) {
+      const ride = STATIC_RIDES[exact];
+      return categoryFromLuaType('equip', ride.subtype, undefined, card.uiName ?? ride.uiName, names)!;
+    }
+    if (WEAPONS.has(exact)) {
+      return categoryFromLuaType('equip', 'weapon', card.range ?? STATIC_WEAPON_RANGES[exact], undefined, names)!;
+    }
+    if (ARMORS.has(exact)) return categoryFromLuaType('equip', 'armor', undefined, undefined, names)!;
+    if (TREASURES.has(exact)) return categoryFromLuaType('equip', 'treasure', undefined, undefined, names)!;
+    if (DELAYED_TRICKS.has(exact)) return categoryFromLuaType('trick', 'delayed_trick', undefined, undefined, names)!;
+    if (NORMAL_TRICKS.has(exact)) return categoryFromLuaType('trick', 'trick', undefined, undefined, names)!;
+    if (BASIC_CARDS.has(exact)) return categoryFromLuaType('basic', 'basic', undefined, undefined, names)!;
+  }
 
-  // Rides
-  jueying: 'Tọa kỵ phòng thủ (+1 Mã): Khoảng cách từ tất cả người chơi khác đến bạn tăng thêm 1.',
-  dilu: 'Tọa kỵ phòng thủ (+1 Mã): Khoảng cách từ tất cả người chơi khác đến bạn tăng thêm 1.',
-  zhuahuangfeidian: 'Tọa kỵ phòng thủ (+1 Mã): Khoảng cách từ tất cả người chơi khác đến bạn tăng thêm 1.',
-  white_kylin: 'Tọa kỵ phòng thủ (+2 Mã), Kỳ Trân: Khoảng cách người khác đến bạn +2. Gây 1 Lôi cho tướng nhiều máu hơn.',
-  chitu: 'Tọa kỵ tấn công (-1 Mã): Khoảng cách từ bạn đến tất cả người chơi khác giảm đi 1.',
-  dayuan: 'Tọa kỵ tấn công (-1 Mã): Khoảng cách từ bạn đến tất cả người chơi khác giảm đi 1.',
-  zixing: 'Tọa kỵ tấn công (-1 Mã): Khoảng cách từ bạn đến tất cả người chơi khác giảm đi 1.',
-  jingfan: 'Tọa kỵ tấn công (-1 Mã): Khoảng cách từ bạn đến tất cả người chơi khác giảm đi 1.',
-  tianlu: 'Tọa kỵ tấn công (-3 Mã), Kỳ Trân: Khoảng cách từ bạn đến người khác -3. Nhận kỹ năng Quân chủ phe mình.',
-  liulongcanjia: 'Tọa kỵ đặc biệt: Khoảng cách người khác đến bạn +1; khoảng cách từ bạn đến người khác -1.',
-  mobile__liulongcanjia: 'Tọa kỵ đặc biệt: Khoảng cách từ bạn đến tất cả người chơi khác -3.',
+  for (const exact of names) {
+    const base = stripPackagePrefix(exact);
+    if (base in STATIC_RIDES) {
+      const ride = STATIC_RIDES[base];
+      return categoryFromLuaType('equip', ride.subtype, undefined, card.uiName ?? ride.uiName, names)!;
+    }
+    if (WEAPONS.has(base)) {
+      return categoryFromLuaType('equip', 'weapon', card.range ?? STATIC_WEAPON_RANGES[base], undefined, names)!;
+    }
+    if (ARMORS.has(base)) return categoryFromLuaType('equip', 'armor', undefined, undefined, names)!;
+    if (TREASURES.has(base)) return categoryFromLuaType('equip', 'treasure', undefined, undefined, names)!;
+    if (DELAYED_TRICKS.has(base)) return categoryFromLuaType('trick', 'delayed_trick', undefined, undefined, names)!;
+    if (NORMAL_TRICKS.has(base)) return categoryFromLuaType('trick', 'trick', undefined, undefined, names)!;
+    if (BASIC_CARDS.has(base)) return categoryFromLuaType('basic', 'basic', undefined, undefined, names)!;
+  }
 
-  // Treasures
-  wooden_ox: 'Bảo vật: Giai đoạn ra bài có thể cất tối đa 5 lá vào Mộc Ngưu và chuyển sang cho người khác.',
-  role__wooden_ox: 'Bảo vật: Giai đoạn ra bài có thể cất tối đa 5 lá vào Mộc Ngưu và chuyển sang cho người khác.',
-  jade_seal: 'Bảo vật: Khóa định: Coi như có kỹ năng Quân chủ của phe mình. Đầu lượt rút bài được rút thêm 1 lá.',
-  luminous_pearl: 'Bảo vật: Khóa định: Nhận hoặc bỏ giới hạn số lần của kỹ năng Chế Hành.',
-  peace_spell: 'Phòng cụ, Kỳ Trân: Ngăn sát thương thuộc tính; tăng giới hạn bài trên tay theo số người cùng thế lực.',
-  dunjia_book: 'Bảo vật, Kỳ Trân: Trong giai đoạn ra bài, tối đa 2 lần, bạn có thể đổi phó tướng.',
-  nine_tripod_cauldrons: 'Bảo vật, Kỳ Trân: Khóa định: Nếu khu trang bị có ít nhất 4 lá Kỳ Trân, phe bạn thắng trận.',
-  turban_shell_cup: 'Bảo vật: Có thể dùng lá trên cùng của chồng bài rút như một lá 【Tửu】.',
+  return { typeKey: 'unknown', label: '', fullLabel: '', className: 'type-unknown' };
+}
+
+/** Resolve the common FreeKill equip sound subtype used by UseCardEvent. */
+export function getCardEquipAudioType(cardOrName: CardData | string | undefined): 'weapon' | 'armor' | 'horse' | null {
+  if (!cardOrName) return null;
+  const cat = getCardCategory(cardOrName);
+  if (cat.subtype === 'weapon') return 'weapon';
+  if (cat.subtype === 'defensive_ride' || cat.subtype === 'offensive_ride') return 'horse';
+  if (cat.subtype === 'armor' || cat.subtype === 'treasure') return 'armor';
+  return null;
+}
+
+/** Alias keys mapping legacy/fixture card identifiers to canonical FreeKill keys in VI_ADDITIONS. */
+const CARD_KEY_ALIASES: Record<string, string> = {
+  fire_slash: 'fire__slash',
+  thunder_slash: 'thunder__slash',
+  zhuge_crossbow: 'crossbow',
+  threat: 'threaten_emperor',
+  drowning: 'sa__drowning',
+  breastplate: 'sa__breastplate',
 };
 
-/** Safe Vietnamese names used while the Lua display dictionary is still loading. */
-export const BASELINE_NAMES: Record<string, string> = {
-  slash: 'Sát',
-  fire_slash: 'Hỏa Sát',
-  fire__slash: 'Hỏa Sát',
-  thunder_slash: 'Lôi Sát',
-  thunder__slash: 'Lôi Sát',
-  jink: 'Thiểm',
-  peach: 'Đào',
-  analeptic: 'Rượu',
-  ex_nihilo: 'Vô Trung Sinh Hữu',
-  snatch: 'Thuận Thủ Khiên Dương',
-  dismantlement: 'Quá Hà Đoạt Kiều',
-  duel: 'Quyết Đấu',
-  nullification: 'Vô Giải Khả Kích',
-  god_salvation: 'Đào Viên Kết Nghĩa',
-  amazing_grace: 'Ngũ Cốc Phong Đăng',
-  savage_assault: 'Nam Man Xâm Nhập',
-  archery_attack: 'Vạn Tiễn Tề Phát',
-  iron_chain: 'Thiết Tỏa Liên Hoàn',
-  collateral: 'Tá Đao Sát Nhân',
-  fire_attack: 'Hỏa Công',
-  threaten_emperor: 'Hiệp Thiên Tử Dĩ Lệnh Chư Hầu',
-  lightning: 'Sấm Sét',
-  indulgence: 'Lạc Bất Tư Thục',
-  supply_shortage: 'Binh Lương Thốn Đoạn',
-  befriend_attacking: 'Viễn Giao Cận Công',
-  burning_camps: 'Hỏa Thiêu Liên Doanh',
-  fight_together: 'Lục Lực Đồng Tâm',
-  part_ways: 'Phân Đạo Dương Tiêu',
-  alliance_feast: 'Liên Minh Thịnh Yến',
-  threat: 'Hiệp Thiên Tử Dĩ Lệnh Chư Hầu',
-  imperial_order: 'Sắc Lệnh',
-  drowning: 'Thủy Yêm Thất Quân',
-  lure_tiger: 'Điệu Hổ Ly Sơn',
-  overbearing: 'Hổ Thị Đam Đam',
-  reveal_intention: 'Đồ Cùng Thao Hiện',
-  tricky_heist: 'Xảo Thủ Hào Đoạt',
-  unworthy_continuation: 'Cẩu Vĩ Tục Điêu',
-  rob__jink: 'Lược Thiểm',
-
-  // Weapons
-  crossbow: 'Chư Cát Liên Nỗ',
-  zhuge_crossbow: 'Chư Cát Liên Nỗ',
-  qinggang_sword: 'Thanh Cương Kiếm',
-  double_swords: 'Thư Hùng Song Cổ Kiếm',
-  blade: 'Thanh Long Yển Nguyệt Đao',
-  spear: 'Trượng Bát Xà Mâu',
-  axe: 'Quán Thạch Phủ',
-  halberd: 'Phương Thiên Họa Kích',
-  kylin_bow: 'Kỳ Lân Cung',
-  ice_sword: 'Hàn Băng Kiếm',
-  guding_blade: 'Cổ Đĩnh Đao',
-  fan: 'Chu Tước Phiến',
-  scaly_wings: 'Liễm Lân Tiềm Dực',
-  triblade: 'Tam Tiêm Lưỡng Nhận Đao',
-  six_swords: 'Ngô Lục Kiếm',
-  dragon_phoenix: 'Phi Long Đoạt Phượng',
-  yangsui_spear: 'Dương Toại Thương',
-  serpent_slayer_sword: 'Trảm Xà Kiếm',
-
-  // Armors
-  eight_diagram: 'Bát Quái Trận',
-  nioh_shield: 'Nhân Vương Thuẫn',
-  silver_lion: 'Bạch Ngân Sư Tử',
-  vine: 'Đằng Giáp',
-  breastplate: 'Hộ Tâm Kính',
-  iron_armor: 'Minh Quang Khải',
-  amiantus_robe: 'Hỏa Hoán Y',
-
-  // Defensive Rides (+1)
-  jueying: 'Tuyệt Ảnh',
-  dilu: 'Đích Lô',
-  zhuahuangfeidian: 'Trảo Hoàng Phi Điện',
-  white_kylin: 'Bạch Kỳ Lân',
-
-  // Offensive Rides (-1)
-  chitu: 'Xích Thố',
-  dayuan: 'Đại Uyển',
-  zixing: 'Tử Tinh',
-  jingfan: 'Kinh Phàm',
-  tianlu: 'Thiên Lộc',
-  liulongcanjia: 'Lục Long Tham Giá',
-  mobile__liulongcanjia: 'Lục Long Tham Giá',
-
-  // Treasures
-  wooden_ox: 'Mộc Ngưu Lưu Mã',
-  role__wooden_ox: 'Mộc Ngưu Lưu Mã',
-  jade_seal: 'Ngọc Tỷ',
-  luminous_pearl: 'Định Lan Dạ Minh Châu',
-  peace_spell: 'Thái Bình Yếu Thuật',
-  dunjia_book: 'Độn Giáp Thiên Thư',
-  nine_tripod_cauldrons: 'Cửu Châu Đỉnh',
-  turban_shell_cup: 'Anh Vũ Bôi',
-  rare_treasure: 'Kỳ Trân',
-};
+/** Single-source Vietnamese baseline dictionary derived directly from VI_ADDITIONS. */
+export const BASELINE_NAMES: Record<string, string> = new Proxy(VI_ADDITIONS, {
+  get(target, prop: string | symbol) {
+    if (typeof prop !== 'string') return Reflect.get(target, prop);
+    if (prop in target) return target[prop];
+    const alias = CARD_KEY_ALIASES[prop];
+    return alias ? target[alias] : undefined;
+  },
+  has(target, prop: string | symbol) {
+    if (typeof prop !== 'string') return Reflect.has(target, prop);
+    if (prop in target) return true;
+    const alias = CARD_KEY_ALIASES[prop];
+    return alias ? alias in target : false;
+  },
+});
 
 const UNKNOWN_CARD_NAME = 'Lá bài chưa xác định';
 const UNKNOWN_CARD_DESCRIPTION = 'Chi tiết luật chưa được nạp.';
@@ -382,45 +494,284 @@ function safeRawCardName(value: string): string | null {
   return /^[a-z0-9_-]+$/.test(value) ? null : value;
 }
 
-/**
- * The native Hegemony dictionary sometimes appends the mode name to a card
- * face (for example, "Vô Giải (Quốc Chiến)").  That suffix identifies the
- * package, not a different card for the player.  Strip it only at the display
- * boundary; card IDs, trueName, wire payloads and art lookup stay untouched.
- */
-export function normalizeCardDisplayName(value: string): string {
-  return value
-    .replace(/\s*\(Quốc Chiến\)\s*$/iu, '')
-    .replace(/\s*（国战）\s*$/u, '')
-    .trim();
+function lookupViEntry(key: string): string | null {
+  const direct = VI_ADDITIONS[key];
+  if (typeof direct === 'string' && direct.trim()) return direct.trim();
+  const isDesc = key.startsWith(':');
+  const bare = isDesc ? key.slice(1) : key;
+  const alias = CARD_KEY_ALIASES[bare];
+  if (alias) {
+    const aliased = VI_ADDITIONS[isDesc ? `:${alias}` : alias];
+    if (typeof aliased === 'string' && aliased.trim()) return aliased.trim();
+  }
+  return null;
 }
 
-/** Resolver for card title and description conforming to user criteria */
+/**
+ * Preserve authentic upstream card display names (including distinct variant titles
+ * such as "Vô Giải Khả Kích · Quốc") while trimming incidental whitespace.
+ */
+export function normalizeCardDisplayName(value: string): string {
+  return value.trim();
+}
+
+/** Resolver for card title, plain description, and upstream rich description. */
 export function resolveCardText(
   card: CardData | undefined,
-  text: (key: string) => string
-): { displayName: string; description: string } {
+  text: (key: string) => string,
+  rawText?: (key: string) => string,
+): { displayName: string; description: string; richDescription: string } {
   const names = cardKeys(card);
-  if (!names.length) return { displayName: UNKNOWN_CARD_NAME, description: UNKNOWN_CARD_DESCRIPTION };
+  if (!names.length) {
+    return {
+      displayName: UNKNOWN_CARD_NAME,
+      description: UNKNOWN_CARD_DESCRIPTION,
+      richDescription: UNKNOWN_CARD_DESCRIPTION,
+    };
+  }
 
+  const dynamicName = card?.dynamicName
+    ? (translatedValue(card.dynamicName, text) || safeRawCardName(card.dynamicName))
+    : null;
   const translatedName = names.map((name) => translatedValue(name, text)).find(Boolean);
-  const baselineName = names.map(baseCardKey).map((name) => BASELINE_NAMES[name]).find(Boolean);
+  // Check exact card key in VI_ADDITIONS before stripping prefix so heg__nullification / sa__blade keep exact identity.
+  const exactBaselineName = names.map((name) => lookupViEntry(name)).find(Boolean);
+  const strippedBaselineName = names.map(baseCardKey).map((name) => lookupViEntry(name)).find(Boolean);
   const providedName = names.map(safeRawCardName).find(Boolean);
   const displayName = normalizeCardDisplayName(
-    translatedName || baselineName || providedName || UNKNOWN_CARD_NAME,
+    dynamicName || translatedName || exactBaselineName || strippedBaselineName || providedName || UNKNOWN_CARD_NAME,
   );
 
-  // Prefer the current view-as name, then the true card name, then the static baseline.
-  const translatedDesc = names
-    .map((name) => translatedValue(`:${name}`, text))
-    .find(Boolean);
-  if (translatedDesc) return { displayName, description: translatedDesc };
+  const rawResolver = rawText ?? text;
+  const dynamicRaw = card?.dynamicDesc
+    ? (translatedValue(card.dynamicDesc, rawResolver) || safeRawCardName(card.dynamicDesc))
+    : null;
+  const translatedRawDesc = names.map((name) => translatedValue(`:${name}`, rawResolver)).find(Boolean);
+  const exactBaselineDesc = names.map((name) => lookupViEntry(`:${name}`)).find(Boolean);
+  const strippedBaselineDesc = names.map(baseCardKey).map((name) => lookupViEntry(`:${name}`)).find(Boolean);
 
-  const baseline = names.map(baseCardKey).map((name) => BASELINE_DESCRIPTIONS[name]).find(Boolean);
-  return {
-    displayName,
-    description: baseline || UNKNOWN_CARD_DESCRIPTION,
+  const richDescription = dynamicRaw || translatedRawDesc || exactBaselineDesc || strippedBaselineDesc || UNKNOWN_CARD_DESCRIPTION;
+  const description = plainText(richDescription).trim() || UNKNOWN_CARD_DESCRIPTION;
+
+  return { displayName, description, richDescription };
+}
+
+const allianceMark = /^@@alliance(?:-(?:phase|turn|round|inhand|inarea|public))*$/;
+
+/** Format a visible card mark entry (mirrors LtkLuaUtil.qml / CardItem.qml:96-144). */
+export function formatCardMarkLabel(mark: CardMarkEntry, text: (key: string) => string): string {
+  const key = mark.origName || mark.name;
+  const translated = translatedValue(key, text)
+    || lookupViEntry(key)
+    || (mark.name && mark.name !== key ? (translatedValue(mark.name, text) || lookupViEntry(mark.name)) : null)
+    || (allianceMark.test(key) ? (lookupViEntry('@@alliance*') || 'Hợp') : null)
+    || (mark.name || key).replace(/^@+/, '');
+  if (!mark.value) return translated;
+  const translatedVal = translatedValue(mark.value, text) || mark.value;
+  return `${translated} ${translatedVal}`.trim();
+}
+
+/** Format a card prohibit reason from Lua (mirrors CardItem.qml:146-162). */
+export function formatProhibitReason(reason: string | undefined, text: (key: string) => string): string {
+  if (!reason) return '';
+  const direct = translatedValue(reason, text) || lookupViEntry(reason);
+  if (direct) return direct;
+  if (reason === 'prohibit') return lookupViEntry('prohibit') || 'Không thể dùng';
+  return plainText(reason);
+}
+
+/** Safe React renderer for FreeKill QML rich text (<br/>, <b>, <i>, <small>, <font color>, <a href>).
+ *  Never uses dangerouslySetInnerHTML; unknown tags are stripped and only whitelisted colors/keys pass. */
+const SAFE_FONT_COLOR_RE = /^(?:#[0-9a-f]{3,6}|red|blue|green|gold|orange|purple|gray|grey|crimson|darkred|darkgreen|darkblue|goldenrod|teal|brown|black|white)$/i;
+const SAFE_LINK_HREF_RE = /^[#:@A-Za-z0-9_&.-]+$/;
+
+interface RichToken {
+  kind: 'text' | 'br' | 'open' | 'close';
+  tag?: string;
+  attr?: string;
+  text?: string;
+}
+
+function tokenizeRichText(source: string): RichToken[] {
+  const tokens: RichToken[] = [];
+  const tagRe = /<(\/)?([a-zA-Z]+)(?:\s+([^>]*?))?\s*(\/)?>/g;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = tagRe.exec(source)) !== null) {
+    if (match.index > lastIndex) {
+      tokens.push({ kind: 'text', text: source.slice(lastIndex, match.index) });
+    }
+    const isClose = match[1] === '/';
+    const tag = match[2].toLowerCase();
+    const attrs = match[3] ?? '';
+    const isSelfClose = match[4] === '/';
+    if (tag === 'br') {
+      tokens.push({ kind: 'br' });
+    } else if (isClose) {
+      tokens.push({ kind: 'close', tag });
+    } else if (!isSelfClose) {
+      let attr: string | undefined;
+      if (tag === 'font') {
+        const colorMatch = attrs.match(/color\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+        const colorVal = (colorMatch?.[1] ?? colorMatch?.[2] ?? colorMatch?.[3] ?? '').trim();
+        if (SAFE_FONT_COLOR_RE.test(colorVal)) attr = colorVal;
+      } else if (tag === 'a') {
+        const hrefMatch = attrs.match(/href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+        const hrefVal = (hrefMatch?.[1] ?? hrefMatch?.[2] ?? hrefMatch?.[3] ?? '').trim();
+        if (SAFE_LINK_HREF_RE.test(hrefVal)) attr = hrefVal;
+      }
+      tokens.push({ kind: 'open', tag, attr });
+    }
+    lastIndex = tagRe.lastIndex;
+  }
+  if (lastIndex < source.length) {
+    tokens.push({ kind: 'text', text: source.slice(lastIndex) });
+  }
+  return tokens;
+}
+
+export function RichCardDescription({
+  source,
+  onLinkClick,
+}: {
+  source: string;
+  onLinkClick?: (href: string) => void;
+}) {
+  const tokens = tokenizeRichText(source.slice(0, 20_000));
+  let cursor = 0;
+  let keyCounter = 0;
+
+  const parseNodes = (stopTag?: string): ReactNode[] => {
+    const nodes: ReactNode[] = [];
+    while (cursor < tokens.length) {
+      const token = tokens[cursor++];
+      if (token.kind === 'close') {
+        if (stopTag && token.tag === stopTag) break;
+        continue;
+      }
+      if (token.kind === 'br') {
+        nodes.push(<br key={`br-${keyCounter++}`} />);
+        continue;
+      }
+      if (token.kind === 'text') {
+        const cleaned = plainText(token.text ?? '');
+        if (!cleaned) continue;
+        // Preserve literal newlines as line breaks too
+        const parts = cleaned.split('\n');
+        parts.forEach((part, idx) => {
+          if (idx > 0) nodes.push(<br key={`nl-${keyCounter++}`} />);
+          if (part) nodes.push(<Fragment key={`t-${keyCounter++}`}>{part}</Fragment>);
+        });
+        continue;
+      }
+      if (token.kind === 'open' && token.tag) {
+        const children = parseNodes(token.tag);
+        const k = `n-${keyCounter++}`;
+        if (token.tag === 'b' || token.tag === 'strong') {
+          nodes.push(<strong key={k} className="sg-rich-bold">{children}</strong>);
+        } else if (token.tag === 'i' || token.tag === 'em') {
+          nodes.push(<em key={k}>{children}</em>);
+        } else if (token.tag === 'small') {
+          nodes.push(<small key={k} className="sg-rich-small">{children}</small>);
+        } else if (token.tag === 'font') {
+          nodes.push(
+            <span key={k} style={token.attr ? { color: token.attr } : undefined}>
+              {children}
+            </span>,
+          );
+        } else if (token.tag === 'a' && token.attr && onLinkClick) {
+          const href = token.attr;
+          nodes.push(
+            <button
+              key={k}
+              type="button"
+              className="sg-rich-link"
+              onClick={() => onLinkClick(href)}
+            >
+              {children}
+            </button>,
+          );
+        } else {
+          nodes.push(<Fragment key={k}>{children}</Fragment>);
+        }
+      }
+    }
+    return nodes;
   };
+
+  return <>{parseNodes()}</>;
+}
+
+/** Compile structured upstream card metadata rows for CardDetailSheet. */
+export function buildCardNativeDetails(
+  card: CardData | undefined,
+  category: CardCategoryInfo,
+  text: (key: string) => string,
+  extra: { label: string; value: string }[] = [],
+  prohibitReason?: string,
+): { label: string; value: string }[] {
+  const rows: { label: string; value: string }[] = [];
+  const push = (label: string, value: string) => {
+    if (value && !rows.some((r) => r.label === label)) {
+      rows.push({ label, value });
+    }
+  };
+
+  if (category.fullLabel) {
+    push('Phân loại', category.fullLabel);
+  }
+  if (category.subtype === 'weapon') {
+    const isDynamic = card?.name === 'scaly_wings' || card?.trueName === 'scaly_wings';
+    if (isDynamic) {
+      push(
+        'Phạm vi công kích',
+        typeof card?.range === 'number' ? `X (hiện tại: ${card.range})` : 'X (bằng số máu đã mất)',
+      );
+    } else if (typeof category.range === 'number' && category.range > 0) {
+      push('Phạm vi công kích', String(category.range));
+    }
+  }
+  if (category.subtype === 'defensive_ride' || category.subtype === 'offensive_ride') {
+    const mod = card?.uiName || category.uiName;
+    if (mod) push('Khoảng cách tọa kỵ', mod);
+  }
+  if (card?.virtName && card.virtName !== card.name) {
+    const virtDisplay = translatedValue(card.virtName, text) || lookupViEntry(card.virtName) || card.virtName;
+    push('Dùng như', virtDisplay);
+  }
+  if (card?.marks?.length) {
+    const labels = card.marks.map((mark) => {
+      const label = formatCardMarkLabel(mark, text);
+      if (allianceMark.test(mark.origName)) {
+        const allianceRule = translatedValue(':alliance&', text) || lookupViEntry(':alliance&');
+        return allianceRule ? `${label} — ${plainText(allianceRule)}` : label;
+      }
+      return label;
+    });
+    push('Dấu trên lá bài', labels.join('; '));
+  }
+  const specialSkills = card?.specialSkills?.length
+    ? card.specialSkills
+    : (card?.name ? STATIC_SPECIAL_SKILLS[card.name] : undefined)
+      ?? (card?.trueName ? STATIC_SPECIAL_SKILLS[card.trueName] : undefined);
+  if (specialSkills?.length) {
+    const skillText = specialSkills.map((sk) => {
+      const title = translatedValue(sk, text) || lookupViEntry(sk) || sk;
+      const desc = translatedValue(`:${sk}`, text) || lookupViEntry(`:${sk}`);
+      if (desc) return `${title}: ${plainText(desc)}`;
+      if (sk === 'recast') return `${title}: Có thể bỏ lá này từ trên tay để rút 1 lá mới.`;
+      return title;
+    }).join('; ');
+    push('Kỹ năng đặc biệt', skillText);
+  }
+  if (prohibitReason) {
+    const formatted = formatProhibitReason(prohibitReason, text);
+    if (formatted) push('Trạng thái hạn chế', formatted);
+  }
+  for (const item of extra) {
+    push(item.label, item.value);
+  }
+  return rows;
 }
 
 /**
@@ -484,11 +835,6 @@ function safeNativeAssetName(value: string | undefined): string | null {
 /**
  * Return the same ordered candidates as FreeKill's SkinBank:
  * package-local art first, then the focused catalogue/global fallback.
- *
- * The package candidate is deliberately generated from the safe extension and
- * card name as well as the small static map.  That keeps newly installed
- * upstream package art usable in development and production without making a
- * variant borrow another package's face when the exact file is available.
  */
 export function getNativeCardArtCandidates(cardOrName: CardData | string | undefined): string[] {
   const card: CardData = typeof cardOrName === 'string' ? { name: cardOrName } : (cardOrName ?? {});
@@ -517,8 +863,6 @@ export function getNativeCardArtCandidates(cardOrName: CardData | string | undef
     if (card.extension) {
       add(NATIVE_CARD_ASSETS[`${card.extension}/${name}`]);
     }
-    // This fallback is still exact by card definition name; it is only used
-    // when that name occurs in one package in the shipped native manifest.
     const unique = NATIVE_CARD_ASSETS_BY_NAME.get(name);
     add(unique);
   }
@@ -529,16 +873,23 @@ export function getNativeCardArtUrl(cardOrName: CardData | string | undefined): 
   return getNativeCardArtCandidates(cardOrName)[0] ?? null;
 }
 
-/** Native Card Art Renderer or Neutral Frame (Strict adherence to native assets) */
-export function CardArt({ card, alt = '', sheet = false }: {
+/** Native Card Art Renderer or Authentic Parchment Fallback (Strict adherence to native assets) */
+export function CardArt({
+  card,
+  alt = '',
+  sheet = false,
+  fallbackTitle,
+}: {
   card?: CardData;
   alt?: string;
   sheet?: boolean;
+  fallbackTitle?: string;
 }) {
   const [candidateIndex, setCandidateIndex] = useState(0);
   const candidates = getNativeCardArtCandidates(card);
   const artUrl = candidates[candidateIndex] ?? null;
   useEffect(() => setCandidateIndex(0), [card?.extension, card?.picName, card?.name]);
+
   if (artUrl) {
     return (
       <img
@@ -550,11 +901,88 @@ export function CardArt({ card, alt = '', sheet = false }: {
       />
     );
   }
-  if (sheet) return <span className="sg-card-sigil-icon sigil-neutral" aria-hidden="true">✦</span>;
+
+  const category = getCardCategory(card);
+  const subTag = category.subtype === 'weapon' && typeof category.range === 'number'
+    ? `${category.label} · ${category.range > 0 ? `Tầm ${category.range}` : 'Tầm X'}`
+    : (category.subtype === 'defensive_ride' || category.subtype === 'offensive_ride') && category.uiName
+      ? `${category.label} ${category.uiName}`
+      : category.label;
+  const title = fallbackTitle || alt;
+
   return (
-    <div className="sg-card-art-frame" aria-hidden="true">
-      <span className="sg-card-sigil-icon sigil-neutral">✦</span>
+    <div
+      className={`${sheet ? 'sg-sheet-parchment-fallback' : 'sg-card-art-frame sg-card-parchment-fallback'} ${category.className}`.trim()}
+      aria-hidden="true"
+    >
+      <span className="sg-card-parchment-border" />
+      {subTag && <span className="sg-card-parchment-kind">{subTag}</span>}
+      {title && <span className="sg-card-parchment-title">{title}</span>}
+      {!title && <span className="sg-card-sigil-icon sigil-neutral">❖</span>}
     </div>
+  );
+}
+
+/** Upstream CardItem.qml overlays shared by HandCardItem, IdleHandCard, and DialogCardItem. */
+function CardFaceOverlays({
+  card,
+  text,
+  prohibitReason,
+  cardTip,
+  showFootnote = true,
+}: {
+  card?: CardData;
+  text: (key: string) => string;
+  prohibitReason?: string;
+  cardTip?: CardTipEntry[];
+  showFootnote?: boolean;
+}) {
+  const virtualName = card?.virtName && card.virtName !== card.name
+    ? (translatedValue(card.virtName, text) || lookupViEntry(card.virtName) || card.virtName)
+    : '';
+  const marks = card?.marks?.length ? card.marks : null;
+  const prohibitLabel = prohibitReason ? formatProhibitReason(prohibitReason, text) : '';
+  const tips = cardTip?.length ? cardTip : null;
+
+  return (
+    <>
+      {virtualName && (
+        <span className="sg-card-virt-banner" aria-hidden="true">
+          {virtualName}
+        </span>
+      )}
+      {prohibitLabel && (
+        <span className="sg-card-prohibit-reason" aria-hidden="true">
+          {prohibitLabel}
+        </span>
+      )}
+      {tips && (
+        <div className="sg-card-tips" aria-hidden="true">
+          {tips.map((tip, idx) => (
+            <span
+              key={`${tip.type}-${idx}`}
+              className={`sg-card-tip-pill sg-card-tip-${tip.type}`}
+            >
+              {translatedValue(tip.content, text) || plainText(tip.content)}
+            </span>
+          ))}
+        </div>
+      )}
+      {marks && (
+        <div className="sg-card-marks" aria-hidden="true">
+          {marks.map((mark) => (
+            <span key={mark.origName} className="sg-card-mark-pill">
+              {formatCardMarkLabel(mark, text)}
+            </span>
+          ))}
+        </div>
+      )}
+      {showFootnote && card?.footnote && (
+        <span className="sg-card-area-badge" aria-hidden="true">
+          {text(card.footnote)}
+        </span>
+      )}
+    </>
   );
 }
 
@@ -576,7 +1004,8 @@ export interface DialogCardItemProps {
 
 /**
  * Authentic visual card button for dialogs and modal choices.
- * Preserves button roles, aria-labels, aria-pressed, and test selectors.
+ * Preserves button roles, aria-labels, aria-pressed, and test selectors,
+ * and allows inspecting any visible card via right-click or long-press.
  */
 export function DialogCardItem({
   card,
@@ -594,12 +1023,25 @@ export function DialogCardItem({
   asDiv = false,
 }: DialogCardItemProps) {
   const text = useDisplayText();
+  const rawText = useRawDisplayText();
+  const [inspectOpen, setInspectOpen] = useState(false);
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressTriggeredRef = useRef(false);
+
+  const cancelLongPress = () => {
+    if (longPressTimerRef.current !== null) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  };
+  useEffect(() => () => cancelLongPress(), []);
+
   if (hidden) {
     const hiddenLabel = 'Bài úp';
     const content = (
       <div className="sg-dialog-card-inner">
         <div className="sg-dialog-card-back" aria-hidden="true">
-          <span className="sg-dialog-card-sigil">🎴</span>
+          <span className="sg-dialog-card-back-emblem">國</span>
         </div>
         <span className="sg-dialog-card-label">{hiddenLabel}</span>
       </div>
@@ -628,12 +1070,44 @@ export function DialogCardItem({
     );
   }
 
-  const suitInfo = getSuitInfo(suit);
-  const rank = formatRank(number);
-  const category = getCardCategory(name ?? card?.trueName);
-  const displayName = label || (name ? text(name) : 'Lá bài');
-  const cardBadge = badge || category.badge;
-  const accessibleLabel = `${displayName}${rank ? ` · ${suitInfo.name} ${rank}` : ''}${footnote ? ` · ${text(footnote)}` : ''}`;
+  const effectiveCard: CardData = {
+    ...(card ?? {}),
+    name: card?.name ?? name,
+    suit: typeof suit === 'number' ? suit : card?.suit,
+    number: number ?? card?.number,
+    footnote: footnote ?? card?.footnote,
+  };
+  const suitInfo = getSuitInfo(suit ?? effectiveCard.suit, effectiveCard.color);
+  const rank = formatRank(effectiveCard.number);
+  const category = getCardCategory(effectiveCard);
+  const resolved = resolveCardText(effectiveCard, text, rawText);
+  const displayName = label || resolved.displayName || 'Lá bài';
+  const markSummary = effectiveCard.marks?.length
+    ? effectiveCard.marks.map((m) => formatCardMarkLabel(m, text)).join(' · ')
+    : '';
+  const accessibleLabel = [
+    displayName,
+    rank ? `${suitInfo.name} ${rank}` : '',
+    markSummary,
+    footnote ? text(footnote) : '',
+  ].filter(Boolean).join(' · ');
+
+  const startLongPress = (event: ReactPointerEvent<HTMLElement>) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    cancelLongPress();
+    longPressTriggeredRef.current = false;
+    longPressTimerRef.current = setTimeout(() => {
+      longPressTimerRef.current = null;
+      longPressTriggeredRef.current = true;
+      setInspectOpen(true);
+    }, 550);
+  };
+
+  const handleContextMenu = (event: ReactMouseEvent<HTMLElement>) => {
+    event.preventDefault();
+    cancelLongPress();
+    setInspectOpen(true);
+  };
 
   const content = (
     <div className="sg-dialog-card-inner">
@@ -641,10 +1115,11 @@ export function DialogCardItem({
         <span className="sg-card-rank">{rank || ' '}</span>
         <span className={`sg-card-suit ${suitInfo.colorClass}`}>{suitInfo.symbol}</span>
       </div>
-      {cardBadge && (
-        <span className="sg-card-type-badge" aria-hidden="true">{cardBadge}</span>
+      {badge && (
+        <span className="sg-dialog-card-custom-badge" aria-hidden="true">{badge}</span>
       )}
-      <CardArt card={card ?? { name, suit: typeof suit === 'number' ? suit : undefined, number }} alt={displayName} />
+      <CardArt card={effectiveCard} alt={displayName} fallbackTitle={displayName} />
+      <CardFaceOverlays card={effectiveCard} text={text} showFootnote={false} />
       <div className="sg-card-banner">
         <span className="sg-card-name">{displayName}</span>
       </div>
@@ -654,30 +1129,76 @@ export function DialogCardItem({
     </div>
   );
 
+  const sheetPortal = inspectOpen && typeof document !== 'undefined'
+    ? createPortal(
+      <CardDetailSheet
+        isOpen
+        onClose={() => setInspectOpen(false)}
+        displayName={displayName}
+        category={category}
+        suitInfo={suitInfo}
+        rank={rank}
+        description={resolved.description}
+        richDescription={resolved.richDescription}
+        card={effectiveCard}
+        details={buildCardNativeDetails(
+          effectiveCard,
+          category,
+          text,
+          footnote ? [{ label: 'Chú thích FreeKill', value: text(footnote) }] : [],
+        )}
+      />,
+      document.body,
+    )
+    : null;
+
   if (asDiv) {
     return (
-      <div
-        className={`gameplay-choice sg-dialog-card ${category.className} ${selected ? 'selected' : ''} ${className}`.trim()}
-        aria-label={accessibleLabel}
-        title={accessibleLabel}
-      >
-        {content}
-      </div>
+      <>
+        <div
+          className={`gameplay-choice sg-dialog-card ${category.className} ${selected ? 'selected' : ''} ${className}`.trim()}
+          aria-label={accessibleLabel}
+          title={`${accessibleLabel} (nhấp chuột phải hoặc nhấn giữ để xem chi tiết)`}
+          onContextMenu={handleContextMenu}
+          onPointerDown={startLongPress}
+          onPointerUp={cancelLongPress}
+          onPointerCancel={cancelLongPress}
+          onPointerLeave={cancelLongPress}
+        >
+          {content}
+        </div>
+        {sheetPortal}
+      </>
     );
   }
 
   return (
-    <button
-      type="button"
-      className={`gameplay-choice sg-dialog-card ${category.className} ${selected ? 'selected' : ''} ${className}`.trim()}
-      disabled={disabled}
-      aria-pressed={selected}
-      onClick={onClick}
-      aria-label={accessibleLabel}
-      title={accessibleLabel}
-    >
-      {content}
-    </button>
+    <>
+      <button
+        type="button"
+        className={`gameplay-choice sg-dialog-card ${category.className} ${selected ? 'selected' : ''} ${className}`.trim()}
+        disabled={disabled}
+        aria-pressed={selected}
+        onPointerDown={startLongPress}
+        onPointerUp={cancelLongPress}
+        onPointerCancel={cancelLongPress}
+        onPointerLeave={cancelLongPress}
+        onContextMenu={handleContextMenu}
+        onClick={(event) => {
+          if (longPressTriggeredRef.current) {
+            event.preventDefault();
+            longPressTriggeredRef.current = false;
+            return;
+          }
+          onClick?.();
+        }}
+        aria-label={accessibleLabel}
+        title={`${accessibleLabel} (nhấp chuột phải hoặc nhấn giữ để xem chi tiết)`}
+      >
+        {content}
+      </button>
+      {sheetPortal}
+    </>
   );
 }
 
@@ -685,7 +1206,7 @@ export function CardSigil({ card }: { card?: CardData }): ReactNode {
   return <CardArt card={card} />;
 }
 
-/** Accessible Bottom Sheet Modal for Card Inspection */
+/** Accessible Bottom Sheet / Modal for Card Inspection (mirrors upstream CardDetail.qml) */
 export function CardDetailSheet({
   isOpen,
   onClose,
@@ -694,8 +1215,10 @@ export function CardDetailSheet({
   suitInfo,
   rank,
   description,
+  richDescription,
   card,
   details = [],
+  prohibitReason,
 }: {
   isOpen: boolean;
   onClose: () => void;
@@ -704,17 +1227,26 @@ export function CardDetailSheet({
   suitInfo: CardSuitInfo;
   rank: string;
   description: string;
+  richDescription?: string;
   card?: CardData;
   details?: { label: string; value: string }[];
+  prohibitReason?: string;
 }) {
+  const text = useDisplayText();
+  const rawText = useRawDisplayText();
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
+  const [linkStack, setLinkStack] = useState<{ title: string; body: string }[]>([]);
 
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
+
+  useEffect(() => {
+    if (!isOpen) setLinkStack([]);
+  }, [isOpen, card?.name, card?.suit, card?.number, displayName]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -729,7 +1261,7 @@ export function CardDetailSheet({
       }
       if (e.key !== 'Tab') return;
       const focusable = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
       ) ?? []);
       if (!focusable.length) {
         e.preventDefault();
@@ -759,6 +1291,27 @@ export function CardDetailSheet({
 
   if (!isOpen) return null;
 
+  const activeLink = linkStack.at(-1) ?? null;
+  const effectiveRich = richDescription || description;
+  const mergedDetails = details.length > 0
+    ? details
+    : buildCardNativeDetails(card, category, text, [], prohibitReason);
+
+  const handleLinkClick = (href: string) => {
+    const bare = href.replace(/^:/, '');
+    const title = translatedValue(bare, text) || lookupViEntry(bare) || bare;
+    const body = translatedValue(href, rawText)
+      || lookupViEntry(href)
+      || translatedValue(`:${bare}`, rawText)
+      || lookupViEntry(`:${bare}`)
+      || UNKNOWN_CARD_DESCRIPTION;
+    setLinkStack((prev) => [...prev, { title, body }]);
+  };
+
+  const virtualName = card?.virtName && card.virtName !== card.name
+    ? (translatedValue(card.virtName, text) || lookupViEntry(card.virtName) || card.virtName)
+    : '';
+
   return (
     <div
       className="sg-card-modal-backdrop"
@@ -772,18 +1325,18 @@ export function CardDetailSheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby="card-sheet-title"
-        aria-describedby={details.length ? 'card-sheet-description card-sheet-native-details' : 'card-sheet-description'}
+        aria-describedby={mergedDetails.length ? 'card-sheet-description card-sheet-native-details' : 'card-sheet-description'}
         tabIndex={-1}
         ref={dialogRef}
       >
         <div className="sg-sheet-header">
           <div className="sg-sheet-badge-group">
             <span className={`sg-sheet-suit card-suit-ink ${suitInfo.colorClass}`}>
-              {suitInfo.symbol} {rank}
+              {suitInfo.symbol}{rank ? ` ${rank}` : ''}
             </span>
-            {category.label && (
+            {(category.fullLabel || category.label) && (
               <span className={`sg-sheet-category ${category.className}`}>
-                {category.label}
+                {category.fullLabel || category.label}
               </span>
             )}
           </div>
@@ -799,18 +1352,63 @@ export function CardDetailSheet({
         </div>
 
         <div className="sg-sheet-body">
-          <div className="sg-sheet-art-preview">
-            <CardArt card={card} alt={displayName} sheet />
-          </div>
-          <h3 id="card-sheet-title" className="sg-sheet-title">
-            {displayName}
-          </h3>
-          <p id="card-sheet-description" className="sg-sheet-desc">{description}</p>
-          {details.length > 0 && <dl className="sg-sheet-native-details" id="card-sheet-native-details">
-            {details.map(({ label, value }) => <div key={label}>
-              <dt>{label}</dt><dd>{value}</dd>
-            </div>)}
-          </dl>}
+          {activeLink ? (
+            <div className="sg-sheet-linked-view">
+              <button
+                type="button"
+                className="button secondary small-button sg-sheet-back-button"
+                onClick={() => setLinkStack((prev) => prev.slice(0, -1))}
+              >
+                ← Quay lại {linkStack.length > 1 ? linkStack[linkStack.length - 2].title : displayName}
+              </button>
+              <h3 id="card-sheet-title" className="sg-sheet-title">
+                {activeLink.title}
+              </h3>
+              <div id="card-sheet-description" className="sg-sheet-desc sg-rich-desc">
+                <RichCardDescription source={activeLink.body} onLinkClick={handleLinkClick} />
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="sg-sheet-art-preview sg-sheet-card-preview">
+                <div className={`sg-sheet-mini-card ${category.className}`}>
+                  <div className={`sg-card-top-left card-suit-ink ${suitInfo.colorClass}`} aria-hidden="true">
+                    <span className="sg-card-rank">{rank || ' '}</span>
+                    <span className={`sg-card-suit ${suitInfo.colorClass}`}>{suitInfo.symbol}</span>
+                  </div>
+                  <CardArt card={card} alt={displayName} sheet fallbackTitle={displayName} />
+                  {virtualName && (
+                    <span className="sg-card-virt-banner" aria-hidden="true">{virtualName}</span>
+                  )}
+                  {card?.marks && card.marks.length > 0 && (
+                    <div className="sg-card-marks" aria-hidden="true">
+                      {card.marks.map((mark) => (
+                        <span key={mark.origName} className="sg-card-mark-pill">
+                          {formatCardMarkLabel(mark, text)}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+              <h3 id="card-sheet-title" className="sg-sheet-title">
+                {displayName}
+              </h3>
+              <div id="card-sheet-description" className="sg-sheet-desc sg-rich-desc">
+                <RichCardDescription source={effectiveRich} onLinkClick={handleLinkClick} />
+              </div>
+              {mergedDetails.length > 0 && (
+                <dl className="sg-sheet-native-details" id="card-sheet-native-details">
+                  {mergedDetails.map(({ label, value }) => (
+                    <div key={label}>
+                      <dt>{label}</dt>
+                      <dd>{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+            </>
+          )}
         </div>
 
         <div className="sg-sheet-footer">
@@ -836,17 +1434,29 @@ export function SelectedCardSummary({
   onInspect: () => void;
 }) {
   const text = useDisplayText();
+  const rawText = useRawDisplayText();
   const rawCard = objectValue(item.card) as CardData | null;
   const card: CardData | undefined = rawCard ? rawCard : undefined;
   const rank = formatRank(card?.number);
-  const { displayName, description } = resolveCardText(card, text);
+  const category = getCardCategory(card);
+  const { displayName, description } = resolveCardText(card, text, rawText);
+  const rangeTag = category.subtype === 'weapon' && typeof category.range === 'number'
+    ? (category.range > 0 ? `Tầm ${category.range}` : 'Tầm X')
+    : (category.subtype === 'defensive_ride' || category.subtype === 'offensive_ride') && category.uiName
+      ? category.uiName
+      : '';
+  const marksTag = card?.marks?.length
+    ? card.marks.map((m) => formatCardMarkLabel(m, text)).join(' · ')
+    : '';
 
   return (
     <div className="sg-selected-card-summary" role="status">
       <div className="sg-summary-text">
         <strong>
           Đang chọn: 【{displayName}】
-          {rank ? <> (<CardSuitMark suit={card?.suit} number={card?.number} />)</> : null}
+          {rank ? <> (<CardSuitMark suit={card?.suit} number={card?.number} color={card?.color} />)</> : null}
+          {rangeTag ? <span className="sg-summary-meta"> · {rangeTag}</span> : null}
+          {marksTag ? <span className="sg-summary-mark"> · {marksTag}</span> : null}
         </strong>
         <p className="sg-summary-desc">{description}</p>
       </div>
@@ -863,7 +1473,7 @@ export function SelectedCardSummary({
 }
 
 /**
- * HandCardItem with 4-Layer Presentation:
+ * HandCardItem faithful to upstream FreeKill PokerCard.qml + CardItem.qml:
  * Directly renders a `<button>` with `.gameplay-choice.sg-card-button`
  * preserving 100% of DOM, accessibility and event contracts.
  */
@@ -878,12 +1488,13 @@ export function HandCardItem({
   item: GameplayItem;
   busy: boolean;
   onClick: () => void;
-  /** Mobile inspection gesture; must not change the Lua selection state. */
+  /** Inspection gesture (long press or right click); must not change the Lua selection state. */
   onLongPress?: () => void;
   index?: number;
   totalCards?: number;
 }) {
   const text = useDisplayText();
+  const rawText = useRawDisplayText();
   const rawCard = objectValue(item.card) as CardData | null;
   const card: CardData | undefined = rawCard ? rawCard : undefined;
 
@@ -892,18 +1503,24 @@ export function HandCardItem({
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressTriggeredRef = useRef(false);
 
-  const suitInfo = getSuitInfo(card?.suit);
+  const suitInfo = getSuitInfo(card?.suit, card?.color);
   const rank = formatRank(card?.number);
-  const categoryFromName = getCardCategory(card?.name);
-  const category = categoryFromName.typeKey === 'unknown'
-    ? getCardCategory(card?.trueName)
-    : categoryFromName;
-  const { displayName, description } = resolveCardText(card, text);
+  const category = getCardCategory(card);
+  const { displayName, description } = resolveCardText(card, text, rawText);
 
   const disabled = busy || !item.enabled;
+  const prohibitReason = disabled ? (item.prohibitReason || item.disabledReason) : undefined;
   const reactId = useId().replace(/:/g, '');
   const metadataId = `card-meta-${reactId}`;
-  const cardMetadata = [suitInfo.name, rank, category.label].filter(Boolean).join(' · ');
+  const markLabels = card?.marks?.map((m) => formatCardMarkLabel(m, text)) ?? [];
+  const cardMetadata = [
+    suitInfo.name,
+    rank,
+    category.fullLabel || category.label,
+    ...markLabels,
+    prohibitReason ? formatProhibitReason(prohibitReason, text) : '',
+  ].filter(Boolean).join(' · ');
+
   const overlapDesktop = index > 0 && totalCards > 7
     ? Math.min(36, 12 + (totalCards - 7) * 3)
     : 0;
@@ -931,7 +1548,7 @@ export function HandCardItem({
   useEffect(() => () => cancelLongPress(), []);
 
   const startLongPress = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    if (!onLongPress || disabled || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    if (!onLongPress || (event.pointerType === 'mouse' && event.button !== 0)) return;
     cancelLongPress();
     longPressTriggeredRef.current = false;
     longPressTimerRef.current = setTimeout(() => {
@@ -960,7 +1577,13 @@ export function HandCardItem({
       onPointerCancel={finishLongPress}
       onPointerLeave={finishLongPress}
       onContextMenu={(event) => {
-        if (longPressTriggeredRef.current) event.preventDefault();
+        if (onLongPress) {
+          event.preventDefault();
+          cancelLongPress();
+          onLongPress();
+        } else if (longPressTriggeredRef.current) {
+          event.preventDefault();
+        }
       }}
       onClick={(event) => {
         if (longPressTriggeredRef.current) {
@@ -978,7 +1601,8 @@ export function HandCardItem({
       <span id={metadataId} className="sg-visually-hidden">
         {cardMetadata ? `${cardMetadata}. ` : ''}{description}
       </span>
-      {/* Layer 1: Top-Left Suit & Rank */}
+
+      {/* Layer 1: Top-Left Suit & Rank (PokerCard.qml) */}
       <div className={`sg-card-top-left card-suit-ink ${suitInfo.colorClass}`} aria-hidden="true">
         <span className="sg-card-rank">{rank || ' '}</span>
         <span className={`sg-card-suit ${suitInfo.colorClass}`}>
@@ -986,81 +1610,111 @@ export function HandCardItem({
         </span>
       </div>
 
-      {/* Layer 2: Top-Right Category Badge */}
-      {category.badge && (
-        <span className="sg-card-type-badge" aria-hidden="true">
-          {category.badge}
-        </span>
-      )}
+      {/* Layer 2: Central Native Card Illustration or Authentic Parchment Fallback */}
+      <CardArt card={card} fallbackTitle={displayName} />
 
-      {/* Layer 3: Central Illustration (Native Asset or Neutral Frame) */}
-      <CardArt card={card} />
+      {/* Layer 3: Upstream CardItem.qml Overlays (virtName, prohibitReason, tips, marks, areaText) */}
+      <CardFaceOverlays
+        card={card}
+        text={text}
+        prohibitReason={prohibitReason}
+        cardTip={item.cardTip}
+      />
 
-      {/* Expanded pile / area footnote (mirrors HandcardArea.qml card.areaText) */}
-      {card?.footnote && (
-        <span className="sg-card-area-badge" aria-hidden="true">
-          {text(card.footnote)}
-        </span>
-      )}
-
-      {/* Layer 4: Card Name Banner */}
+      {/* Layer 4: Readable Vietnamese Card Name Banner */}
       <div className="sg-card-banner">
         <span className="sg-card-name">{displayName}</span>
       </div>
-
-      {/* Selecting a playable card never opens a passive tooltip. Details are
-          available through long press or the selected-card summary action. */}
     </button>
   );
 }
 
 /** Authentic Center In-Play Card Resolution (Table Pile / Processing Area) */
-export function ResolvingCardView({ card, activity = 'processing' }: { card: { name: string; suit: number; number: number; known?: boolean; footnote?: string; virtName?: string; extension?: string; picName?: string }; activity?: 'processing' | 'discard' | 'reveal' }) {
+export function ResolvingCardView({
+  card,
+  activity = 'processing',
+}: {
+  card: CardData & { name: string; suit: number; number: number };
+  activity?: 'processing' | 'discard' | 'reveal';
+}) {
   const [inspectOpen, setInspectOpen] = useState(false);
   const text = useDisplayText();
-  const description = activity === 'discard' ? 'Vừa bỏ' : activity === 'reveal' ? 'Đang cho xem' : 'Đang xử lý';
+  const rawText = useRawDisplayText();
+  const statusLabel = activity === 'discard' ? 'Vừa bỏ' : activity === 'reveal' ? 'Đang cho xem' : 'Đang xử lý';
+
   // Native PokerCard.qml uses its card back whenever CardModel.known is false.
   // Avoid even computing a translated title for a concealed table card.
   if (card.known === false) {
-    return <div className="native-resolving-card native-resolving-hidden" aria-label={`${description}: bài úp`}>
-      <span className="native-resolving-hidden-label">Bài úp</span>
-    </div>;
+    return (
+      <div className="native-resolving-card native-resolving-hidden" aria-label={`${statusLabel}: bài úp`}>
+        <span className="native-resolving-hidden-label">Bài úp</span>
+      </div>
+    );
   }
-  const suitInfo = getSuitInfo(card.suit);
-  const rank = formatRank(card.number);
-  const category = getCardCategory(card.name);
-  const { displayName, description: cardDescription } = resolveCardText(card, text);
 
-  const virtualName = card.virtName && card.virtName !== card.name ? text(card.virtName) : '';
+  const suitInfo = getSuitInfo(card.suit, card.color);
+  const rank = formatRank(card.number);
+  const category = getCardCategory(card);
+  const { displayName, description: cardDescription, richDescription } = resolveCardText(card, text, rawText);
+
+  const virtualName = card.virtName && card.virtName !== card.name
+    ? (translatedValue(card.virtName, text) || lookupViEntry(card.virtName) || card.virtName)
+    : '';
   const footnote = card.footnote ? text(card.footnote) : '';
-  const label = `${description}: ${displayName} · ${suitInfo.name} ${rank}${virtualName ? ` · Dùng như ${virtualName}` : ''}${footnote ? ` · ${footnote}` : ''}`;
+  const label = `${statusLabel}: ${displayName} · ${suitInfo.name} ${rank}${virtualName ? ` · Dùng như ${virtualName}` : ''}${footnote ? ` · ${footnote}` : ''}`;
+
   return (
     <>
-    <button type="button" className="native-resolving-card" aria-label={`Xem chi tiết ${label}`} title={label}
-      onClick={() => setInspectOpen(true)}>
-      <div className="native-resolving-topline">
-        <div className="card-head">
-          <span className={`card-suit-ink ${suitInfo.colorClass}`}>
-            <span className="native-resolving-rank">{rank}</span>
-            <span className="native-resolving-suit">{suitInfo.symbol}</span>
-          </span>
-          <span className="card-cat-badge">{category.label || 'Bài'}</span>
+      <button
+        type="button"
+        className="native-resolving-card"
+        aria-label={`Xem chi tiết ${label}`}
+        title={label}
+        onClick={() => setInspectOpen(true)}
+      >
+        <div className="native-resolving-topline">
+          <div className="card-head">
+            <span className={`card-suit-ink ${suitInfo.colorClass}`}>
+              <span className="native-resolving-rank">{rank}</span>
+              <span className="native-resolving-suit">{suitInfo.symbol}</span>
+            </span>
+            <span className="card-cat-badge">{category.label || 'Bài'}</span>
+          </div>
+          <div className="card-foot">{displayName}</div>
         </div>
-        <div className="card-foot">{displayName}</div>
-      </div>
-      <div className="card-thumb">
-        <CardArt card={card} alt={displayName} />
-      </div>
-      {virtualName && <span className="native-resolving-virtual-name">{virtualName}</span>}
-      {footnote && <div className="native-resolving-footnote">{footnote}</div>}
-    </button>
-    {inspectOpen && createPortal(<CardDetailSheet isOpen onClose={() => setInspectOpen(false)}
-      displayName={displayName} category={category} suitInfo={suitInfo} rank={rank}
-      description={cardDescription} card={card} details={[
-        { label: 'Trạng thái', value: description },
-        ...(virtualName ? [{ label: 'Dùng như', value: virtualName }] : []),
-        ...(footnote ? [{ label: 'Chú thích FreeKill', value: footnote }] : []),
-      ]} />, document.body)}
+        <div className="card-thumb">
+          <CardArt card={card} alt={displayName} fallbackTitle={displayName} />
+        </div>
+        {card.marks && card.marks.length > 0 && (
+          <div className="sg-card-marks native-resolving-marks" aria-hidden="true">
+            {card.marks.map((mark) => (
+              <span key={mark.origName} className="sg-card-mark-pill">
+                {formatCardMarkLabel(mark, text)}
+              </span>
+            ))}
+          </div>
+        )}
+        {virtualName && <span className="native-resolving-virtual-name">{virtualName}</span>}
+        {footnote && <div className="native-resolving-footnote">{footnote}</div>}
+      </button>
+      {inspectOpen && typeof document !== 'undefined' && createPortal(
+        <CardDetailSheet
+          isOpen
+          onClose={() => setInspectOpen(false)}
+          displayName={displayName}
+          category={category}
+          suitInfo={suitInfo}
+          rank={rank}
+          description={cardDescription}
+          richDescription={richDescription}
+          card={card}
+          details={buildCardNativeDetails(card, category, text, [
+            { label: 'Trạng thái', value: statusLabel },
+            ...(footnote ? [{ label: 'Chú thích FreeKill', value: footnote }] : []),
+          ])}
+        />,
+        document.body,
+      )}
     </>
   );
 }
@@ -1075,55 +1729,78 @@ export function PublicPileCardPreview({
 }) {
   const [inspectOpen, setInspectOpen] = useState(false);
   const text = useDisplayText();
+  const rawText = useRawDisplayText();
+
   if (card.known === false) {
-    return <div className="native-pile-card-preview native-pile-card-hidden"
-      aria-label={`${label}: bài úp`} title={`${label}: bài úp`} />;
+    return (
+      <div
+        className="native-pile-card-preview native-pile-card-hidden"
+        aria-label={`${label}: bài úp`}
+        title={`${label}: bài úp`}
+      />
+    );
   }
-  const suitInfo = getSuitInfo(card.suit);
+
+  const suitInfo = getSuitInfo(card.suit, card.color);
   const rank = formatRank(card.number);
-  const { displayName, description } = resolveCardText(card, text);
-  const category = getCardCategory(card.name);
-  const virtualName = card.virtName && card.virtName !== card.name ? text(card.virtName) : '';
+  const { displayName, description, richDescription } = resolveCardText(card, text, rawText);
+  const category = getCardCategory(card);
   const footnote = card.footnote ? text(card.footnote) : '';
   const cardLabel = `${label}: ${displayName} · ${suitInfo.name} ${rank}`;
 
   return (
     <>
-    <button type="button" className="native-pile-card-preview" aria-label={`Xem chi tiết ${cardLabel}`} title={cardLabel}
-      onClick={() => setInspectOpen(true)}>
-      <CardArt card={card} />
-      <span className={`native-pile-card-rank card-suit-ink ${suitInfo.colorClass}`} aria-hidden="true">
-        {suitInfo.symbol} {rank}
-      </span>
-      <span className="native-pile-card-name" aria-hidden="true">{displayName}</span>
-    </button>
-    {inspectOpen && createPortal(<CardDetailSheet isOpen onClose={() => setInspectOpen(false)}
-      displayName={displayName} category={category} suitInfo={suitInfo} rank={rank}
-      description={description} card={card} details={[
-        { label: 'Vị trí', value: label },
-        ...(virtualName ? [{ label: 'Dùng như', value: virtualName }] : []),
-        ...(footnote ? [{ label: 'Chú thích FreeKill', value: footnote }] : []),
-      ]} />, document.body)}
+      <button
+        type="button"
+        className="native-pile-card-preview"
+        aria-label={`Xem chi tiết ${cardLabel}`}
+        title={cardLabel}
+        onClick={() => setInspectOpen(true)}
+      >
+        <CardArt card={card} fallbackTitle={displayName} />
+        <span className={`native-pile-card-rank card-suit-ink ${suitInfo.colorClass}`} aria-hidden="true">
+          {suitInfo.symbol} {rank}
+        </span>
+        <span className="native-pile-card-name" aria-hidden="true">{displayName}</span>
+      </button>
+      {inspectOpen && typeof document !== 'undefined' && createPortal(
+        <CardDetailSheet
+          isOpen
+          onClose={() => setInspectOpen(false)}
+          displayName={displayName}
+          category={category}
+          suitInfo={suitInfo}
+          rank={rank}
+          description={description}
+          richDescription={richDescription}
+          card={card}
+          details={buildCardNativeDetails(card, category, text, [
+            { label: 'Vị trí', value: label },
+            ...(footnote ? [{ label: 'Chú thích FreeKill', value: footnote }] : []),
+          ])}
+        />,
+        document.body,
+      )}
     </>
   );
 }
 
-/** Idle Hand Card for Bottom Dashboard (renders cards outside active turns) */
+/** Idle Hand Card for Bottom Dashboard (renders cards outside active turns with identical upstream layers) */
 export function IdleHandCard({
   card,
   index = 0,
   totalCards = 1,
 }: {
-  card: { name: string; suit: number; number: number; extension?: string; picName?: string };
+  card: CardData & { name: string; suit: number; number: number };
   index?: number;
   totalCards?: number;
 }) {
   const text = useDisplayText();
-  const suitInfo = getSuitInfo(card.suit);
+  const rawText = useRawDisplayText();
+  const suitInfo = getSuitInfo(card.suit, card.color);
   const rank = formatRank(card.number);
-  const categoryFromName = getCardCategory(card.name);
-  const category = categoryFromName.typeKey === 'unknown' ? getCardCategory((card as any).trueName) : categoryFromName;
-  const { displayName, description } = resolveCardText(card, text);
+  const category = getCardCategory(card);
+  const { displayName, description, richDescription } = resolveCardText(card, text, rawText);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [rect, setRect] = useState<DOMRect | null>(null);
@@ -1131,7 +1808,8 @@ export function IdleHandCard({
   const reactId = useId().replace(/:/g, '');
   const tooltipId = `card-tip-idle-${reactId}`;
   const metadataId = `card-meta-idle-${reactId}`;
-  const cardMetadata = [suitInfo.name, rank, category.label].filter(Boolean).join(' · ');
+  const markLabels = card.marks?.map((m) => formatCardMarkLabel(m, text)) ?? [];
+  const cardMetadata = [suitInfo.name, rank, category.fullLabel || category.label, ...markLabels].filter(Boolean).join(' · ');
   const showTooltip = hovered || focused;
   const [inspectOpen, setInspectOpen] = useState(false);
 
@@ -1144,7 +1822,7 @@ export function IdleHandCard({
     '--card-overlap-desktop': `${overlapDesktop}px`,
     '--card-overlap-mobile': `${overlapMobile}px`,
     '--card-overlap-landscape': `${overlapLandscape}px`,
-    opacity: 0.95,
+    opacity: 0.96,
     cursor: 'pointer',
   } as CSSProperties;
 
@@ -1171,8 +1849,12 @@ export function IdleHandCard({
         style={cardStyle}
         aria-label={`${displayName} · ${suitInfo.name} ${rank}`}
         aria-describedby={showTooltip ? tooltipId : metadataId}
-        title="Chạm để xem chi tiết lá bài"
+        title="Chạm hoặc nhấp chuột phải để xem chi tiết lá bài"
         onClick={inspect}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          inspect();
+        }}
         onKeyDown={handleKeyDown}
         onMouseEnter={() => { updateRect(); setHovered(true); }}
         onMouseLeave={() => setHovered(false)}
@@ -1182,6 +1864,7 @@ export function IdleHandCard({
         <span id={metadataId} className="sg-visually-hidden">
           {cardMetadata ? `${cardMetadata}. ` : ''}{description}
         </span>
+
         {/* Layer 1: Top-Left Suit & Rank */}
         <div className={`sg-card-top-left card-suit-ink ${suitInfo.colorClass}`} aria-hidden="true">
           <span className="sg-card-rank">{rank || ' '}</span>
@@ -1190,20 +1873,17 @@ export function IdleHandCard({
           </span>
         </div>
 
-        {/* Layer 2: Top-Right Category Badge */}
-        {category.badge && (
-          <span className="sg-card-type-badge" aria-hidden="true">
-            {category.badge}
-          </span>
-        )}
+        {/* Layer 2: Central Illustration (Native Asset or Authentic Parchment Fallback) */}
+        <CardArt card={card} fallbackTitle={displayName} />
 
-        {/* Layer 3: Central Illustration (Native Asset or Neutral Frame) */}
-        <CardArt card={card} />
+        {/* Layer 3: Upstream CardItem.qml Overlays */}
+        <CardFaceOverlays card={card} text={text} />
 
         {/* Layer 4: Card Name Banner */}
         <div className="sg-card-banner">
           <span className="sg-card-name">{displayName}</span>
         </div>
+
         {showTooltip && (
           typeof document !== 'undefined' ? createPortal(
             <div
@@ -1213,14 +1893,21 @@ export function IdleHandCard({
               style={cardTooltipStyle(rect)}
             >
               <strong className="sg-tip-title">
-                {displayName}{rank ? <> (<CardSuitMark suit={card.suit} number={card.number} />)</> : null}
+                {displayName}
+                {rank ? <> (<CardSuitMark suit={card.suit} number={card.number} color={card.color} />)</> : null}
               </strong>
-              {category.label && (
-                <span className="sg-tip-category">[{category.label}]</span>
+              {(category.fullLabel || category.label) && (
+                <span className="sg-tip-category">
+                  [{category.fullLabel || category.label}
+                  {category.subtype === 'weapon' && typeof category.range === 'number'
+                    ? ` · ${category.range > 0 ? `Tầm ${category.range}` : 'Tầm X'}`
+                    : ''}
+                  {markLabels.length ? ` · ${markLabels.join(', ')}` : ''}]
+                </span>
               )}
               <span className="sg-tip-desc">{description}</span>
             </div>,
-            document.body
+            document.body,
           ) : (
             <span id={tooltipId} className="sg-card-popover-tooltip" role="tooltip">
               <strong className="sg-tip-title">{displayName}</strong>
@@ -1229,16 +1916,21 @@ export function IdleHandCard({
           )
         )}
       </div>
-      <CardDetailSheet
-        isOpen={inspectOpen}
-        onClose={() => setInspectOpen(false)}
-        displayName={displayName}
-        category={category}
-        suitInfo={suitInfo}
-        rank={rank}
-        description={description}
-        card={card}
-      />
+      {inspectOpen && typeof document !== 'undefined' && createPortal(
+        <CardDetailSheet
+          isOpen
+          onClose={() => setInspectOpen(false)}
+          displayName={displayName}
+          category={category}
+          suitInfo={suitInfo}
+          rank={rank}
+          description={description}
+          richDescription={richDescription}
+          card={card}
+          details={buildCardNativeDetails(card, category, text)}
+        />,
+        document.body,
+      )}
     </>
   );
 }

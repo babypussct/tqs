@@ -1,7 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BASELINE_NAMES, CardArt, formatRank, getSuitInfo, resolveCardText } from './HandCardItem';
-import { plainText, useDisplayText } from './engine/displayText';
+import {
+  buildCardNativeDetails,
+  CardArt,
+  CardDetailSheet,
+  formatRank,
+  getCardCategory,
+  getSuitInfo,
+  resolveCardText,
+  RichCardDescription,
+} from './HandCardItem';
+import { plainText, useDisplayText, useRawDisplayText } from './engine/displayText';
 import type { GameplayItem } from './store/gameplayState';
 import { isBoardFocusActive, type BoardEquipment, type BoardFocusState, type BoardMark, type BoardPlayer } from './store/boardState';
 import { generalArtCandidates } from './generalArt';
@@ -59,7 +68,7 @@ function cardSlot(card: BoardEquipment): EquipmentSlotKey | null {
 }
 
 function suitInfo(card: BoardEquipment) {
-  const suit = getSuitInfo(card.suit);
+  const suit = getSuitInfo(card.suit, card.color);
   const rank = formatRank(card.number);
   return { text: `${suit.symbol}${rank}`, colorClass: suit.colorClass };
 }
@@ -168,22 +177,19 @@ function HandCardBadge({
 
 function resolveEquipName(card: BoardEquipment | undefined, fallback: string, text: (v: string) => string): string {
   if (!card) return fallback;
-  const t = text(card.name);
-  if (t && t !== card.name) return t;
-  const base = card.name.replace(/^.*__/, '');
-  return BASELINE_NAMES[base] ?? BASELINE_NAMES[card.name] ?? t;
+  return resolveCardText(card, text).displayName;
 }
 
+const EXACT_EQUIP_ICONS = new Set([
+  'ex_crossbow', 'real__crossbow', 'ex_eight_diagram', 'ex_nioh_shield',
+  'ex_silver_lion', 'ex_vine', 'js__peace_spell',
+  'mobile__dragon_phoenix', 'mobile__luminous_pearl', 'm_liuyi__liulongcanjia',
+  'role__wooden_ox',
+]);
+
 const EQUIP_ICON_ALIASES: Record<string, string> = {
-  ex_crossbow: 'crossbow',
-  real__crossbow: 'crossbow',
   sa__halberd: 'halberd',
   sa__blade: 'blade',
-  guding_blade: 'guding_blade',
-  ex_eight_diagram: 'eight_diagram',
-  ex_nioh_shield: 'nioh_shield',
-  ex_silver_lion: 'silver_lion',
-  ex_vine: 'vine',
   sa__breastplate: 'breastplate',
   wooden_ox: 'role__wooden_ox',
   six_swords: 'double_swords',
@@ -195,7 +201,14 @@ const EQUIP_ICON_ALIASES: Record<string, string> = {
   // explicit so live gameplay never emits a 404 for those cards.
   jingfan: 'unknown',
   liulongcanjia: 'unknown',
-  m_liuyi__liulongcanjia: 'm_liuyi__liulongcanjia',
+  blood_seal: 'unknown',
+  yan_blood_armor: 'unknown',
+  siming_brush: 'unknown',
+  nemesis_slayer: 'unknown',
+  zhenchaoyazi: 'unknown',
+  chushibiao: 'unknown',
+  dragon_nunchaku: 'unknown',
+  bawang_blade: 'unknown',
 };
 
 export function getNativeEquipIconUrl(slot: string, card?: BoardEquipment): string | null {
@@ -204,7 +217,9 @@ export function getNativeEquipIconUrl(slot: string, card?: BoardEquipment): stri
   if (slot === 'defensive_ride' || slot === 'offensive_ride' || card.subtype === 'defensive_ride' || card.subtype === 'offensive_ride') {
     return '/photo-assets/equipIcon/horse.png';
   }
-
+  if (EXACT_EQUIP_ICONS.has(card.name)) {
+    return `/photo-assets/equipIcon/${card.name}.png`;
+  }
   const rawName = card.name.replace(/^(sa__|ex__|ty__|mobile__|m_liuyi__)/, '');
   const alias = EQUIP_ICON_ALIASES[card.name] || EQUIP_ICON_ALIASES[rawName] || rawName || card.name;
   return `/photo-assets/equipIcon/${alias}.png`;
@@ -229,55 +244,97 @@ function equipNameClass(name: string): string {
 }
 
 function EquipRow({
-  slot, typeLabel, card, text, sealed = false,
+  slot, typeLabel, card, text, sealed = false, onInspect,
 }: {
   slot: EquipmentSlotKey;
   typeLabel: string;
   card?: BoardEquipment;
   text: (value: string) => string;
   sealed?: boolean;
+  onInspect?: (card: BoardEquipment) => void;
 }) {
   const info = card ? suitInfo(card) : null;
+  const cat = card ? getCardCategory(card) : null;
   const name = resolveEquipName(card, typeLabel, text);
   const suitText = info ? info.text : '';
+  const weaponRange = slot === 'weapon' && card
+    ? (typeof card.range === 'number' ? card.range : cat?.range)
+    : undefined;
+  const isDynamicRange = card?.name === 'scaly_wings' || card?.trueName === 'scaly_wings';
+  const rangeText = weaponRange !== undefined
+    ? (isDynamicRange ? (weaponRange > 0 ? String(weaponRange) : 'X') : String(weaponRange))
+    : '';
   const detail = sealed
     ? `${typeLabel} đã khóa`
-    : card ? `${name} · ${suitText}${card.range != null ? ` · Tầm ${card.range}` : ''}` : `${typeLabel} trống`;
+    : card
+      ? `${name} · ${suitText}${rangeText ? ` · Tầm ${rangeText}` : ''} (nhấp để xem chi tiết)`
+      : `${typeLabel} trống`;
   const nameClass = equipNameClass(card ? name : typeLabel);
+  const inspectable = Boolean(card && !sealed && onInspect);
 
-  return <div className={`native-equip-row ${card ? 'equipped' : 'empty'}${sealed ? ' is-sealed' : ''}`} title={detail} aria-label={detail}>
+  return <div
+    className={`native-equip-row ${card ? 'equipped' : 'empty'}${sealed ? ' is-sealed' : ''}${inspectable ? ' is-inspectable' : ''}`}
+    title={detail}
+    aria-label={detail}
+    onClick={inspectable ? (e) => { e.stopPropagation(); onInspect!(card!); } : undefined}
+    onContextMenu={inspectable ? (e) => { e.preventDefault(); e.stopPropagation(); onInspect!(card!); } : undefined}
+  >
     <span className="native-eq-icon" aria-hidden="true"><EquipSlotVisual slot={slot} card={card} /></span>
+    {rangeText && !sealed && <span className="native-eq-range" aria-hidden="true">{rangeText}</span>}
     <span className={`native-eq-name ${nameClass}`}>{sealed ? 'Đã khóa' : card ? name : typeLabel}</span>
     {card && !sealed && <span className={`native-eq-suit card-suit-ink ${info?.colorClass}`}>{suitText}</span>}
   </div>;
 }
 
 function EquipRidesSplit({
-  defCard, offCard, text, defSealed = false, offSealed = false,
+  defCard, offCard, text, defSealed = false, offSealed = false, onInspect,
 }: {
   defCard?: BoardEquipment;
   offCard?: BoardEquipment;
   text: (value: string) => string;
   defSealed?: boolean;
   offSealed?: boolean;
+  onInspect?: (card: BoardEquipment) => void;
 }) {
   const defInfo = defCard ? suitInfo(defCard) : null;
   const offInfo = offCard ? suitInfo(offCard) : null;
+  const defCat = defCard ? getCardCategory(defCard) : null;
+  const offCat = offCard ? getCardCategory(offCard) : null;
+  const defMod = defCard ? (defCard.uiName || defCat?.uiName || '+1') : '+1';
+  const offMod = offCard ? (offCard.uiName || offCat?.uiName || '-1') : '-1';
   const defName = resolveEquipName(defCard, '+1', text);
   const offName = resolveEquipName(offCard, '-1', text);
-  const defDetail = defSealed ? '+1 Mã đã khóa' : defCard ? `${defName} · ${defInfo?.text}` : '+1 Mã trống';
-  const offDetail = offSealed ? '-1 Mã đã khóa' : offCard ? `${offName} · ${offInfo?.text}` : '-1 Mã trống';
+  const defDetail = defSealed ? '+1 Mã đã khóa' : defCard ? `${defName} (${defMod}) · ${defInfo?.text}` : '+1 Mã trống';
+  const offDetail = offSealed ? '-1 Mã đã khóa' : offCard ? `${offName} (${offMod}) · ${offInfo?.text}` : '-1 Mã trống';
   const defNameClass = equipNameClass(defCard ? defName : '+1');
   const offNameClass = equipNameClass(offCard ? offName : '-1');
+  const defInspect = Boolean(defCard && !defSealed && onInspect);
+  const offInspect = Boolean(offCard && !offSealed && onInspect);
+  const showDefSpecialMod = Boolean(defCard && !defSealed && defMod !== '+1');
+  const showOffSpecialMod = Boolean(offCard && !offSealed && offMod !== '-1');
 
   return <div className="native-equip-rides-split">
-    <div className={`native-equip-half ${defCard ? 'equipped' : 'empty'}${defSealed ? ' is-sealed' : ''}`} title={defDetail} aria-label={defDetail}>
+    <div
+      className={`native-equip-half ${defCard ? 'equipped' : 'empty'}${defSealed ? ' is-sealed' : ''}${defInspect ? ' is-inspectable' : ''}`}
+      title={defDetail}
+      aria-label={defDetail}
+      onClick={defInspect ? (e) => { e.stopPropagation(); onInspect!(defCard!); } : undefined}
+      onContextMenu={defInspect ? (e) => { e.preventDefault(); e.stopPropagation(); onInspect!(defCard!); } : undefined}
+    >
       <span className="native-eq-icon" aria-hidden="true"><EquipSlotVisual slot="defensive_ride" card={defCard} /></span>
+      {showDefSpecialMod && <span className="native-eq-mod" aria-hidden="true">{defMod}</span>}
       <span className={`native-eq-name ${defNameClass}`}>{defSealed ? 'Khóa' : defCard ? defName : '+1'}</span>
       {defCard && !defSealed && <span className={`native-eq-suit card-suit-ink ${defInfo?.colorClass}`}>{defInfo?.text}</span>}
     </div>
-    <div className={`native-equip-half ${offCard ? 'equipped' : 'empty'}${offSealed ? ' is-sealed' : ''}`} title={offDetail} aria-label={offDetail}>
+    <div
+      className={`native-equip-half ${offCard ? 'equipped' : 'empty'}${offSealed ? ' is-sealed' : ''}${offInspect ? ' is-inspectable' : ''}`}
+      title={offDetail}
+      aria-label={offDetail}
+      onClick={offInspect ? (e) => { e.stopPropagation(); onInspect!(offCard!); } : undefined}
+      onContextMenu={offInspect ? (e) => { e.preventDefault(); e.stopPropagation(); onInspect!(offCard!); } : undefined}
+    >
       <span className="native-eq-icon" aria-hidden="true"><EquipSlotVisual slot="offensive_ride" card={offCard} /></span>
+      {showOffSpecialMod && <span className="native-eq-mod" aria-hidden="true">{offMod}</span>}
       <span className={`native-eq-name ${offNameClass}`}>{offSealed ? 'Khóa' : offCard ? offName : '-1'}</span>
       {offCard && !offSealed && <span className={`native-eq-suit card-suit-ink ${offInfo?.colorClass}`}>{offInfo?.text}</span>}
     </div>
@@ -285,7 +342,7 @@ function EquipRidesSplit({
 }
 
 function EquipmentPlate({
-  slotCards, text, count, self, compact, sealedSlots = [],
+  slotCards, text, count, self, compact, sealedSlots = [], onInspect,
 }: {
   slotCards: Map<EquipmentSlotKey, BoardEquipment>;
   text: (value: string) => string;
@@ -293,10 +350,11 @@ function EquipmentPlate({
   self: boolean;
   compact: boolean;
   sealedSlots?: string[];
+  onInspect?: (card: BoardEquipment) => void;
 }) {
   const label = self ? 'Trang bị của bạn' : 'Trang bị công khai';
   const equippedNames = [...slotCards.values()]
-    .map((card) => text(card.name) || card.name)
+    .map((card) => resolveEquipName(card, card.name, text))
     .filter(Boolean)
     .join(', ');
   // Keep the existing public-panel contract: an opponent's empty equipment
@@ -309,42 +367,54 @@ function EquipmentPlate({
   return <div className={`sg-equip-plate native-equip-plate${compact ? ' native-equip-plate-compact' : ''}`}
     aria-label={ariaLabel} aria-description={`${label}: ${equipmentSummary}`} title={`${label}: ${equipmentSummary}`}
     data-equipped-count={slotCards.size} data-equipment-summary={equipmentSummary}>
-    <EquipRow slot="treasure" typeLabel="Bảo vật" card={slotCards.get('treasure')} text={text} sealed={sealedSlots.includes('TreasureSlot')} />
-    <EquipRow slot="weapon" typeLabel="Vũ khí" card={slotCards.get('weapon')} text={text} sealed={sealedSlots.includes('WeaponSlot')} />
-    <EquipRow slot="armor" typeLabel="Phòng cụ" card={slotCards.get('armor')} text={text} sealed={sealedSlots.includes('ArmorSlot')} />
+    <EquipRow slot="treasure" typeLabel="Bảo vật" card={slotCards.get('treasure')} text={text} sealed={sealedSlots.includes('TreasureSlot')} onInspect={onInspect} />
+    <EquipRow slot="weapon" typeLabel="Vũ khí" card={slotCards.get('weapon')} text={text} sealed={sealedSlots.includes('WeaponSlot')} onInspect={onInspect} />
+    <EquipRow slot="armor" typeLabel="Phòng cụ" card={slotCards.get('armor')} text={text} sealed={sealedSlots.includes('ArmorSlot')} onInspect={onInspect} />
     <EquipRidesSplit defCard={slotCards.get('defensive_ride')} offCard={slotCards.get('offensive_ride')} text={text}
-      defSealed={sealedSlots.includes('DefensiveRideSlot')} offSealed={sealedSlots.includes('OffensiveRideSlot')} />
+      defSealed={sealedSlots.includes('DefensiveRideSlot')} offSealed={sealedSlots.includes('OffensiveRideSlot')} onInspect={onInspect} />
   </div>;
 }
 
 function DelayedTricksOverlay({
-  delayedTricks, text,
+  delayedTricks, text, onInspect,
 }: {
   delayedTricks?: BoardEquipment[];
   text: (value: string) => string;
+  onInspect?: (card: BoardEquipment) => void;
 }) {
   if (!delayedTricks || delayedTricks.length === 0) return null;
   return <div className="native-delayed-trick-group sg-delayed-trick-group" aria-label="Vùng phán xét">
     {delayedTricks.map((card, idx) => {
-      const lower = card.name.toLowerCase();
+      const effectiveName = (card.virtName || card.name).toLowerCase();
+      const displayTitle = resolveCardText(card, text).displayName;
       let badgeClass = 'trick-indulgence';
       let glyph = 'Lạc';
-      if (lower.includes('supply') || lower.includes('bingliang') || lower.includes('binh')) {
+      if (effectiveName.includes('supply') || effectiveName.includes('bingliang') || effectiveName.includes('binh')) {
         badgeClass = 'trick-supply';
         glyph = 'Binh';
-      } else if (lower.includes('lightning') || lower.includes('shandian') || lower.includes('sấm')) {
+      } else if (effectiveName.includes('lightning') || effectiveName.includes('shandian') || effectiveName.includes('sấm')) {
         badgeClass = 'trick-lightning';
         glyph = 'Sấm';
-      } else if (lower.includes('indulgence') || lower.includes('lebusishu') || lower.includes('lạc')) {
+      } else if (effectiveName.includes('indulgence') || effectiveName.includes('lebusishu') || effectiveName.includes('lạc')) {
         badgeClass = 'trick-indulgence';
         glyph = 'Lạc';
       } else {
-        glyph = text(card.name).charAt(0);
+        glyph = displayTitle.charAt(0);
       }
-      return <span key={idx} className={`native-trick-badge sg-trick-badge ${badgeClass}`}
-        title={`${text(card.name)} · ${suitInfo(card).text}`}>
+      const suit = suitInfo(card);
+      const virtDisplay = card.virtName && card.virtName !== card.name ? text(card.virtName) : '';
+      const tip = `${virtDisplay || displayTitle} · ${suit.text}${virtDisplay ? ` (từ ${displayTitle})` : ''} (nhấp để xem chi tiết)`;
+      return <button
+        key={idx}
+        type="button"
+        className={`native-trick-badge sg-trick-badge ${badgeClass}`}
+        title={tip}
+        aria-label={tip}
+        onClick={(e) => { e.stopPropagation(); onInspect?.(card); }}
+        onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); onInspect?.(card); }}
+      >
         {glyph}
-      </span>;
+      </button>;
     })}
   </div>;
 }
@@ -387,21 +457,31 @@ function MarkLabel({ name, value, text }: { name: string; value: BoardMark; text
   return <>{text(name)}: <MarkValue value={count} text={text} /></>;
 }
 
-function StatusCard({ card, text, showRank }: { card: BoardEquipment; text: (key: string) => string; showRank: boolean }) {
-  const { displayName, description } = resolveCardText(card, text);
-  const suit = getSuitInfo(card.suit);
+function StatusCard({ card, text, rawText, showRank }: {
+  card: BoardEquipment;
+  text: (key: string) => string;
+  rawText: (key: string) => string;
+  showRank: boolean;
+}) {
+  const { displayName, richDescription } = resolveCardText(card, text, rawText);
+  const suit = getSuitInfo(card.suit, card.color);
   const rank = formatRank(card.number);
   return <details className="sg-player-pile-card">
     <summary aria-label={showRank ? `${displayName} · ${suit.name} ${rank}` : displayName}>
-      <span className="sg-player-pile-art"><CardArt card={card} /></span>
+      <span className="sg-player-pile-art"><CardArt card={card} fallbackTitle={displayName} /></span>
       {showRank && <span className={`sg-player-pile-rank ${suit.colorClass}`}>{suit.symbol} {rank}</span>}
       <strong>{displayName}</strong>
     </summary>
-    <p>{description}</p>
+    <div className="sg-rich-desc"><RichCardDescription source={richDescription} /></div>
   </details>;
 }
 
-function StatusMark({ name, value, text }: { name: string; value: BoardMark; text: (key: string) => string }) {
+function StatusMark({ name, value, text, rawText }: {
+  name: string;
+  value: BoardMark;
+  text: (key: string) => string;
+  rawText: (key: string) => string;
+}) {
   const descriptionKey = `:${name}`;
   const description = name.startsWith('@!!') ? text(descriptionKey) : descriptionKey;
   return <div className="sg-player-status-mark">
@@ -413,13 +493,13 @@ function StatusMark({ name, value, text }: { name: string; value: BoardMark; tex
       </span>)}
     </div>}
     {Array.isArray(value) && name.startsWith('@$') && <div className="sg-player-pile-cards">
-      {value.map((card, index) => <StatusCard key={index} card={{ name: card, suit: 0, number: 0 }} text={text} showRank={false} />)}
+      {value.map((card, index) => <StatusCard key={index} card={{ name: card, suit: 0, number: 0 }} text={text} rawText={rawText} showRank={false} />)}
     </div>}
   </div>;
 }
 
-function PlayerStatus({ game, playerName, text }: {
-  game: BoardPlayer | undefined; playerName: string; text: (key: string) => string;
+function PlayerStatus({ game, playerName, text, rawText }: {
+  game: BoardPlayer | undefined; playerName: string; text: (key: string) => string; rawText: (key: string) => string;
 }) {
   const [open, setOpen] = useState(false);
   const [pileName, setPileName] = useState<string | null>(null);
@@ -470,11 +550,11 @@ function PlayerStatus({ game, playerName, text }: {
         </div>
         {selectedPile ? <div className="sg-skill-info-content">
           <div className="sg-player-pile-cards" key={selectedPile.name}>
-            {selectedPile.cards.map((card, index) => <StatusCard key={index} card={card} text={text} showRank />)}
+            {selectedPile.cards.map((card, index) => <StatusCard key={index} card={card} text={text} rawText={rawText} showRank />)}
           </div>
         </div> : <div className="sg-skill-info-content">
           {marks.length > 0 && <div className="sg-skill-info-group"><h3>Dấu hiệu</h3>
-            {marks.map(([name, value]) => <StatusMark key={name} name={name} value={value} text={text} />)}
+            {marks.map(([name, value]) => <StatusMark key={name} name={name} value={value} text={text} rawText={rawText} />)}
           </div>}
           {piles.map((pile) => <div className="sg-skill-info-group" key={pile.name}><h3>{text(pile.name)} ({pile.count})</h3>
             {pile.cards.length > 0 && <button type="button" className="button secondary"
@@ -490,6 +570,8 @@ export default function PlayerPhotoPanel({
   player, game, self, seat, active, target, busy, onTarget, compact = false, style, isShaking = false, avatarReaction, damagePop, equipmentPortalTarget, getGeneralSkills, focusState, skillCallout, choiceGroup, previewTarget,
 }: PlayerPhotoPanelProps) {
   const text = useDisplayText();
+  const rawText = useRawDisplayText();
+  const [inspectedCard, setInspectedCard] = useState<{ card: BoardEquipment; location: string } | null>(null);
   const isMainRevealed = !!game?.general && game.general !== 'anjiang';
   const isDeputyRevealed = !!game?.deputyGeneral && game.deputyGeneral !== 'anjiang';
   const main = (isMainRevealed ? game.general : (self ? (game?.selfGeneral || (game?.general && game?.general !== 'anjiang' ? game?.general : null)) : null)) ?? null;
@@ -582,7 +664,11 @@ export default function PlayerPhotoPanel({
           {boardName}
         </strong>
       </div>
-      <DelayedTricksOverlay delayedTricks={game?.delayedTricks} text={text} />
+      <DelayedTricksOverlay
+        delayedTricks={game?.delayedTricks}
+        text={text}
+        onInspect={(card) => setInspectedCard({ card, location: `Vùng phán xét của ${playerName}` })}
+      />
     </div>
 
     {/* 2. FULL-BLEED DUAL GENERAL PORTRAIT FRAME */}
@@ -621,11 +707,30 @@ export default function PlayerPhotoPanel({
 
     {/* 5. AUTHENTIC 4-ROW / 5-SLOT EQUIPMENT PLATE */}
     {equipmentPortalTarget
-      ? createPortal(<EquipmentPlate slotCards={slotCards} text={text} count={game?.equipment.length ?? 0} self={self} compact={compact} sealedSlots={game?.sealedSlots} />, equipmentPortalTarget)
-      : <EquipmentPlate slotCards={slotCards} text={text} count={game?.equipment.length ?? 0} self={self} compact={compact} sealedSlots={game?.sealedSlots} />}
+      ? createPortal(
+        <EquipmentPlate
+          slotCards={slotCards}
+          text={text}
+          count={game?.equipment.length ?? 0}
+          self={self}
+          compact={compact}
+          sealedSlots={game?.sealedSlots}
+          onInspect={(card) => setInspectedCard({ card, location: self ? 'Trang bị của bạn' : `Trang bị của ${playerName}` })}
+        />,
+        equipmentPortalTarget,
+      )
+      : <EquipmentPlate
+          slotCards={slotCards}
+          text={text}
+          count={game?.equipment.length ?? 0}
+          self={self}
+          compact={compact}
+          sealedSlots={game?.sealedSlots}
+          onInspect={(card) => setInspectedCard({ card, location: self ? 'Trang bị của bạn' : `Trang bị của ${playerName}` })}
+        />}
 
     {/* 6. MARKS AND DOM COMPATIBILITY HOOKS */}
-    <PlayerStatus game={game} playerName={playerName} text={text} />
+    <PlayerStatus game={game} playerName={playerName} text={text} rawText={rawText} />
     {game?.chained && <span className="board-mark sg-mark-chained sg-visually-hidden">Đang bị xích</span>}
     {game?.faceup === false && <span className="board-mark sg-mark-faceup sg-visually-hidden">Úp mặt</span>}
     <div className="sg-photo-faction-line sg-visually-hidden">
@@ -662,6 +767,38 @@ export default function PlayerPhotoPanel({
     {damagePop && (
       <span key={damagePop.id} className="sg-photo-damage-pop" aria-hidden="true">-{damagePop.amount}</span>
     )}
+
+    {inspectedCard && typeof document !== 'undefined' && (() => {
+      const cardForSheet = inspectedCard.card;
+      const effectiveLookup = cardForSheet.virtName && cardForSheet.virtName !== cardForSheet.name
+        ? { ...cardForSheet, name: cardForSheet.virtName, trueName: cardForSheet.trueName ?? cardForSheet.name }
+        : cardForSheet;
+      const cat = getCardCategory(effectiveLookup);
+      const suit = getSuitInfo(cardForSheet.suit, cardForSheet.color);
+      const rank = formatRank(cardForSheet.number);
+      const resolved = resolveCardText(effectiveLookup, text, rawText);
+      const origName = cardForSheet.virtName && cardForSheet.virtName !== cardForSheet.name
+        ? resolveCardText({ ...cardForSheet, virtName: undefined }, text, rawText).displayName
+        : '';
+      return createPortal(
+        <CardDetailSheet
+          isOpen
+          onClose={() => setInspectedCard(null)}
+          displayName={resolved.displayName}
+          category={cat}
+          suitInfo={suit}
+          rank={rank}
+          description={resolved.description}
+          richDescription={resolved.richDescription}
+          card={cardForSheet}
+          details={buildCardNativeDetails(cardForSheet, cat, text, [
+            { label: 'Vị trí', value: inspectedCard.location },
+            ...(origName ? [{ label: 'Lá bài gốc', value: origName }] : []),
+          ])}
+        />,
+        document.body,
+      );
+    })()}
 
   </article>;
 }

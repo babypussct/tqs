@@ -1,0 +1,4 @@
+path,operation,before_sha256,after_sha256,pin,blob,source
+packages/freekill-core/ltk/server/ai/hegemony_trigger.lua,replace,dfe5425f0948c182a17ad34921cf33c749ec5d53008b0d0811154675c04b6457,cb21c1adb8af27e4f037ba88b5bcfeb8f953f2f3b279e1d877d44715b4f80d52,,,M2a.2 reviewed Jieming owner
+packages/freekill-core/ltk/server/ai/tqsvn/registry.lua,replace,f975ba8cec6eb4a2ae9674a9c5b1b5386d1af310e6137b800b554b2e63dd1b25,fa828b2f7cf8f0be5a10ec9d9698a19a45b3b484cda05e99bc4e3295c716d49a,,,M2a.2 reviewed Jieming owner
+packages/freekill-core/ltk/server/ai/tqsvn/skills/hs__jieming.lua,add,,9ecde027378124173ff4397bf8a0c182d40a517d3091044a87b5781e6a60adb6,,,M2a.2 reviewed Jieming owner

@@ -361,6 +361,24 @@ rejects(function()
   })
 end, "unaudited numeric request field")
 
+local function distribution(quotas, skill)
+  return project(owner, "AskForUseActiveSkill", {
+    skill or "distribution_select_skill", "", false,
+    {cards = {301}, targets = {target.id}, max_num = 1,
+      residued_list = quotas, skillName = "ld__bushi"},
+  })
+end
+local targetKey = string.format("%d", target.id)
+local quotas = {[targetKey] = 9999}
+local projected = distribution(quotas).payload[4]
+assert(projected.residued_list ~= quotas and projected.residued_list[targetKey] == 9999)
+assert(type(projected.cards[1]) == "string" and projected.cards[1]:sub(1,2) == "h:")
+for _, bad in ipairs({{}, {[target.id] = 1}, {other = 1}, {[targetKey] = -1},
+    {[targetKey] = 0.5}, {[targetKey] = "1"}, {[targetKey] = 10000}}) do
+  rejects(function() distribution(bad) end)
+end
+rejects(function() distribution(quotas, "ex__choose_skill") end, "unaudited numeric")
+
 -- The native Hegemony Yiji path uses Room:askToChooseCardsAndPlayers,
 -- which forwards distinct target/card bounds through ex__choose_skill.
 -- Its extra draw-pile cards must be choice-scoped while its four bounds

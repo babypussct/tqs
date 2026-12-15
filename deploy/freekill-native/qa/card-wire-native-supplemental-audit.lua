@@ -117,14 +117,14 @@ local yiguiExtraDataPlayerArrays = {
 }
 local yiguiExtraDataBooleans = {
   bypass_distances = true, bypass_times = true, extraUse = true,
-  not_passive = true, playing = true,
+  not_passive = true, playing = true, analepticRecover = true,
 }
 
 local function yiguiExtraData(value)
   fields(value, {
     must_targets = true, include_targets = true, exclusive_targets = true,
     fix_targets = true, fix_user = true, bypass_distances = true,
-    bypass_times = true, extraUse = true, not_passive = true, playing = true,
+    bypass_times = true, extraUse = true, not_passive = true, playing = true, analepticRecover = true,
   })
   for key, item in pairs(value) do
     if yiguiExtraDataPlayerArrays[key] then
@@ -215,6 +215,37 @@ local function logPayload(value, allowCards)
   end
 end
 
+local colors = {red=true, black=true}
+local kingdoms = {wei = true, shu = true, wu = true, qun = true, jin = true, god = true, wild = true}
+local jiananSkills = {
+  jianan__ld__jieyue = true, jianan__ex__tuxi = true, jianan__qiaobian = true,
+  jianan__hs__duanliang = true, jianan__hs__xiaoguo = true,
+}
+local xuanhuoSkills = {
+  xuanhuo__hs__wusheng = true, xuanhuo__hs__paoxiao = true,
+  xuanhuo__hs__longdan = true, xuanhuo__hs__tieqi = true,
+  xuanhuo__hs__liegong = true, xuanhuo__hs__kuanggu = true,
+}
+local publicChoices = {
+  ["@jianan_skills"] = jiananSkills,
+  ["@ld__xuanhuo_skills-turn"] = xuanhuoSkills,
+  ["@xiongnve-turn"] = kingdoms,
+  ["@nos_heg__xiongnve_kingdom-phase"] = kingdoms,
+  -- transformation/skills/yigui.lua publishes use.card.trueName, never the soul.
+  -- Restrict to the reviewed basic and common trick names in Hegemony.
+  ["@$ld__yigui-turn"] = {
+    slash=true, peach=true, analeptic=true, amazing_grace=true, archery_attack=true,
+    await_exhausted=true, befriend_attacking=true, collateral=true, dismantlement=true,
+    duel=true, ex_nihilo=true, fire_attack=true, god_salvation=true, iron_chain=true,
+    known_both=true, savage_assault=true, snatch=true,
+  },
+  ["@ty_heg__zhente-turn"] = colors,
+  ["@re__qianxi-turn"] = colors,
+  ["sishiling_used"] = {heg__shunfu=true, ld__fengying=true, jianglue=true, yongjin=true, luanwu=true},
+  ["@ol_heg__chenglue-turn"] = {log_spade=true, log_heart=true, log_club=true, log_diamond=true},
+  ["@zhaoran-phase"] = {log_spade=true, log_heart=true, log_club=true, log_diamond=true, log_nosuit=true},
+}
+
 local function metadata(command, value)
   if command == "PropertyUpdate" then
     local count = dense(value); assert(count == 2 or count == 3)
@@ -233,6 +264,13 @@ local function metadata(command, value)
   elseif command == "SetPlayerMark" then
     assert(dense(value) == 3); integer(value[1]); assert(type(value[2]) == "string")
     local item = value[3]
+    local choices = publicChoices[value[2]]
+    if choices then
+      if item == 0 then return end
+      stringArray(item)
+      for _, choice in ipairs(item) do assert(choices[choice]) end
+      return
+    end
     if type(item) == "table" then
       -- Only the explicit player/general/skill mark families are allowed to
       -- be compound.  No arbitrary numeric card list is accepted here.
@@ -622,7 +660,22 @@ local function request(command, value)
       command == "AskForUseCard" or command == "AskForResponseCard" then
     local index = command == "AskForUseActiveSkill" and 4 or 5
     if index == 5 and payload[2] ~= nil then pattern(payload[2]) end
-    requestExtra(payload[index], "extra_data")
+    local extra = payload[index]
+    if index == 4 and payload[1] == "distribution_select_skill" and type(extra) == "table"
+        and extra.residued_list ~= nil then
+      local rest, targets = {}, {}
+      for key, v in pairs(extra) do if key ~= "residued_list" then rest[key] = v end end
+      for i = 1, dense(extra.targets) do
+        targets[string.format("%d", integer(extra.targets[i]))] = true
+      end
+      for key, quota in pairs(extra.residued_list) do
+        assert(targets[key] and integer(quota) >= 0 and quota <= 9999)
+        targets[key] = nil
+      end
+      assert(next(targets) == nil)
+      extra = rest
+    end
+    requestExtra(extra, "extra_data")
   elseif command == "AskForChoices" or command == "AskForOptions" or
       command == "AskForSkillInvoke" or command == "CustomDialog" or command == "EmptyRequest" then
     if command == "AskForChoices" or command == "AskForOptions" or
@@ -688,7 +741,19 @@ local function rawPacket(cbor, hex)
   return packet[3], packet[4]
 end
 
-if core == "--self-test" then return supplementalCommands end
+if core == "--self-test" then
+  metadata("SetPlayerMark", {1, "ld__yigui_extra_data", {analepticRecover=true}})
+  assert(not pcall(metadata, "SetPlayerMark", {1, "ld__yigui_extra_data", {analepticRecover=1}}))
+  assert(not pcall(metadata, "SetPlayerMark", {1, "ld__yigui_extra_data", {unknown=true}}))
+  for mark, values in pairs(publicChoices) do
+    for choice in pairs(values) do metadata("SetPlayerMark", {1, mark, {choice}}) end
+    metadata("SetPlayerMark", {1, mark, 0})
+    for _, invalid in ipairs({1, {1}, {"unknown"}, {other="red"}}) do
+      assert(not pcall(metadata, "SetPlayerMark", {1, mark, invalid}))
+    end
+  end
+  return supplementalCommands
+end
 local ok, channel = pcall(function()
   assert(core and mode == "--raw-packet" and
     (audience == "player" or audience == "observer") and

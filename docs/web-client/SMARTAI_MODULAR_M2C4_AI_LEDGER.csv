@@ -1,0 +1,4 @@
+path,operation,before_sha256,after_sha256,pin,blob,source
+packages/freekill-core/ltk/server/ai/hegemony_trigger.lua,replace,32c9f7da8c83ad4248a54376dbc590c8dd5c7a4dc16573c70d7e595036ed52a4,ec61806d38bc6d472e0aa00b61f8af4e077f01c0168a8db643e9bafda6d4f13a,,,M2c.4 reviewed Mieyi owner
+packages/freekill-core/ltk/server/ai/tqsvn/registry.lua,replace,4615544e3651e9b29172071216daf47289e67f62370e499fdc22c59da358b212,16fda9532fe1f55aac2b1912afa86828bb49e8294e23a7497d4cbd574330a858,,,M2c.4 reviewed Mieyi owner
+packages/freekill-core/ltk/server/ai/tqsvn/skills/heg__mieyi.lua,add,,667b8a673f6dfe7cdc5245d974a142781c0513fe2cce894ff7438e7654dc2e8b,,,M2c.4 reviewed Mieyi owner

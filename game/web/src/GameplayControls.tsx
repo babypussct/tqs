@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { useDisplayText } from './engine/displayText';
+import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { useDisplayText, useRawDisplayText } from './engine/displayText';
 import { choices, objectValue, yiguiSoulPicker } from './engine/gameplayInteraction';
 import type { RequestInfo } from './engine/connection';
 import type { GameplayItem, GameplayItemType, GameplayScene } from './store/gameplayState';
 import type { RegularSkill } from './store/gameStore';
 import {
+  buildCardNativeDetails,
   CardDetailSheet,
   DialogCardItem,
   formatRank,
@@ -229,7 +231,23 @@ function InteractionPicker({ item, dispatch, direct, busy }: {
           const suit = typeof prop?.suit === 'number' || typeof prop?.suit === 'string' ? prop.suit : undefined;
           const number = typeof prop?.number === 'number' ? prop.number : undefined;
           const footnote = typeof prop?.footnote === 'string' ? prop.footnote : typeof row.footnote === 'string' ? row.footnote : undefined;
+          const expandCard: CardData = {
+            name: cardName,
+            ...(typeof prop?.trueName === 'string' ? { trueName: prop.trueName } : {}),
+            ...(typeof suit === 'number' ? { suit } : {}),
+            ...(number !== undefined ? { number } : {}),
+            ...(prop?.color === 'red' || prop?.color === 'black' || prop?.color === 'nocolor' ? { color: prop.color } : {}),
+            ...(prop?.type === 'basic' || prop?.type === 'trick' || prop?.type === 'equip' ? { type: prop.type } : {}),
+            ...(typeof prop?.subtype === 'string' ? { subtype: prop.subtype } : {}),
+            ...(typeof prop?.range === 'number' ? { range: prop.range } : {}),
+            ...(typeof prop?.uiName === 'string' ? { uiName: prop.uiName } : {}),
+            ...(typeof prop?.extension === 'string' ? { extension: prop.extension } : {}),
+            ...(typeof prop?.picName === 'string' ? { picName: prop.picName } : {}),
+            ...(typeof prop?.virtName === 'string' ? { virtName: prop.virtName } : {}),
+            ...(footnote ? { footnote } : {}),
+          };
           return <DialogCardItem key={`${index}-${row.cid}`}
+            card={expandCard}
             name={cardName}
             suit={suit}
             number={number}
@@ -247,12 +265,38 @@ function InteractionPicker({ item, dispatch, direct, busy }: {
   return <p className="notice" role="status">Tương tác “{String(spec.type ?? 'không rõ')}” yêu cầu giao diện đặc biệt chưa được hỗ trợ.</p>;
 }
 
-type SortMode = 'default' | 'type' | 'suit' | 'number';
+export type SortMode = 'default' | 'type' | 'suit' | 'number';
 
-function sortHandcards(cards: GameplayItem[], mode: SortMode): GameplayItem[] {
+/**
+ * Mirrors upstream FreeKill DashboardModel.qml:27-103 hand card sorting:
+ * - FreeKill suit order: Spade(1) < Club(2) < Heart(3) < Diamond(4) < NoSuit(5)
+ * - FreeKill type/subtype order: Basic < Trick < DelayedTrick < Weapon < Armor < DefensiveRide < OffensiveRide < Treasure
+ */
+export function sortHandcards(cards: GameplayItem[], mode: SortMode): GameplayItem[] {
   if (mode === 'default') return cards;
-  const suitOrder: Record<number, number> = { 4: 1, 2: 2, 3: 3, 1: 4 }; // spade, heart, club, diamond
-  const typeOrder: Record<string, number> = { basic: 1, trick: 2, delayed_trick: 3, equip: 4, unknown: 5 };
+  // Canonical FreeKill suit enum: Card.Spade=1, Card.Club=2, Card.Heart=3, Card.Diamond=4, Card.NoSuit=5
+  const suitRank = (suit: number | string | undefined): number => {
+    if (suit === 1 || suit === 2 || suit === 3 || suit === 4) return suit;
+    if (typeof suit === 'string') {
+      return ({ spade: 1, club: 2, heart: 3, diamond: 4, '1': 1, '2': 2, '3': 3, '4': 4 } as Record<string, number>)[suit.trim().toLowerCase()] ?? 5;
+    }
+    return 5;
+  };
+  const subtypeRank = (card: CardData): number => {
+    const cat = getCardCategory(card);
+    if (cat.typeKey === 'basic') return 1;
+    if (cat.typeKey === 'trick') return 2;
+    if (cat.typeKey === 'delayed') return 3;
+    if (cat.subtype === 'weapon') return 4;
+    if (cat.subtype === 'armor') return 5;
+    if (cat.subtype === 'defensive_ride') return 6;
+    if (cat.subtype === 'offensive_ride') return 7;
+    if (cat.subtype === 'treasure') return 8;
+    if (cat.typeKey === 'equip') return 9;
+    return 10;
+  };
+  const nameKey = (card: CardData): string => card.trueName || card.name || '';
+  const numVal = (card: CardData): number => (typeof card.number === 'number' && card.number > 0 ? card.number : 99);
 
   return [...cards].sort((a, b) => {
     const dataA = objectValue(a.card) as CardData | null;
@@ -260,24 +304,27 @@ function sortHandcards(cards: GameplayItem[], mode: SortMode): GameplayItem[] {
     if (!dataA || !dataB) return 0;
 
     if (mode === 'type') {
-      const catA = getCardCategory(dataA.name);
-      const catB = getCardCategory(dataB.name);
-      const orderA = typeOrder[catA.typeKey] ?? 5;
-      const orderB = typeOrder[catB.typeKey] ?? 5;
-      if (orderA !== orderB) return orderA - orderB;
-      return (dataA.number || 0) - (dataB.number || 0);
+      const orderDiff = subtypeRank(dataA) - subtypeRank(dataB);
+      if (orderDiff !== 0) return orderDiff;
+      const nameDiff = nameKey(dataA).localeCompare(nameKey(dataB));
+      if (nameDiff !== 0) return nameDiff;
+      const suitDiff = suitRank(dataA.suit) - suitRank(dataB.suit);
+      if (suitDiff !== 0) return suitDiff;
+      return numVal(dataA) - numVal(dataB);
     }
     if (mode === 'suit') {
-      const orderA = suitOrder[dataA.suit ?? 0] ?? 99;
-      const orderB = suitOrder[dataB.suit ?? 0] ?? 99;
-      if (orderA !== orderB) return orderA - orderB;
-      return (dataA.number || 0) - (dataB.number || 0);
+      const suitDiff = suitRank(dataA.suit) - suitRank(dataB.suit);
+      if (suitDiff !== 0) return suitDiff;
+      const numDiff = numVal(dataA) - numVal(dataB);
+      if (numDiff !== 0) return numDiff;
+      return subtypeRank(dataA) - subtypeRank(dataB);
     }
     if (mode === 'number') {
-      const numA = dataA.number || 0;
-      const numB = dataB.number || 0;
-      if (numA !== numB) return numA - numB;
-      return (suitOrder[dataA.suit ?? 0] ?? 99) - (suitOrder[dataB.suit ?? 0] ?? 99);
+      const numDiff = numVal(dataA) - numVal(dataB);
+      if (numDiff !== 0) return numDiff;
+      const suitDiff = suitRank(dataA.suit) - suitRank(dataB.suit);
+      if (suitDiff !== 0) return suitDiff;
+      return nameKey(dataA).localeCompare(nameKey(dataB));
     }
     return 0;
   });
@@ -361,6 +408,7 @@ export function GameplayControls({ scene, request, busy, dispatch, direct, toggl
   emptyGroup?: boolean;
 }) {
   const text = useDisplayText();
+  const rawText = useRawDisplayText();
   const cards = Object.values(scene.items.CardItem);
   const specials = Object.values(scene.items.SpecialSkills);
   const interactions = Object.values(scene.items.Interaction);
@@ -369,6 +417,47 @@ export function GameplayControls({ scene, request, busy, dispatch, direct, toggl
   const [sortMode, setSortMode] = useState<SortMode>('default');
   const [expiredByTimer, setExpiredByTimer] = useState(false);
   const markExpired = useCallback(() => setExpiredByTimer(true), []);
+  const disabledPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelDisabledPress = useCallback(() => {
+    if (disabledPressTimerRef.current !== null) {
+      clearTimeout(disabledPressTimerRef.current);
+      disabledPressTimerRef.current = null;
+    }
+  }, []);
+  useEffect(() => () => cancelDisabledPress(), [cancelDisabledPress]);
+
+  const hitDisabledCardId = (container: HTMLElement, clientX: number, clientY: number): number | null => {
+    const buttonsInFan = [...container.querySelectorAll<HTMLButtonElement>('.sg-card-button[data-card-id]:disabled')];
+    for (let i = buttonsInFan.length - 1; i >= 0; i -= 1) {
+      const rect = buttonsInFan[i].getBoundingClientRect();
+      if (clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom) {
+        const parsed = Number(buttonsInFan[i].dataset.cardId);
+        if (Number.isInteger(parsed)) return parsed;
+      }
+    }
+    return null;
+  };
+
+  const handleFanContextMenu = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (event.target !== event.currentTarget) return;
+    const hitId = hitDisabledCardId(event.currentTarget, event.clientX, event.clientY);
+    if (hitId !== null) {
+      event.preventDefault();
+      setInspectedCardId(hitId);
+    }
+  };
+
+  const handleFanPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.target !== event.currentTarget) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    const hitId = hitDisabledCardId(event.currentTarget, event.clientX, event.clientY);
+    if (hitId === null) return;
+    cancelDisabledPress();
+    disabledPressTimerRef.current = setTimeout(() => {
+      disabledPressTimerRef.current = null;
+      setInspectedCardId(hitId);
+    }, 550);
+  };
 
   const displayCards = sortHandcards(cards, sortMode);
   const selectedCard = cards.find((item) => item.selected) ?? null;
@@ -376,13 +465,13 @@ export function GameplayControls({ scene, request, busy, dispatch, direct, toggl
     ? null
     : cards.find((item) => item.id === inspectedCardId) ?? null;
   const inspectedData = objectValue(inspectedCard?.card) as CardData | null;
-  const inspectedCategoryFromName = getCardCategory(inspectedData?.name);
-  const inspectedCategory = inspectedCategoryFromName.typeKey === 'unknown'
-    ? getCardCategory(inspectedData?.trueName)
-    : inspectedCategoryFromName;
-  const inspectedSuit = getSuitInfo(inspectedData?.suit);
+  const inspectedCategory = getCardCategory(inspectedData ?? undefined);
+  const inspectedSuit = getSuitInfo(inspectedData?.suit, inspectedData?.color);
   const inspectedRank = formatRank(inspectedData?.number);
-  const inspectedText = resolveCardText(inspectedData ?? undefined, text);
+  const inspectedText = resolveCardText(inspectedData ?? undefined, text, rawText);
+  const inspectedProhibit = inspectedCard && !inspectedCard.enabled
+    ? (inspectedCard.prohibitReason || inspectedCard.disabledReason)
+    : undefined;
   const disabledReasons = [...new Set(cards.filter((item) => !item.enabled && item.disabledReason)
     .map((item) => item.disabledReason!))];
   const expired = expiredByTimer || (request.expiresAt !== null && Date.now() >= request.expiresAt);
@@ -507,6 +596,11 @@ export function GameplayControls({ scene, request, busy, dispatch, direct, toggl
             className={`gameplay-options gameplay-hand sg-hand-fan${cards.length > 4 ? ' sg-hand-overlap' : ''}`}
             data-card-count={cards.length}
             aria-label={`Bài trên tay, ${cards.length} lá. Cuộn ngang để xem thêm.`}
+            onContextMenu={handleFanContextMenu}
+            onPointerDown={handleFanPointerDown}
+            onPointerUp={cancelDisabledPress}
+            onPointerCancel={cancelDisabledPress}
+            onPointerLeave={cancelDisabledPress}
           >
             {displayCards.map((item, index) => (
               <HandCardItem
@@ -566,16 +660,36 @@ export function GameplayControls({ scene, request, busy, dispatch, direct, toggl
       {expired && <p className="notice error-notice">Yêu cầu đã hết thời gian.</p>}
 
       {inspectedCard && (
-        <CardDetailSheet
-          isOpen={true}
-          onClose={() => setInspectedCardId(null)}
-          displayName={inspectedText.displayName}
-          category={inspectedCategory}
-          suitInfo={inspectedSuit}
-          rank={inspectedRank}
-          description={inspectedText.description}
-          card={inspectedData ?? undefined}
-        />
+        typeof document !== 'undefined' ? createPortal(
+          <CardDetailSheet
+            isOpen={true}
+            onClose={() => setInspectedCardId(null)}
+            displayName={inspectedText.displayName}
+            category={inspectedCategory}
+            suitInfo={inspectedSuit}
+            rank={inspectedRank}
+            description={inspectedText.description}
+            richDescription={inspectedText.richDescription}
+            card={inspectedData ?? undefined}
+            prohibitReason={inspectedProhibit}
+            details={buildCardNativeDetails(inspectedData ?? undefined, inspectedCategory, text, [], inspectedProhibit)}
+          />,
+          document.body,
+        ) : (
+          <CardDetailSheet
+            isOpen={true}
+            onClose={() => setInspectedCardId(null)}
+            displayName={inspectedText.displayName}
+            category={inspectedCategory}
+            suitInfo={inspectedSuit}
+            rank={inspectedRank}
+            description={inspectedText.description}
+            richDescription={inspectedText.richDescription}
+            card={inspectedData ?? undefined}
+            prohibitReason={inspectedProhibit}
+            details={buildCardNativeDetails(inspectedData ?? undefined, inspectedCategory, text, [], inspectedProhibit)}
+          />
+        )
       )}
     </section>
   );

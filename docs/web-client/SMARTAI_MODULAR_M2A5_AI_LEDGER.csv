@@ -1,0 +1,4 @@
+path,operation,before_sha256,after_sha256,pin,blob,source
+packages/freekill-core/ltk/server/ai/hegemony_trigger.lua,replace,dd57c8d84ab00b763273ac42c8777e06ab0efa32c05a1c441f48c4d8803ca67a,3020a0b9c18cd4595a9c750014193859bef209b32a752252c891e58e729dc618,,,M2a.5 reviewed Yiji owner
+packages/freekill-core/ltk/server/ai/tqsvn/registry.lua,replace,f4625a77648b4eda7b2abb942a43072b082eebc2918439e718d794ecaca4a95f,11026fad62d3457469e5fc32f081892398cee653b866911257975cb7625f8ad2,,,M2a.5 reviewed Yiji owner
+packages/freekill-core/ltk/server/ai/tqsvn/skills/hs__yiji.lua,add,,33f424a347aed023775378a6e51d2e2a6a26aeb61ccabcd0c9a953e48fbf8038,,,M2a.5 reviewed Yiji owner

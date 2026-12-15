@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useDisplayText } from './engine/displayText';
 import type { RequestInfo } from './engine/connection';
 import { validChoiceReply, type ChoicePrompt } from './engine/choiceSelection';
+import { VI_ADDITIONS } from './engine/vietnamese';
 import RequestDialog from './RequestDialog';
 
 export default function ChoicePanel({ request, prompt, busy, respond }: {
@@ -19,13 +20,18 @@ export default function ChoicePanel({ request, prompt, busy, respond }: {
   }, []);
   const expired = request.expiresAt !== null && now >= request.expiresAt;
   const disabled = busy || expired;
+  const orders = prompt.allChoices.some((choice) => /^command[1-6]$/.test(choice));
+  const executing = orders && prompt.skill === 'do_command';
   return <RequestDialog className="panel request-panel" label="Lựa chọn trong trận"
     focusKey={`${request.requestId}:${request.receivedAt}`} canCancel={prompt.cancelable && !prompt.single && !disabled}
     request={request}
     onCancel={() => respond([])}>
     <span className="section-label">Yêu cầu trong trận</span>
-    <h2>{prompt.skill ? text(prompt.skill) : 'Chọn phương án'}</h2>
-    <p>{text(prompt.prompt) || `Chọn từ ${prompt.min} đến ${prompt.max} phương án.`}</p>
+    <h2>{orders ? (executing ? 'Thi hành Quân Lệnh' : 'Chọn Quân Lệnh')
+      : prompt.skill ? text(prompt.skill) : 'Chọn phương án'}</h2>
+    {prompt.prompt ? <p>{text(prompt.prompt)}</p> : !orders
+      ? <p>Chọn từ {prompt.min} đến {prompt.max} phương án.</p>
+      : !executing && prompt.skill && prompt.skill !== 'start_command' && <p>{text(prompt.skill)}</p>}
     <div className="gameplay-options">{prompt.allChoices.map((choice) => {
       const checked = selected.includes(choice);
       return <button key={choice} type="button" aria-pressed={checked}
@@ -34,7 +40,10 @@ export default function ChoicePanel({ request, prompt, busy, respond }: {
           (!prompt.single && !checked && selected.length >= prompt.max)} onClick={() => {
           if (prompt.single) respond([choice]);
           else setSelected(checked ? selected.filter((v) => v !== choice) : [...selected, choice]);
-        }}>{text(choice)}</button>;
+        }}>{/^command[1-6]$/.test(choice) ? <>
+          <strong>{executing ? 'Thi hành ' : ''}{VI_ADDITIONS[choice]}</strong>
+          <span className="command-effect">{VI_ADDITIONS[`:${choice}`]}</span>
+        </> : executing && choice === 'Cancel' ? 'Từ chối thi hành' : text(choice)}</button>;
     })}</div>
     <div className="request-actions">
       {!prompt.single && <button type="button" className="button primary"

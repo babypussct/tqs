@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, realpathSync, lstatSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { UPSTREAM_PACKAGES } from './upstream-packages.ts';
+import { UPSTREAM_PACKAGES, resolveUpstreamRoot } from './upstream-packages.ts';
 
 function git(args, cwd, input) {
   return execFileSync('git', args, { cwd, input, encoding: 'utf8', timeout: 180_000,
@@ -49,9 +49,7 @@ export function preparePackage(sourceRoot, spec, checkOnly = false) {
 }
 
 function main() {
-  let sourceRoot = process.env.TQS_UPSTREAM_ROOT
-    ? path.resolve(process.env.TQS_UPSTREAM_ROOT)
-    : fileURLToPath(new URL('../../../scratch/upstream/', import.meta.url));
+  let sourceRoot = resolveUpstreamRoot(fileURLToPath(new URL('../../../scratch/upstream/', import.meta.url)));
   let selected = UPSTREAM_PACKAGES;
   let checkOnly = false;
   for (let i = 2; i < process.argv.length; i++) {

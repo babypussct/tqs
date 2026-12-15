@@ -45,6 +45,9 @@ skill:addAI(Fk.Ltk.AI.newDiscardStrategy {
     local id = type(prompt) == "string" and tonumber(prompt:match("^#axe%-invoke::(-?%d+)$"))
     local target = id and ai.room:getPlayerById(id)
     if not target or not ai:isEnemy(target) then return end
+    if ai:isHegemonyAI() then
+      return require("ltk.server.ai.tqsvn.weapon_tactics").payment(ai, ai:getEnabledCards(), 2, target)
+    end
     local cards = ai:getEnabledCards()
     if #cards < 2 then return end
     ai:sortCards(cards, "keep_value")

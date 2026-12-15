@@ -1,0 +1,14 @@
+--- player.lua
++++ player.lua
+@@ -1603,6 +1603,11 @@
+ ---@param toChoose? boolean @ 是否将用于选牌判断
+ ---@return boolean
+ function Player:cardVisible(cardId, move, toChoose)
++  -- An opaque local alias has no Engine Card object. Treating missing cards
++  -- as public would reveal concealed opponent cards on the UI.
++  local wireRoom = Fk:currentRoom()
++  if wireRoom and wireRoom.card_wire_refs and
++      wireRoom.card_wire_refs:isHiddenLocal(cardId) then return false end
+   if not Fk:getCardById(cardId) then return true end
+   local room = Fk:currentRoom()
+   if room.replaying and room.replaying_show then return true end

@@ -1,0 +1,90 @@
+{
+  "inputs": {
+    "audit/card-wire-native-deck-audit.lua": {
+      "executable": false,
+      "sha256": "a6684c3d66f8b961ba92be0408582e4af85b9a4f39a28ceac2c6f19ac9c84f91"
+    },
+    "audit/card-wire-native-supplemental-audit.lua": {
+      "executable": false,
+      "sha256": "d0e3ab1ffb0608fb68f4aa3a7c1dddb576df75a3e04ce2635d698ca47576dfb5"
+    },
+    "audit/card-wire-request-visibility.lua": {
+      "executable": false,
+      "sha256": "09b14484897c5291ecd6c1d3d9c30752f7e785d4843b8199f084eea9b52bc660"
+    },
+    "client/native-twelve-client.mjs": {
+      "executable": false,
+      "sha256": "1f41c64a0bb33b0ffaa705289f48421dbbf7cfbf68f9e1d096622f97d4914230"
+    },
+    "packages/init.sql": {
+      "executable": false,
+      "sha256": "4a527d927ab0d46608325b32234da2b1662e95c2bb4d21c6f479b83e7112c7fa"
+    },
+    "rocks54/lib/lua/5.4/lfs.so": {
+      "executable": true,
+      "sha256": "463735378e0ac93d8280599276040bfb962839a11f749bbc3be654beb9fd4ece"
+    },
+    "rocks54/lib/lua/5.4/mime/core.so": {
+      "executable": true,
+      "sha256": "db7c23f7b77251fecb1ef9ab96977985c1e1b3c87cb386bd6796c2256a39d3a8"
+    },
+    "rocks54/lib/lua/5.4/socket/core.so": {
+      "executable": true,
+      "sha256": "76b8d5f6f617d73a19716a96496d431bd8311568e8496d24025eedb83a48fab5"
+    },
+    "rocks54/lib/lua/5.4/socket/serial.so": {
+      "executable": true,
+      "sha256": "987f1f9ec84e27b3422f36c057576076a7cd846d526eaa60d2a69de3d71d79f6"
+    },
+    "rocks54/lib/lua/5.4/socket/unix.so": {
+      "executable": true,
+      "sha256": "9a7229a6e4128436a217be48179916e15f2354c8c0488c8318dae89dca876ca9"
+    },
+    "rocks54/share/lua/5.4/ltn12.lua": {
+      "executable": false,
+      "sha256": "17ded4a93e07bfa74c362267e22a35c89b90c8a52a183f0d51d11dc202e7d2b1"
+    },
+    "rocks54/share/lua/5.4/mime.lua": {
+      "executable": false,
+      "sha256": "9dc23802c3344b0459e88e29fde586834a630311ee6d417a6285a97b4c3b6e26"
+    },
+    "rocks54/share/lua/5.4/socket.lua": {
+      "executable": false,
+      "sha256": "a92ae132ce092dc5b8e164ccbc7c737f987b8bbbd481b531db9b64d6c2be4e11"
+    },
+    "rocks54/share/lua/5.4/socket/ftp.lua": {
+      "executable": false,
+      "sha256": "b9452817467937ef25780819e2c3c769df293a846539628ed986a98063d9252f"
+    },
+    "rocks54/share/lua/5.4/socket/headers.lua": {
+      "executable": false,
+      "sha256": "aecff8c2d99d77a6473269367d5b085ad0db189d9699c2f47dcb97ae5ad348df"
+    },
+    "rocks54/share/lua/5.4/socket/http.lua": {
+      "executable": false,
+      "sha256": "b5b1bf20f1c8eb5ebf63357cf76ea6129bddb095aa768825a09b8ac043f0d81b"
+    },
+    "rocks54/share/lua/5.4/socket/smtp.lua": {
+      "executable": false,
+      "sha256": "55bdeff392dffc381b1487b6e9493a7aadb52f851f78ec29316decf50d88df58"
+    },
+    "rocks54/share/lua/5.4/socket/tp.lua": {
+      "executable": false,
+      "sha256": "3ab4f0fc85807c1b1c0b329ff82c74f8dccf9b2a0eac4f2571956641e890c149"
+    },
+    "rocks54/share/lua/5.4/socket/url.lua": {
+      "executable": false,
+      "sha256": "89766c7697674b1f62eac91fd36e479c13d1a409cb678490104b378e11ccf3d3"
+    },
+    "server/gamedb_init.sql": {
+      "executable": false,
+      "sha256": "b5b48705187b95cb7185731a19b30822a4805a22890b54198eef8f81780553b6"
+    },
+    "server/init.sql": {
+      "executable": false,
+      "sha256": "fb3fb24a0ec3d2a2ff2725dc5d4d6e156cfcca881a78fbae751743a948014a0a"
+    }
+  },
+  "schema": 1,
+  "scope": "REVIEWED_STATIC_ADDITIONS_ONLY"
+}

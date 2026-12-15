@@ -1,4 +1,4 @@
-import { boundedPrivateRecord, validCardId, visibleCardFace, type CardChoice } from './cardSelection';
+import { boundedPrivateRecord, validCardId, visibleCardFace, type CardChoice, type VisibleCardFace } from './cardSelection';
 
 export interface NativeDialogPrompt {
   kind: 'ag' | 'arrange' | 'generals' | 'generalChoice' | 'boardMove' | 'skills' | 'generalsAndChoice' | 'cardNames'; title: string; cards: CardChoice[];
@@ -20,7 +20,7 @@ const numbers = (x: unknown): x is number[] => Array.isArray(x) && x.length <= 1
   x.every(v => Number.isSafeInteger(v) && v >= 0 && v <= 1024);
 let serial = 0;
 export function parseNativeDialog(command: string, raw: unknown,
-  face: (id: number) => { name?: string; suit?: string | number; number?: number } | null): NativeDialog | null {
+  face: (id: number) => (VisibleCardFace & Record<string, unknown>) | null): NativeDialog | null {
   let kind: NativeDialogPrompt['kind']; let rows: number[][]; let names: string[] = [];
   let title = ''; let cancelable = false; let capacities: number[]; let limits: number[];
   let free = true; let pattern = '.'; let poxi = '';

@@ -1,0 +1,6 @@
+path,operation,before_sha256,after_sha256,pin,blob,source
+packages/freekill-core/ltk/server/ai/hegemony_trigger.lua,replace,cb21c1adb8af27e4f037ba88b5bcfeb8f953f2f3b279e1d877d44715b4f80d52,01045e583701ca5452a916e281acf5e46462ab0c2ed6beb37c6b0c9ee953ceef,,,M2a.3 reviewed Jianxiong owners
+packages/freekill-core/ltk/server/ai/tqsvn/registry.lua,replace,fa828b2f7cf8f0be5a10ec9d9698a19a45b3b484cda05e99bc4e3295c716d49a,eb43be0d1936898347b9bba04994279b9b854a64526d31a72fb2c657ca3cce86,,,M2a.3 reviewed Jianxiong owners
+packages/freekill-core/ltk/server/ai/tqsvn/shared/damage_card_value.lua,add,,41c74202d42eb4a3d75ba758f439123d036ce153349eee18e7fec50b06684d67,,,M2a.3 reviewed Jianxiong owners
+packages/freekill-core/ltk/server/ai/tqsvn/skills/hs__jianxiong.lua,add,,bc74d6175221ce6bc56c25fa6f9f0928ce1d1bae02663fdcf41a3a25911e6276,,,M2a.3 reviewed Jianxiong owners
+packages/freekill-core/ltk/server/ai/tqsvn/skills/ofl_heg__jianxiong.lua,add,,95e4a4a8e3e46b1a06033d4a16c03d95b4c9140872c41d5602133c4f7290f68e,,,M2a.3 reviewed Jianxiong owners

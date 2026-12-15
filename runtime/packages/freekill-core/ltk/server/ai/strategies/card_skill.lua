@@ -30,6 +30,12 @@ function CardSkillStrategy:think(ai)
         verbose(1, "就目前选择的这张牌，考虑[%s]，收益为%g", table.concat(table.map(ret, function(p)return tostring(p)end), "+"), val)
       end
       val = val or -100000
+      -- A shared equipment strategy otherwise discards every legal weapon
+      -- except the best standalone item before PlayCard can compare combos.
+      if ai.mem and ai.mem.collectTurnEquipment and skill_name == "default_equip_skill" and
+          (val > 0 or (val >= -60 and Fk:getCardById(cid).sub_type == Card.SubtypeWeapon)) then
+        ai.mem.collectTurnEquipment(self:convertThinkResult({cid, ret}), val)
+      end
       if best_val < val then
         best_ret, best_val = { cid, ret }, val
       end
@@ -67,10 +73,25 @@ function CardSkillStrategy:chooseTargets(ai, projectedDrank)
     end
     return logic.benefit
   end
-  local best_targets, best_val = nil, -100000
+  local card = ai.command == "PlayCard" and ai.handler.selected_card
+  local rankSlash = card and card.trueName == "slash" and card.id > 0 and ai:isHegemonyAI()
+  local weapon = rankSlash and ai.player:getEquipCards(Card.SubtypeWeapon)[1]
+  local best_targets, best_val, best_rank = nil, -100000, -math.huge
   for targets in self:searchTargetSelections(ai) do
     local val = val_func(targets)
-    if (not best_targets) or (best_val < val) then
+    local rank = val
+    if rankSlash and val > 0 and #targets == 1 and ai:isEnemy(targets[1]) then
+      local options = ai.mem and ai.mem.slashOptions
+      if options and not projectedDrank then
+        options[card.id] = options[card.id] or {}
+        options[card.id][targets[1]] = val
+      end
+      rank = rank + require("ltk.server.ai.tqsvn.weapon_tactics").priority(
+        ai, card, targets[1], weapon, weapon and ai.player:getAttackRange())
+      rank = math.max(1, rank)
+    end
+    if (not best_targets) or (best_rank < rank) then
+      best_rank = rank
       best_targets, best_val = targets, val
     end
     -- if best_val > estimate_val then break end

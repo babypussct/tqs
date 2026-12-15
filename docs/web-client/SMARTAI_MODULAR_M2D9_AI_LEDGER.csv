@@ -1,0 +1,6 @@
+path,operation,before_sha256,after_sha256,pin,blob,source
+packages/freekill-core/ltk/server/ai/hegemony_trigger.lua,replace,91451495df38ea564cc3979afa0adbf6e3070edf42f998610ef43d667117da98,f321d13dd652d07c876dea157186d7005090d441a026fccf461f729ff7a4c53a,3c40e0f8dc54608a3b862c0cfcad80e5e61f5e02,ABSENT,M2d.9 local resource and tactical invoke policies
+packages/freekill-core/ltk/server/ai/tqsvn/registry.lua,replace,3b5b4db3da6355158bc857f09a2a9e0ef0b3705789252e0ad373ebf57c7febfc,244d1500df52505ab810ffb26ad74be19f4fbb022c69a4401fa608841fdb174e,3c40e0f8dc54608a3b862c0cfcad80e5e61f5e02,ABSENT,M2d.9 local resource and tactical invoke policies
+packages/freekill-core/ltk/server/ai/tqsvn/skills/lieren.lua,add,,a91e7b4b04a3253040ea1a76f2d48c2309e35cc119afa1b5211cd25b6cca699b,3c40e0f8dc54608a3b862c0cfcad80e5e61f5e02,ABSENT,M2d.9 local resource and tactical invoke policies
+packages/freekill-core/ltk/server/ai/tqsvn/skills/liyu.lua,add,,3fbb8fb98589cd175477c47f33541e7c58dd714e8c81d2a2dc4f0211bb597ada,3c40e0f8dc54608a3b862c0cfcad80e5e61f5e02,ABSENT,M2d.9 local resource and tactical invoke policies
+packages/freekill-core/ltk/server/ai/tqsvn/skills/ty_heg__shejian.lua,add,,238132a7b71d2908253c40138b1bd02aebc545f20b762b166a57c96b5deea891,3c40e0f8dc54608a3b862c0cfcad80e5e61f5e02,ABSENT,M2d.9 local resource and tactical invoke policies

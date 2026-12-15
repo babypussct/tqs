@@ -105,8 +105,12 @@ function ActiveStrategy:searchCardSelections(ai)
   return search
 end
 
-local function targetString(targets, ordered)
+-- Numeric singleton keys cannot collide with the empty or multi-target
+-- string keys. Only memoize visited combinations, never target legality.
+local function targetKey(targets, candidate, ordered)
+  if #targets == 0 then return candidate.id end
   local ids = table.map(targets, Util.IdMapper)
+  ids[#ids + 1] = candidate.id
   if not ordered then table.sort(ids) end
   return table.concat(ids, '+')
 end
@@ -130,19 +134,22 @@ function ActiveStrategy:searchTargetSelections(ai)
     end
     -- 从所有可能的下一步找
     for _, target in ipairs(ai:getEnabledTargets()) do
-      table.insert(selected, target)
-      local str = targetString(selected, self.ordered_targets)
-      if not searched[str] then
-        searched[str] = true
+      local key = targetKey(selected, target, self.ordered_targets)
+      if not searched[key] then
+        searched[key] = true
         ai:selectTarget(target, true)
         if ai:okButtonEnabled() then
           return ai:getSelectedTargets()
         end
         local ret = search()
         if ret then return ret end
-        ai:selectTarget(target, false)
+        -- Exhaustion can already unwind through the root. Do not send
+        -- another Photo deselection to an empty PlayCard dashboard.
+        local remaining = ai.handler and ai.handler.selected_targets
+        if ai.command ~= "PlayCard" or not remaining or #remaining > 0 or not ai:isHegemonyAI() then
+          ai:selectTarget(target, false)
+        end
       end
-      table.removeOne(selected, target)
     end
 
     -- 返回上一步，考虑再次搜索

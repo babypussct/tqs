@@ -1,5 +1,5 @@
 import { isRecoverableTransportLoss, isRetryableSessionRefresh, isSessionRejection, SessionRecovery } from './recovery';
-import { loadGatewayBundle, type LoadedBundle } from './bundle';
+import { BOOT_STAGE_META, loadGatewayBundle, type BootStage, type LoadedBundle } from './bundle';
 import { GameConnection, webSocketOpener } from './connection';
 import { applyIncomingGameState, readGameState, useGameStore } from '../store/gameStore';
 import { emptyBoard } from '../store/boardState';
@@ -12,6 +12,7 @@ import type { GameSession } from '../gameAuth';
 import { normalizeInitialGeneralCount } from '../../../../src/game/gamePoolPacks';
 import { localNameOverrideForTicket, localPlayerDisplayEvent } from './localPlayerName';
 import type { InitialGeneralMetadata } from './generalSelection';
+import { validateRoomPassword } from '../features/lobby/lobbyState';
 
 export interface GameModeInfo {
   name: string;
@@ -32,6 +33,8 @@ export interface RoomGeneral {
 }
 export interface PoolSummary { generals: number; cards: number }
 
+let nextSessionPolicyVersion = 0;
+
 export class GameAdapter {
   private loaded: LoadedBundle | null = null;
   private connection: GameConnection | null = null;
@@ -44,19 +47,42 @@ export class GameAdapter {
     this.gateway = gateway.replace(/\/$/, '');
   }
 
+  private setGameSession(session: GameSession): void {
+    this.gameSession = session;
+    readGameState().update({ sessionPolicyVersion: ++nextSessionPolicyVersion });
+  }
+
   async boot(signal?: AbortSignal): Promise<void> {
     const generation = ++this.generation;
-    useGameStore.getState().update({ phase: 'boot', error: null, progress: 'Đang kết nối cổng doanh trại…' });
+    let lastStage: BootStage = 'manifest';
+    useGameStore.getState().update({
+      phase: 'boot',
+      error: null,
+      bootStage: 'manifest',
+      progress: BOOT_STAGE_META.manifest.label,
+    });
     try {
-      const loaded = await loadGatewayBundle(this.gateway, signal, (progress) => {
-        if (this.generation === generation) useGameStore.getState().update({ progress });
+      const loaded = await loadGatewayBundle(this.gateway, signal, (progress, bootStage) => {
+        lastStage = bootStage;
+        if (this.generation === generation) useGameStore.getState().update({ progress, bootStage });
       });
       if (generation !== this.generation || signal?.aborted) return;
       this.loaded = loaded;
-      useGameStore.getState().update({ phase: 'login', manifest: loaded.manifest, progress: 'Dữ liệu chiến trường đã sẵn sàng' });
+      useGameStore.getState().update({
+        phase: 'login',
+        manifest: loaded.manifest,
+        bootStage: 'ready',
+        progress: BOOT_STAGE_META.ready.label,
+      });
     } catch (error) {
       if (generation !== this.generation || signal?.aborted) return;
-      useGameStore.getState().update({ progress: '', error: userFacingError(error, 'boot') });
+      // Preserve the exact stage that failed so BootView can mark prior steps
+      // done and highlight the failed step with `!` instead of resetting all steps.
+      useGameStore.getState().update({
+        bootStage: lastStage,
+        progress: '',
+        error: userFacingError(error, 'boot'),
+      });
     }
   }
 
@@ -67,7 +93,7 @@ export class GameAdapter {
     if (!name || !session.ticket || session.expiresAt <= Math.floor(Date.now() / 1000)) {
       throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
     }
-    this.gameSession = session;
+    this.setGameSession(session);
     this.disconnect();
     const generation = ++this.generation;
     const store = useGameStore.getState();
@@ -212,7 +238,7 @@ export class GameAdapter {
       const { createGameSessionForCurrentUser } = await import('../gameAuth');
       const session = await createGameSessionForCurrentUser();
       if (!active()) return;
-      this.gameSession = session;
+      this.setGameSession(session);
       connection.updateCredentials(session.nativeName, session.ticket);
       connection.connect();
     } catch (error) {
@@ -285,19 +311,31 @@ export class GameAdapter {
     if (refreshed.uid !== current.uid || refreshed.nativeName !== current.nativeName) {
       throw new Error('Danh tính TQSShop đã thay đổi. Hãy ngắt kết nối và đăng nhập lại.');
     }
-    this.gameSession = refreshed;
+    this.setGameSession(refreshed);
     this.connection?.updateCredentials(refreshed.nativeName, refreshed.ticket);
   }
 
-  async createRoom(name: string, capacity: number, timeout = 30, disabledPacks: string[] = [], disabledGenerals: string[] = [], modeSettings: Record<string, boolean> = {}) {
+  async createRoom(
+    name: string,
+    capacity: number,
+    timeout = 30,
+    userDisabledPacks: string[] = [],
+    disabledGenerals: string[] = [],
+    modeSettings: Record<string, boolean> = {},
+    password = '',
+  ) {
     const roomName = name.trim();
     if (!roomName || roomName.length > 80) throw new Error('Tên phòng phải dài từ 1 đến 80 ký tự');
+    const passwordError = validateRoomPassword(password);
+    if (passwordError) throw new Error(passwordError);
     await this.beforeEntry?.();
     await this.refreshGameSession();
     const conn = this.requireConnection();
     const feasible = conn.lua.call<boolean>('__web_room_feasible', 'new_heg_mode', capacity, timeout);
     if (!feasible) throw new Error('Số người chơi không hợp lệ theo luật Quốc Chiến');
-    const effectiveDisabledPacks = [...new Set([...this.getAdminDisabledPacks(), ...disabledPacks])];
+    // Only player choices cross the UI boundary. Recompute mandatory restrictions
+    // from the refreshed session so a lifted admin lock cannot survive in the packet.
+    const effectiveDisabledPacks = [...new Set([...this.getAdminDisabledPacks(), ...userDisabledPacks])];
     const pool = this.getRoomPoolSummary(effectiveDisabledPacks, disabledGenerals);
     const generalNum = this.getInitialGeneralCount();
     if (pool.generals < capacity * generalNum) {
@@ -308,7 +346,9 @@ export class GameAdapter {
     }
     // Match native _game settings: choosing generals and creating requests
     // require generalNum/generalTimeout; luckTime controls the opening redraw.
-    const settings = { gameMode: 'new_heg_mode', roomName, password: '',
+    // Never persist or log room passwords in store/storage; native Room::setSettings
+    // extracts Room::password and strips it from stored/broadcast CBOR settings.
+    const settings = { gameMode: 'new_heg_mode', roomName, password,
       _game: { generalNum, generalTimeout: timeout, timeoutAsGeneralTimeout: true,
         luckTime: 0, enableFreeAssign: false, enableDeputy: true,
         disableSameConvert: false, enableObserverViewCard: false, enableObserverViewFakeSkills: false },

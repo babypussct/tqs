@@ -9,6 +9,11 @@ export interface RoomReadiness {
   missingReadyCount: number;
 }
 
+/** The owner's ready flag is irrelevant to starting a native room. */
+export function roomSeatReadiness(player: Pick<RoomPlayer, 'owner' | 'ready'>): 'exempt' | 'ready' | 'waiting' {
+  return player.owner ? 'exempt' : player.ready ? 'ready' : 'waiting';
+}
+
 export interface RoomPoolSummary {
   generals: number;
   cards: number;
@@ -63,7 +68,7 @@ export function deriveRoomReadiness(
   const self = ownId === null ? undefined : players.find((player) => player.id === ownId);
   const validCapacity = Number.isInteger(capacity) && capacity > 0;
   const isFull = validCapacity && players.length >= capacity;
-  const missingReadyCount = players.filter((player) => !player.owner && !player.ready).length;
+  const missingReadyCount = players.filter((player) => roomSeatReadiness(player) === 'waiting').length;
   const isAllReady = isFull && missingReadyCount === 0;
 
   return {

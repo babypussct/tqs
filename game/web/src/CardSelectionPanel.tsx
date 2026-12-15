@@ -41,6 +41,7 @@ export default function CardSelectionPanel({ request, prompt, busy, view, respon
         const checked = selected.includes(card.token);
         return <DialogCardItem
           key={card.token}
+          card={card}
           name={card.name}
           suit={card.suit}
           number={card.number}

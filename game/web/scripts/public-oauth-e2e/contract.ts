@@ -1,6 +1,6 @@
 /** Public QA evidence must never include exception, URL query, account or frame contents. */
 export type PublicStage = 'preflight' | 'oauth' | 'lobby' | 'room' | 'websocket' |
-  'match' | 'gameover' | 'logout' | 'relogin' | 'cleanup';
+  'match' | 'reconnect' | 'gameover' | 'logout' | 'relogin' | 'cleanup';
 
 export class PublicProbeError extends Error {
   constructor(readonly stage: PublicStage, readonly reason: string) {

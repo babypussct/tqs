@@ -29,12 +29,12 @@ export default function NativeDialogPanel({ request, prompt, busy, view, move, c
     const card = prompt.cards.find(c => c.token === token);
     if (!card) return 'Lá bài';
     const name = text(card.name || 'Lá bài');
-    return <>{name} <CardSuitMark suit={card.suit} number={card.number} /></>;
+    return <>{name} <CardSuitMark suit={card.suit} number={card.number} color={card.color} /></>;
   };
   const cardLabelText = (token: string) => {
     const card = prompt.cards.find(c => c.token === token);
     if (!card) return 'Lá bài';
-    return `${text(card.name || 'Lá bài')}${card.number !== undefined ? ` ${getSuitInfo(card.suit).name} ${formatRank(card.number)}` : ''}`;
+    return `${text(card.name || 'Lá bài')}${card.number !== undefined ? ` ${getSuitInfo(card.suit, card.color).name} ${formatRank(card.number)}` : ''}`;
   };
   const chooseName = (token: string) => {
     chooseGeneral(token);
@@ -72,6 +72,7 @@ export default function NativeDialogPanel({ request, prompt, busy, view, move, c
               onClick={() => performMove(area, index)} aria-label={`Đặt trước ${cardLabelText(token)}`}>Đặt trước</button>}
             {isCardKind && card ? (
               <DialogCardItem
+                card={card}
                 name={card.name}
                 suit={card.suit}
                 number={card.number}

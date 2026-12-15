@@ -838,7 +838,28 @@ local function prepare(room, seat, physical, command, data, batch, requestKey)
       command == "AskForResponseCard" then
     assert(dense(data, command) >= 4, command .. " payload is malformed")
     local extraIndex = command == "AskForUseActiveSkill" and 4 or 5
-    collectExtra(data[extraIndex], "extra_data", ids, seen, room)
+    local extra = data[extraIndex]
+    if extraIndex == 4 and data[1] == "distribution_select_skill" and type(extra) == "table"
+        and extra.residued_list ~= nil then
+      -- Room:askToYiji keys remaining quotas by decimal target ID.
+      local quotas = extra.residued_list
+      assert(type(quotas) == "table", "distribution quotas required")
+      local targets = {}
+      for _, id in ipairs(playerArray(extra.targets, "targets", room)) do
+        assert(type(id) == "number")
+        targets[string.format("%d", id)] = true
+      end
+      for key, count in pairs(quotas) do
+        assert(targets[key] and type(count) == "number" and count >= 0 and
+          count % 1 == 0 and count <= 9999, "invalid distribution quota")
+        targets[key] = nil
+      end
+      assert(next(targets) == nil, "missing distribution quota")
+      local rest = {}
+      for key, v in pairs(extra) do if key ~= "residued_list" then rest[key] = v end end
+      extra = rest
+    end
+    collectExtra(extra, "extra_data", ids, seen, room)
     if extraIndex == 5 then collectExtra(data[2], "pattern", ids, seen, room) end
     allSeatCards(seat, ids, seen)
     if command == "AskForUseCard" then addYiguiCards(room, seat, physical, ids, seen) end

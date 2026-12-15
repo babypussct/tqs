@@ -98,6 +98,7 @@ const patchInputs = [
   ['TQS_UPSTREAM_PATCH_TASK_OWNERSHIP_PATH', 'TQS_UPSTREAM_PATCH_TASK_OWNERSHIP_SHA256'],
   ['TQS_UPSTREAM_PATCH_REGISTRY_OWNERSHIP_PATH', 'TQS_UPSTREAM_PATCH_REGISTRY_OWNERSHIP_SHA256'],
   ['TQS_UPSTREAM_PATCH_BOT_NAMES_PATH', 'TQS_UPSTREAM_PATCH_BOT_NAMES_SHA256'],
+  ['TQS_UPSTREAM_PATCH_ROOM_PASSWORD_SANITIZE_PATH', 'TQS_UPSTREAM_PATCH_ROOM_PASSWORD_SANITIZE_SHA256'],
   ['TQS_UPSTREAM_RUNTIME_SOURCE_PATCH_PATH', 'TQS_UPSTREAM_RUNTIME_SOURCE_PATCH_SHA256'],
 ];
 const baselineValues = Object.fromEntries(
@@ -120,6 +121,8 @@ const legacyRuntime = path.join(repo, 'runtime');
 const normalizedDigest = (bytes) => createHash('sha256')
   .update(Buffer.from(bytes).toString('utf8').replace(/\r\n/g, '\n')).digest('hex');
 const legacyExceptions = new Map([
+  // M7 ledger: PreCardEffect may target a card with no recipient player.
+  ['pkg/standard/skills/huoshui.lua', 'e89d80aedff29448af12a59dfb8aa83c96b9abda2267a63292b78debfc2d61a6'],
   ['pkg/gamemodes/new_hegemony_mode.lua', 'e06f8c399f684e7d4e0874172ab0445b8fbeaf6f65f919d85d4c87d86a26dabd'],
   ['util.lua', '8ad2ebd74c6e8f1744d12d33f7dd24cc3f0ca56f41e8c607500df7d7007b37eb'],
   ['utilevent/events/remove_general.lua', 'dfd313b468bba92e97b8e2f5a2cb908170c7857e5bc9e3da9e371d04ef89db02'],
@@ -155,13 +158,14 @@ const legacySmartAiOverlays = new Map([
   ['pkg/standard_cards/skills/await_exhausted.lua', '1a3bbf221e9b3cd425eeb9aa85f15ddad0f59f901b25052da1e31367aa470cbc'],
   ['pkg/standard_cards/skills/hegNullification.lua', '6caacd1d8bfb93bb0d7380392ea71805c678b4387c32c9d763ba25b4da0e5434'],
   ['pkg/standard_cards/skills/known_both.lua', '44a28d5fe4d1c4f45eab731ba7c53cf2dbbc658e3bf922a01c92ef15f05d6187'],
-  ['pkg/standard_cards/skills/triblade.lua', '8e6994be8ba7e81e6b62ca889740a0cca36d1a0a1e84f7ad86a4478323c6baff'],
+  ['pkg/standard_cards/skills/triblade.lua', 'c8cad7aa66445bb6e18d26239f404ae744882df3363a459d43c08a40762ddc0e'],
   ['pkg/strategic_advantage/skills/alliance_feast.lua', '23a182fe3f2997bb7738ebd60d47951995023c31cb5e28cf8a9f498fe05548e3'],
   ['pkg/strategic_advantage/skills/breastplate.lua', '93ca2df5eefdf850010172bb146c9c7a9511d79eca2f76d846d147224cc376c5'],
   ['pkg/strategic_advantage/skills/burning_camps.lua', '5b53280e2792860f7018a3e5696ecccbb261d1860b71499bc671a2c38de572bf'],
   ['pkg/strategic_advantage/skills/drowning.lua', 'f1ef0e70c0bb0194f09fc1c410c1073bc057cb8fe8f88357bbfcdbffa9354660'],
   ['pkg/strategic_advantage/skills/fight_together.lua', '260e397483c072ae14189c0d2387e329f4d8899a495b26f2d7e073165bd2fdb8'],
-  ['pkg/strategic_advantage/skills/halberd.lua', '35cec728b1bd06fae4d0d8e67f93d898e187aa096428eee00bac04c1b6e6653d'],
+  ['pkg/strategic_advantage/skills/alliance.lua', '8c632242df8ee86f491764dc4b26e719e0a06a12b3bbc5c13e467f831274b4ae'],
+  ['pkg/strategic_advantage/skills/halberd.lua', 'c5bfaa155045e772fc9b7e621cfd10625bfe75602431bec785a81b97515e6995'],
   ['pkg/strategic_advantage/skills/imperial_order.lua', 'b9fa0bf1d1f2b1b6119cdf3ec33fbee09113b06bd1253b0316e85500772a2edf'],
   ['pkg/strategic_advantage/skills/jade_seal.lua', 'c80c295e83fbf4f334827f44d45aa5c315daa7bbbf6fa39b8311d9959e8dfc72'],
   ['pkg/strategic_advantage/skills/lure_tiger.lua', 'bc0f145d14aed7f09cfd02621391223fd78719331b8646c7207ca1b7e668717b'],

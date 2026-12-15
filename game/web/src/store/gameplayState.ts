@@ -8,6 +8,11 @@ export const GAMEPLAY_ITEMS = [
 ] as const;
 export type GameplayItemType = typeof GAMEPLAY_ITEMS[number];
 
+export interface CardTipEntry {
+  content: string;
+  type: 'normal' | 'warning';
+}
+
 export interface GameplayItem {
   id: string | number;
   enabled: boolean;
@@ -18,6 +23,8 @@ export interface GameplayItem {
   skill_name?: string;
   refresh_data?: unknown;
   disabledReason?: string;
+  prohibitReason?: string;
+  cardTip?: CardTipEntry[];
 }
 
 export interface GameplayScene {
@@ -106,20 +113,75 @@ function boundedValue(value: unknown, depth = 0, seen = new Set<object>(), budge
   return result;
 }
 
+const VALID_CARD_COLORS = new Set(['black', 'red', 'nocolor', 'unknown']);
+const VALID_CARD_TYPES = new Set(['basic', 'trick', 'equip', 'notype']);
+const VALID_CARD_SUBTYPES = new Set([
+  'basic', 'normal_trick', 'delayed_trick',
+  'weapon', 'armor', 'defensive_ride', 'offensive_ride', 'treasure', 'unknown',
+]);
+
+function publicCardMarks(value: unknown): { origName: string; name: string; value: string }[] | undefined {
+  if (!Array.isArray(value) || value.length === 0) return undefined;
+  const out: { origName: string; name: string; value: string }[] = [];
+  for (const raw of value.slice(0, 12)) {
+    const entry = record(raw);
+    if (!entry) continue;
+    const origName = typeof entry.origName === 'string' && entry.origName.length <= 120 &&
+      !/[\u0000-\u001F\u007F]/.test(entry.origName) ? entry.origName : '';
+    const name = typeof entry.name === 'string' && entry.name.length <= 120 &&
+      !/[\u0000-\u001F\u007F]/.test(entry.name) ? entry.name : origName;
+    const val = typeof entry.value === 'string' && entry.value.length <= 120 &&
+      !/[\u0000-\u001F\u007F]/.test(entry.value) ? entry.value : '';
+    if (origName) out.push({ origName, name, value: val });
+  }
+  return out.length > 0 ? out : undefined;
+}
+
+function publicCardTips(value: unknown): CardTipEntry[] | undefined {
+  if (!Array.isArray(value) || value.length === 0) return undefined;
+  const out: CardTipEntry[] = [];
+  for (const raw of value.slice(0, 4)) {
+    const entry = record(raw);
+    if (!entry || typeof entry.content !== 'string' || !entry.content.length || entry.content.length > 160 ||
+        /[\u0000-\u001F\u007F]/.test(entry.content)) continue;
+    out.push({ content: entry.content, type: entry.type === 'warning' ? 'warning' : 'normal' });
+  }
+  return out.length > 0 ? out : undefined;
+}
+
 /** CardItem.card may be a native Card object; only its public face is useful. */
 function publicCard(value: unknown): unknown {
   if (value === null) return null;
   const data = record(value);
   if (!data) return undefined;
   const card: Record<string, unknown> = {};
-  for (const key of ['name', 'trueName', 'extension', 'picName', 'footnote'] as const) {
-    if (typeof data[key] === 'string' && data[key].length <= 120 &&
+  for (const key of ['name', 'trueName', 'extension', 'picName', 'footnote', 'virtName', 'uiName', 'dynamicName'] as const) {
+    if (typeof data[key] === 'string' && data[key].length <= 160 &&
         !/[\u0000-\u001F\u007F]/.test(data[key])) card[key] = data[key];
   }
-  if (typeof data.suit === 'number' && Number.isInteger(data.suit) && data.suit >= 0 && data.suit <= 4)
+  if (typeof data.dynamicDesc === 'string' && data.dynamicDesc.length > 0 && data.dynamicDesc.length <= 8000 &&
+      !/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(data.dynamicDesc)) {
+    card.dynamicDesc = data.dynamicDesc;
+  }
+  if (typeof data.suit === 'number' && Number.isInteger(data.suit) && data.suit >= 0 && data.suit <= 5)
     card.suit = data.suit;
   if (typeof data.number === 'number' && Number.isInteger(data.number) && data.number >= 0 && data.number <= 13)
     card.number = data.number;
+  if (typeof data.color === 'string' && VALID_CARD_COLORS.has(data.color))
+    card.color = data.color;
+  if (typeof data.type === 'string' && VALID_CARD_TYPES.has(data.type))
+    card.type = data.type;
+  if (typeof data.subtype === 'string' && VALID_CARD_SUBTYPES.has(data.subtype))
+    card.subtype = data.subtype;
+  if (typeof data.range === 'number' && Number.isInteger(data.range) && data.range >= 0 && data.range <= 99)
+    card.range = data.range;
+  if (Array.isArray(data.specialSkills)) {
+    const skills = data.specialSkills.slice(0, 8).filter((s): s is string =>
+      typeof s === 'string' && s.length > 0 && s.length <= 80 && !/[\u0000-\u001F\u007F]/.test(s));
+    if (skills.length > 0) card.specialSkills = skills;
+  }
+  const marks = publicCardMarks(data.marks);
+  if (marks) card.marks = marks;
   return card;
 }
 
@@ -165,6 +227,12 @@ function mergeItem(prior: GameplayItem | undefined, raw: unknown): GameplayItem 
   } else if (prior && 'refresh_data' in prior) next.refresh_data = prior.refresh_data;
   if (typeof data.disabledReason === 'string') next.disabledReason = data.disabledReason.slice(0, 300);
   else if (prior?.disabledReason) next.disabledReason = prior.disabledReason;
+  if (typeof data.prohibitReason === 'string') next.prohibitReason = data.prohibitReason.slice(0, 160);
+  else if (prior?.prohibitReason) next.prohibitReason = prior.prohibitReason;
+  if ('cardTip' in data) {
+    const tips = publicCardTips(data.cardTip);
+    if (tips) next.cardTip = tips;
+  } else if (prior?.cardTip) next.cardTip = prior.cardTip;
   return next;
 }
 

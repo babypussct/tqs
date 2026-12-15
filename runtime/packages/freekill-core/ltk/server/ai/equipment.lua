@@ -26,6 +26,8 @@ end
 -- Other seats' equipment can be evaluated using public state.
 function Equipment.publicValue(card, player, equipped)
   local value = effects[card.name] or 48
+  -- Losing the installed brush causes the holder to lose all current HP.
+  if equipped and card.name == "siming_brush" then value = value + 600 end
   if card.name == "sa__breastplate" and player.hp <= 2 then value = value + 50 end
   if card.name == "vine" and (player.chained or player.hp <= 1) then value = value - 28 end
   if card.name == "peace_spell" and player.chained then value = value + 24 end
@@ -189,6 +191,35 @@ function Equipment.gain(ai, card, player)
     end
   end
   local value = own and Equipment.value(ai, card, false) or Equipment.publicValue(card, player, false)
+  if card.name == "siming_brush" and own then
+    value = value + 100 * player:getLostHp() + 25 * math.max(0, 6 - player:getHandcardNum())
+  end
+  -- Only forecast the fourth relic in an empty slot, without guessing
+  -- which incumbent a subsequent replacement prompt would remove.
+  if own and card.package and card.package.name == "nine_variations" and
+      player:hasEmptyEquipSlot(card.sub_type) and player.kingdom ~= "unknown" then
+    local count, cauldron = 1, card.name == "nine_tripod_cauldrons"
+    for _, old in ipairs(player:getEquipCards()) do
+      if old.package and old.package.name == "nine_variations" then
+        count = count + 1
+        cauldron = cauldron or old.name == "nine_tripod_cauldrons"
+      end
+    end
+    if cauldron and count >= 4 then value = value + 1000 end
+  end
+  -- White Kylin resolves before installation. Its thunder damage also hits
+  -- our allies and can propagate through chains. Keep the projected state local.
+  if card.name == "white_kylin" and own and ai:isHegemonyAI() then
+    value = value + ai:getBenefitOfEvents(function(logic)
+      for _, target in ipairs(ai.room.alive_players) do
+        if target ~= player and logic:getProjectedProperty(target, "hp") >
+            logic:getProjectedProperty(player, "hp") then
+          logic:damage{from = player, to = target, damage = 1,
+            damageType = fk.ThunderDamage, skillName = "#white_kylin_skill"}
+        end
+      end
+    end)
+  end
   return value - cost - 12
 end
 

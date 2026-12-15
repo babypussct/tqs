@@ -1,0 +1,4 @@
+path,operation,before_sha256,after_sha256,pin,blob,source
+packages/freekill-core/ltk/server/ai/hegemony_trigger.lua,replace,22adcd16bef6ee0c91c4cf69a76121dc164421c430265ec6c96ea3c648c82a92,9ad27bfedad3c0ef7b50198697b9c78e7876fff74533d0eb5545a715c4af93a8,,,M2b.4 reviewed Zhengbi owner
+packages/freekill-core/ltk/server/ai/tqsvn/registry.lua,replace,ee647c90efbeb9c732b37266013395413ad3aeca2e682aa2d085fa1dc2ea5512,970fb741a6b6a39a69684ff055b38d1ee7b25d06d586ac182ba058ca277b31c6,,,M2b.4 reviewed Zhengbi owner
+packages/freekill-core/ltk/server/ai/tqsvn/skills/ld__zhengbi.lua,add,,4c82406762f58aee6d2f9977422e046460c238fe8d08c2d3c13a13535547456b,,,M2b.4 reviewed Zhengbi owner

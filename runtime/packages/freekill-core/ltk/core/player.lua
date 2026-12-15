@@ -510,9 +510,11 @@ end
 --- 获取角色是否被移除(不计入座位)
 ---@return boolean
 function Player:isRemoved()
-  for mark, _ in pairs(self.mark) do
-    if mark == MarkEnum.PlayerRemoved then return true end
-    if mark:startsWith(MarkEnum.PlayerRemoved .. "-") then
+  local removed = MarkEnum.PlayerRemoved
+  local prefix = removed .. "-"
+  for mark in pairs(self.mark) do
+    if mark == removed then return true end
+    if mark:startsWith(prefix) then
       for _, suffix in ipairs(MarkEnum.TempMarkSuffix) do
         if mark:find(suffix, 1, true) then return true end
       end
@@ -573,14 +575,16 @@ function Player:distanceTo(other, mode, ignore_dead, excludeIds, excludeSkills, 
   if temp ~= other then
     print("Distance malfunction: start and end does not match.")
   end
-  local left = #(ignore_dead and Fk:currentRoom().players or Fk:currentRoom().alive_players) - right - #table.filter(Fk:currentRoom().alive_players, function(p) return p:isRemoved() end)
-  local ret = 0
-  if mode == "left" then
-    ret = left
-  elseif mode == "right" then
-    ret = right
-  else
-    ret = math.min(left, right)
+  -- Right-only queries need no reverse traversal. For other modes keep
+  -- the upstream distinction between all seats and removed living seats.
+  local ret = right
+  if mode ~= "right" then
+    local room = Fk:currentRoom()
+    local left = #(ignore_dead and room.players or room.alive_players) - right
+    for _, p in ipairs(room.alive_players) do
+      if p:isRemoved() then left = left - 1 end
+    end
+    ret = mode == "left" and left or math.min(left, right)
   end
 
   local status_skills = Fk:currentRoom().status_skills[DistanceSkill] or Util.DummyTable  ---@type DistanceSkill[]

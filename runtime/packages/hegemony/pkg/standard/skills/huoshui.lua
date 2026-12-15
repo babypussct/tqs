@@ -68,7 +68,8 @@ end)
 huoshui:addEffect(fk.PreCardEffect, {
   anim_type = "offensive",
   can_trigger = function (self, event, target, player, data)
-    return data.from == player and player:hasSkill(huoshui.name) and
+    -- Effects directed at a card have no player whose kingdom can be checked.
+    return data.to ~= nil and data.from == player and player:hasSkill(huoshui.name) and
       player.room:getCurrent() == player and
       not H.compareKingdomWith(data.to, player) and not H.allGeneralsRevealed(data.to)
   end,

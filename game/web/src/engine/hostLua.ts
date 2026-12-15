@@ -192,19 +192,149 @@ function FClient:changeSelf(id) self._self = self.players[id] or self._self end
 function FClient:saveRecord() end
 function FClient:saveGameData() end
 function FClient:installMyAESKey() end
--- Explain only a prohibition actually returned by an installed native skill.
--- This metadata never changes card/target validity or the reply payload.
+-- Explain prohibitions and tips using the same upstream FreeKill status/card
+-- skill contract as ltk/client/util.lua (getCardProhibitReason / getCardTip).
+-- This display metadata never changes card/target validity or the reply payload.
+local function resolve_card_prohibit_reason(card)
+  if not card or not Self then return '' end
+  local handler = ClientInstance and ClientInstance.current_request_handler
+  if not handler or not ClientInstance.request_handlers then return '' end
+  local active_cls = ClientInstance.request_handlers['AskForUseActiveSkill']
+  if active_cls and not handler:isInstanceOf(active_cls) then return '' end
+  local method = ''
+  local pattern = handler.pattern or '.'
+  local cls_name = handler.class and handler.class.name or ''
+  if cls_name == 'ReqPlayCard' then
+    method = 'play'
+  elseif cls_name == 'ReqResponseCard' then
+    method = 'response'
+  elseif cls_name == 'ReqUseCard' then
+    method = 'use'
+  elseif handler.skill_name == 'discard_skill' then
+    method = 'discard'
+  end
+  if method == '' then return '' end
+  if method == 'play' then
+    local ok_skill, card_skill = pcall(card.getSkill, card, Self)
+    if not ok_skill or not card_skill then return '' end
+    local ok_can, can_use = pcall(card_skill.canUse, card_skill, Self, card)
+    if not ok_can or not can_use then return '' end
+    method = 'use'
+  else
+    local ok_match, matched = pcall(card.matchPattern, card, pattern)
+    if not ok_match or not matched then return '' end
+  end
+  local fn_table = { use = 'prohibitUse', response = 'prohibitResponse', discard = 'prohibitDiscard' }
+  local str_table = { use = 'method_use', response = 'method_response_play', discard = 'method_discard' }
+  local fn_name = fn_table[method]
+  if not fn_name then return '' end
+  local room = Fk:currentRoom()
+  local status_skills = room and room.status_skills and room.status_skills[ProhibitSkill] or {}
+  local matched_skill = nil
+  for _, skill in ipairs(status_skills) do
+    local fn = skill[fn_name]
+    if type(fn) == 'function' then
+      local ok, prohibited = pcall(fn, skill, Self, card)
+      if ok and prohibited then
+        matched_skill = skill
+        break
+      end
+    end
+  end
+  if not matched_skill then return '' end
+  local skill_name = matched_skill.name or (matched_skill.skeleton and matched_skill.skeleton.name) or ''
+  if type(skill_name) ~= 'string' or skill_name == '' then return '' end
+  local ret = Fk:translate(skill_name)
+  local prohibit_word = Fk:translate('prohibit')
+  local method_word = Fk:translate(str_table[method])
+  if ret ~= skill_name then
+    return ret .. ' ' .. prohibit_word .. ' ' .. method_word
+  elseif skill_name:endsWith('_prohibit') and skill_name:startsWith('#') then
+    return Fk:translate(skill_name:sub(2, -10)) .. ' ' .. prohibit_word .. ' ' .. method_word
+  end
+  return ret
+end
+
+local function resolve_card_tips(cid, selectable)
+  if not Self or math.type(cid) ~= 'integer' then return nil end
+  local handler = ClientInstance and ClientInstance.current_request_handler
+  if not handler or not ClientInstance.request_handlers then return nil end
+  local active_cls = ClientInstance.request_handlers['AskForUseActiveSkill']
+  if active_cls and not handler:isInstanceOf(active_cls) then return nil end
+  local selected = handler.pendings or {}
+  local selected_targets = {}
+  for i, pid in ipairs(handler.selected_targets or {}) do
+    local p = ClientInstance:getPlayerById(pid)
+    if p then selected_targets[#selected_targets + 1] = p end
+  end
+  local card = handler.selected_card
+  local skill = handler.skill_name and Fk.skills[handler.skill_name] or nil
+  local extra_data = handler.extra_data
+  local tips = {}
+  local function append_tip(raw)
+    if #tips >= 4 then return end
+    if type(raw) == 'string' and raw ~= '' then
+      tips[#tips + 1] = { content = raw:sub(1, 160), type = 'normal' }
+    elseif type(raw) == 'table' then
+      for _, entry in ipairs(raw) do
+        if #tips >= 4 then break end
+        if type(entry) == 'table' and type(entry.content) == 'string' and entry.content ~= '' then
+          local kind = entry.type == 'warning' and 'warning' or 'normal'
+          tips[#tips + 1] = { content = entry.content:sub(1, 160), type = kind }
+        elseif type(entry) == 'string' and entry ~= '' then
+          tips[#tips + 1] = { content = entry:sub(1, 160), type = 'normal' }
+        end
+      end
+    end
+  end
+  if skill then
+    if skill:isInstanceOf(ActiveSkill) then
+      local ok, tip = pcall(skill.cardTip, skill, Self, cid, selected, selected_targets, nil, selectable, extra_data)
+      if ok then append_tip(tip) end
+    elseif skill:isInstanceOf(ViewAsSkill) then
+      local ok, tip = pcall(skill.cardTip, skill, Self, cid, selected, selected_targets, nil, selectable, extra_data)
+      if ok then append_tip(tip) end
+      local ok_va, va_card = pcall(skill.viewAs, skill, Self, selected)
+      if ok_va and va_card then card = va_card end
+    end
+  end
+  if card then
+    local room = Fk:currentRoom()
+    local target_mods = room and room.status_skills and room.status_skills[TargetModSkill] or {}
+    for _, sk in ipairs(target_mods) do
+      if #tips >= 4 then break end
+      local ok, tip = pcall(sk.getCardTip, sk, Self, cid, selected, selected_targets, card, selectable, extra_data)
+      if ok then append_tip(tip) end
+    end
+    local ok_cs, cskill = pcall(card.getSkill, card, Self)
+    if ok_cs and cskill and type(cskill.cardTip) == 'function' then
+      local ok, tip = pcall(cskill.cardTip, cskill, Self, cid, selected, selected_targets, card, selectable, extra_data)
+      if ok then append_tip(tip) end
+    end
+  end
+  return #tips > 0 and tips or nil
+end
+
 local function annotate_card_reason(value)
   value.disabledReason = ''
-  if value.enabled ~= false or not Self or type(value.id) ~= 'number' then return end
+  value.prohibitReason = ''
+  if not Self or type(value.id) ~= 'number' then return end
+  value.cardTip = resolve_card_tips(value.id, value.enabled == true)
+  if value.enabled ~= false then return end
   local card = Fk:getCardById(value.id)
-  if not card or card.trueName ~= 'peach' then return end
-  for _, skill in ipairs(Fk:currentRoom().status_skills[ProhibitSkill] or {}) do
-    local name = skill.skeleton and skill.skeleton.name or skill.name
-    if (name == 'new_battle_royal&' or name == 'battle_royal&') and skill:prohibitUse(Self, card) then
-      value.disabledReason = name == 'new_battle_royal&' and '#web-peach-battle-new' or '#web-peach-battle-old'
-      return
+  if not card then return end
+  if card.trueName == 'peach' then
+    for _, skill in ipairs(Fk:currentRoom().status_skills[ProhibitSkill] or {}) do
+      local name = skill.skeleton and skill.skeleton.name or skill.name
+      if (name == 'new_battle_royal&' or name == 'battle_royal&') and skill:prohibitUse(Self, card) then
+        value.disabledReason = name == 'new_battle_royal&' and '#web-peach-battle-new' or '#web-peach-battle-old'
+        break
+      end
     end
+  end
+  local ok_reason, reason = pcall(resolve_card_prohibit_reason, card)
+  if ok_reason and type(reason) == 'string' and reason ~= '' then
+    value.prohibitReason = reason:sub(1, 160)
   end
 end
 
@@ -289,6 +419,7 @@ local public_list_marks = {
   ['@ld__xuanhuo_skills-turn'] = 'skill',
   ['@ol_heg__chenglue-turn'] = 'suit',
   ['@ty_heg__zhente-turn'] = 'color',
+  ['@re__qianxi-turn'] = 'color',
   ['@xiongnve-turn'] = 'kingdom',
   ['@nos_heg__xiongnve_kingdom-phase'] = 'kingdom',
   ['@&ld__xing'] = 'general',
@@ -356,23 +487,93 @@ local function project_public_mark(data, banner)
   return banner and {name, value} or {id, name, value}
 end
 
-local function project_card(value)
+local function project_card_marks(card, orig_card)
+  local source = nil
+  local id = (orig_card and math.type(orig_card.id) == 'integer' and orig_card.id ~= 0 and orig_card.id)
+    or (card and math.type(card.id) == 'integer' and card.id ~= 0 and card.id)
+    or nil
+  if id then
+    local room = Fk and type(Fk.currentRoom) == 'function' and Fk:currentRoom()
+    source = room and room.card_marks and room.card_marks[id] or nil
+  elseif type(card) == 'table' then
+    local raw_mark = rawget(card, 'mark')
+    if type(raw_mark) == 'table' then source = raw_mark end
+  end
+  if type(source) ~= 'table' then return nil end
+  local marks = {}
+  for k, v in pairs(source) do
+    if type(k) == 'string' and #k <= 120 and k:startsWith('@') and v and v ~= 0 then
+      local val_str = ''
+      if not k:startsWith('@@') then
+        if type(v) == 'table' then
+          local parts = {}
+          for _, item in ipairs(v) do
+            if #parts >= 8 then break end
+            if type(item) == 'string' or finite_number(item) then
+              local translated = Fk:translate(tostring(item))
+              parts[#parts + 1] = type(translated) == 'string' and translated or tostring(item)
+            end
+          end
+          val_str = table.concat(parts, ' ')
+        elseif type(v) == 'string' or finite_number(v) then
+          local translated = Fk:translate(tostring(v))
+          val_str = type(translated) == 'string' and translated or tostring(v)
+        end
+      end
+      local label = Fk:translate(k)
+      marks[#marks + 1] = {
+        origName = k,
+        name = (type(label) == 'string' and label or k):sub(1, 120),
+        value = val_str:sub(1, 120),
+      }
+    end
+  end
+  if #marks == 0 then return nil end
+  table.sort(marks, function(a, b) return a.origName < b.origName end)
+  if #marks > 12 then
+    local trimmed = {}
+    for i = 1, 12 do trimmed[i] = marks[i] end
+    marks = trimmed
+  end
+  return marks
+end
+
+-- Project the full authoritative public CardModel fields matching upstream
+-- ltk/client/util.lua:getCardData(id, true) + CardItem.qml without ever
+-- crossing raw Lua Card userdata, card IDs or private state.
+local function project_card(value, owner, orig_card)
   if type(value) ~= 'table' then return nil end
   local card = {}
-  for _, key in ipairs({'name', 'trueName', 'suit', 'number'}) do
+  local base = orig_card or value
+  for _, key in ipairs({'name', 'trueName'}) do
+    local field = base[key]
+    if type(field) == 'string' and #field <= 120 then card[key] = field end
+  end
+  for _, key in ipairs({'suit', 'number'}) do
     local field = value[key]
-    if key == 'name' or key == 'trueName' then
-      if type(field) == 'string' and #field <= 120 then card[key] = field end
-    elseif finite_number(field) then
-      card[key] = field
-    end
+    if finite_number(field) then card[key] = field end
+  end
+  if orig_card and type(value.name) == 'string' and #value.name <= 120 and value.name ~= orig_card.name then
+    card.virtName = value.name
+  end
+  if type(value.getColorString) == 'function' then
+    local ok, color = pcall(value.getColorString, value)
+    if ok and type(color) == 'string' and #color <= 24 then card.color = color end
+  end
+  if type(value.getTypeString) == 'function' then
+    local ok, card_type = pcall(value.getTypeString, value)
+    if ok and type(card_type) == 'string' and #card_type <= 24 then card.type = card_type end
+  end
+  if type(value.getSubtypeString) == 'function' then
+    local ok, subtype = pcall(value.getSubtypeString, value)
+    if ok and type(subtype) == 'string' and #subtype <= 40 then card.subtype = subtype end
   end
   -- The native QML client resolves card art from the card's package/name and
   -- lets an active FilterSkill override the picture through getPicName().
   -- Keep those two public display hints so the web client can make the same
   -- exact lookup instead of guessing that (for example) every "slash" is the
   -- espionage "stab__slash" artwork.
-  local package = value.package
+  local package = base.package or value.package
   local extension = package and package.extensionName
   if type(extension) == 'string' and #extension <= 120 and extension ~= '' then
     card.extension = extension
@@ -383,7 +584,79 @@ local function project_card(value)
       card.picName = pic_name
     end
   end
+  if card.subtype == 'weapon' and type(value.getAttackRange) == 'function' then
+    local effective_owner = owner or Self
+    local range_ok, range = pcall(value.getAttackRange, value, effective_owner)
+    if range_ok and finite_number(range) then card.range = range end
+  end
+  -- Mirror Ltk:getCardUIName for rides (+1 / -1 / +2 / -3 / ±1) and explicit ui_name.
+  if type(value.ui_name) == 'string' and #value.ui_name <= 40 and value.ui_name ~= '' then
+    card.uiName = value.ui_name
+  elseif card.subtype == 'defensive_ride' then
+    card.uiName = '+1'
+  elseif card.subtype == 'offensive_ride' then
+    card.uiName = '-1'
+  end
+  if type(value.special_skills) == 'table' and #value.special_skills > 0 then
+    local specials = {}
+    for _, sk in ipairs(value.special_skills) do
+      if #specials >= 8 then break end
+      if type(sk) == 'string' and #sk <= 80 then specials[#specials + 1] = sk end
+    end
+    if #specials > 0 then card.specialSkills = specials end
+  end
+  local marks = project_card_marks(value, orig_card)
+  if marks then card.marks = marks end
+  if type(value.dynamicName) == 'function' and type(value.getDynamicName) == 'function' then
+    local ok, dyn_name = pcall(value.getDynamicName, value, Self)
+    if ok and type(dyn_name) == 'string' and dyn_name ~= '' and #dyn_name <= 160 then
+      card.dynamicName = dyn_name
+    end
+  end
+  if type(value.dynamicDesc) == 'function' and type(value.getDynamicDescription) == 'function' then
+    local ok, dyn_desc = pcall(value.getDynamicDescription, value, Self)
+    if ok and type(dyn_desc) == 'string' and dyn_desc ~= '' and #dyn_desc <= 8000 then
+      card.dynamicDesc = dyn_desc
+    end
+  end
   return next(card) and card or nil
+end
+
+local function project_card_by_id(id, owner)
+  if math.type(id) ~= 'integer' then return nil end
+  local ok, card = pcall(Fk.getCardById, Fk, id)
+  if not ok or not card then return nil end
+  local orig = nil
+  if card.skillName and card.skillName ~= '' then
+    local ok_orig, raw_orig = pcall(Fk.getCardById, Fk, id, true)
+    if ok_orig and raw_orig then orig = raw_orig end
+  end
+  local effective_owner = owner
+  if not effective_owner and ClientInstance and type(ClientInstance.getCardOwner) == 'function' then
+    local ok_owner, card_owner = pcall(ClientInstance.getCardOwner, ClientInstance, id)
+    if ok_owner then effective_owner = card_owner end
+  end
+  local projected = project_card(card, effective_owner, orig)
+  if projected and effective_owner and type(effective_owner.getVirtualEquip) == 'function' then
+    local ok_ve, vcard = pcall(effective_owner.getVirtualEquip, effective_owner, id)
+    if ok_ve and vcard and type(vcard.name) == 'string' and #vcard.name <= 120 then
+      if vcard.name ~= projected.name then projected.virtName = vcard.name end
+      local v_sub_ok, v_sub = pcall(vcard.getSubtypeString, vcard)
+      if v_sub_ok and type(v_sub) == 'string' and #v_sub <= 40 then projected.subtype = v_sub end
+      if v_sub == 'weapon' and type(vcard.getAttackRange) == 'function' then
+        local r_ok, r = pcall(vcard.getAttackRange, vcard, effective_owner)
+        if r_ok and finite_number(r) then projected.range = r end
+      end
+      if type(vcard.ui_name) == 'string' and #vcard.ui_name <= 40 and vcard.ui_name ~= '' then
+        projected.uiName = vcard.ui_name
+      elseif v_sub == 'defensive_ride' then
+        projected.uiName = '+1'
+      elseif v_sub == 'offensive_ride' then
+        projected.uiName = '-1'
+      end
+    end
+  end
+  return projected
 end
 
 local function request_card_face(id)
@@ -399,10 +672,9 @@ end
 -- never crosses the native Card object itself.
 local function project_card_item(value)
   if type(value) ~= 'table' then return end
-  local card = project_card(value.card)
+  local card = project_card(value.card, Self)
   if not card and math.type(value.id) == 'integer' then
-    local ok, native_card = pcall(Fk.getCardById, Fk, value.id)
-    if ok then card = project_card(native_card) end
+    card = project_card_by_id(value.id, Self)
     card = card or request_card_face(value.id)
   end
   value.card = card
@@ -508,23 +780,11 @@ end
 -- Never resolve a hidden ID into its true name or artwork on the JS side.
 local function project_public_card(card, owner)
   if not card then return nil end
-  local result = {name = card.name, suit = card.suit, number = card.number}
-  local subtype_ok, subtype = pcall(card.getSubtypeString, card)
-  if subtype_ok and type(subtype) == 'string' and #subtype <= 40 then result.subtype = subtype end
-  local package = card.package
-  local extension = package and package.extensionName
-  if type(extension) == 'string' and #extension <= 120 and extension ~= '' then result.extension = extension end
-  if type(card.getPicName) == 'function' then
-    local pic_ok, pic_name = pcall(card.getPicName, card)
-    if pic_ok and type(pic_name) == 'string' and #pic_name <= 120 and pic_name ~= '' then
-      result.picName = pic_name
-    end
+  if math.type(card.id) == 'integer' and card.id ~= 0 then
+    local by_id = project_card_by_id(card.id, owner)
+    if by_id then return by_id end
   end
-  if result.subtype == 'weapon' and type(card.getAttackRange) == 'function' then
-    local range_ok, range = pcall(card.getAttackRange, card, owner)
-    if range_ok and finite_number(range) then result.range = range end
-  end
-  return result
+  return project_card(card, owner)
 end
 
 -- QML displays the pile's total count but lists only visible faces in ViewPile.
@@ -627,8 +887,7 @@ local function project_table_card(id)
     visible = ok and known == true
   end
   if not visible then return {known = false} end
-  local card = Fk:getCardById(id)
-  local result = project_public_card(card, nil)
+  local result = project_card_by_id(id, nil)
   if not result then return {known = false} end
   result.known = true
   local note = web_table_notes[id]
@@ -665,6 +924,19 @@ local table_action_logs = {
   ['#UseCard'] = true, ['#UseCardToTargets'] = true, ['#UseCardToCard'] = true,
   ['#ResponsePlayCard'] = true, ['#InvokeSkill'] = true, ['#InvokeSkillTo'] = true,
 }
+
+local function alliance_prompt(h)
+  if not h or h.skill_name ~= 'alliance&' then return end
+  local count = #(h.pendings or {})
+  local id = h.selected_targets and h.selected_targets[1]
+  local target = id and ClientInstance:getPlayerById(id)
+  local prefix = 'Hợp Tung · Đã chọn ' .. count .. '/3 · '
+  if count == 0 then return prefix .. 'Chọn 1–3 lá có dấu Hợp' end
+  if not target then return prefix .. 'Chọn người nhận' end
+  local H = require 'packages.hegemony.util'
+  local draw = H.compareKingdomWith(target, h.player, true) and count or 0
+  return prefix .. 'Rút bù ' .. draw .. ' lá'
+end
 
 function FClient:notifyUI(command, data)
   if command == 'EnterRoom' then install_reconnect_skill_projection() end
@@ -772,6 +1044,7 @@ function FClient:notifyUI(command, data)
     -- every delta (including the first selection update) to avoid replacing
     -- it with an empty/raw request key.
     local current_handler = ClientInstance and ClientInstance.current_request_handler
+    data._prompt = alliance_prompt(current_handler) or data._prompt
     local fallback_prompt = current_handler and current_handler._web_prompt_fallback
     if (data._prompt == nil or data._prompt == '') and type(fallback_prompt) == 'string' then
       data._prompt = fallback_prompt
@@ -784,6 +1057,8 @@ function FClient:notifyUI(command, data)
       local state = {id = value.id, enabled = item and item.enabled}
       annotate_card_reason(state)
       value.disabledReason = state.disabledReason
+      value.prohibitReason = state.prohibitReason
+      value.cardTip = state.cardTip
     end
     for _, entry in ipairs(data._new or {}) do
       if entry.type == 'CardItem' then
@@ -822,7 +1097,7 @@ local function emit_web_request_snapshot()
   local h = ClientInstance and ClientInstance.current_request_handler
   local scene = h and h.scene
   if not scene then return end
-  local snapshot_prompt = h.prompt
+  local snapshot_prompt = alliance_prompt(h) or h.prompt
   if snapshot_prompt == nil or snapshot_prompt == '' then
     snapshot_prompt = h._web_prompt_fallback or ''
   end
@@ -924,19 +1199,19 @@ function __host_recv(command, hex, is_request)
   end
   -- Lua tracks all hand sizes while MoveCards only forwards visibility data
   -- to QML. Publish counts for the board without forwarding any card IDs.
-  if command == 'MoveCards' or command == 'Reconnect' then
+  if command == 'MoveCards' or command == 'Reconnect' or command == 'SetCardMark' or command == 'FilterCard' then
     for _, player in ipairs(ClientInstance.players) do
-      J.ui('PropertyUpdate', to_json({player.id, 'handcardNum', player:getHandcardNum()}))
+      if command == 'MoveCards' or command == 'Reconnect' then
+        J.ui('PropertyUpdate', to_json({player.id, 'handcardNum', player:getHandcardNum()}))
+      end
       local equipment = {}
       for _, id in ipairs(player:getCardIds('e')) do
-        local card = Fk:getCardById(id)
-        local projected = project_public_card(card, player)
+        local projected = project_card_by_id(id, player)
         if projected then table.insert(equipment, projected) end
       end
       local delayed_tricks = {}
       for _, id in ipairs(player:getCardIds('j')) do
-        local card = Fk:getCardById(id)
-        local projected = project_public_card(card, player)
+        local projected = project_card_by_id(id, player)
         if projected then table.insert(delayed_tricks, projected) end
       end
       J.ui('EquipmentUpdate', to_json({player.id, equipment, delayed_tricks}))
@@ -954,8 +1229,7 @@ function __host_recv(command, hex, is_request)
     if Self and ClientInstance and table.contains(ClientInstance.players, Self) then
       local self_hand = {}
       for _, id in ipairs(Self:getCardIds('h')) do
-        local c = Fk:getCardById(id)
-        local proj = project_public_card(c, Self)
+        local proj = project_card_by_id(id, Self)
         if proj then
           proj.id = id
           table.insert(self_hand, proj)
@@ -963,13 +1237,64 @@ function __host_recv(command, hex, is_request)
       end
       J.ui('SelfHand', to_json(self_hand))
     end
+    if command == 'SetCardMark' then
+      local h = ClientInstance and ClientInstance.current_request_handler
+      if h and h.scene and h.skillButtonValidity and h.scene:getAllItems('SkillButton')['alliance&'] then
+        if h.skill_name == 'alliance&' then
+          -- Native deselection revalidates the other cards, targets and OK.
+          local invalid = table.find(h.pendings or {}, function(id)
+            return not Fk.skills['alliance&']:cardFilter(h.player, id, {}, {})
+          end)
+          if invalid then
+            h:update('CardItem', invalid, 'click', { selected = false })
+          else
+            h:updateUnselectedCards()
+          end
+        elseif not h.skill_name and not h.selected_card then
+          h.scene:update('SkillButton', 'alliance&', { enabled = not not h:skillButtonValidity('alliance&') })
+        end
+      end
+    end
     -- Keep an already-open card request aligned with the same native state.
-    -- This is what makes a discard followed by a draw visible immediately,
-    -- instead of waiting for another request delta.
+    -- This is what makes a discard followed by a draw, or a live card mark /
+    -- FilterSkill update, visible immediately instead of waiting for another
+    -- request delta.
     emit_web_request_snapshot()
   elseif command == 'SyncDrawPile' or command == 'ShuffleDrawPile' or command == 'ChangeCardArea' then
     -- These native callbacks can change both piles without a MoveCards.
     emit_web_piles()
+  elseif command == 'PropertyUpdate' or command == 'AddSkill' or command == 'LoseSkill' then
+    -- Dynamic weapon range (e.g. scaly_wings = lostHp) and FilterSkills
+    -- (e.g. hs__hongyan) can change card faces without a MoveCards event.
+    if ClientInstance then
+      for _, player in ipairs(ClientInstance.players) do
+        local equip_ids = player:getCardIds('e')
+        if #equip_ids > 0 then
+          local equipment = {}
+          for _, id in ipairs(equip_ids) do
+            local projected = project_card_by_id(id, player)
+            if projected then table.insert(equipment, projected) end
+          end
+          local delayed_tricks = {}
+          for _, id in ipairs(player:getCardIds('j')) do
+            local projected = project_card_by_id(id, player)
+            if projected then table.insert(delayed_tricks, projected) end
+          end
+          J.ui('EquipmentUpdate', to_json({player.id, equipment, delayed_tricks}))
+        end
+      end
+      if (command == 'AddSkill' or command == 'LoseSkill') and Self and table.contains(ClientInstance.players, Self) then
+        local self_hand = {}
+        for _, id in ipairs(Self:getCardIds('h')) do
+          local proj = project_card_by_id(id, Self)
+          if proj then
+            proj.id = id
+            table.insert(self_hand, proj)
+          end
+        end
+        J.ui('SelfHand', to_json(self_hand))
+      end
+    end
   end
   if command == 'MoveCards' or command == 'Reconnect' or command == 'SetPlayerPile' or
       command == 'ChangeSelf' or command == 'ShowCard' or command == 'FilterCard' or
@@ -1113,9 +1438,9 @@ end
 -- against the request's visible_data. Hidden cards never cross to React.
 function __web_visible_card(id)
   if not valid_card_id(id) then return nil end
-  local card = Fk:getCardById(id)
-  if not card then return request_card_face(id) end
-  return { name = card.name, suit = card.suit, number = card.number }
+  local projected = project_card_by_id(id, nil)
+  if projected then return projected end
+  return request_card_face(id)
 end
 
 -- Dispatch against the installed upstream Poxi rules (including expansion
@@ -1326,23 +1651,38 @@ function __web_init_display_translations(extra)
     visible_count = visible_count + 1
     visible_bytes = visible_bytes + #key + #value
   end
-  -- Keep common card names and all visible general identities before the
-  -- overlay. The overlay owns the baseline skill descriptions, while these
-  -- keys cover card-name dialogs and prefixed general identities such as
-  -- ld__bianfuren. Lua table iteration order is unspecified, so neither set
-  -- may depend on where an expansion happens to appear in Fk.generals.
-  for _, key in ipairs({'slash', 'jink', 'peach', 'analeptic', 'nullification',
-      'fire_slash', 'fire__slash', 'thunder_slash', 'thunder__slash', 'duel', 'snatch', 'dismantlement',
-      'indulgence', 'supply_shortage', 'collateral', 'amazing_grace',
-      'ex_nihilo', 'god_salvation', 'savage_assault', 'archery_attack',
-      'iron_chain', 'lightning',
-      'crossbow', 'zhuge_crossbow', 'qinggang_sword', 'double_swords', 'blade', 'spear',
-      'axe', 'halberd', 'kylin_bow', 'ice_sword', 'guding_blade', 'fan', 'triblade',
-      'six_swords', 'dragon_phoenix', 'yangsui_spear', 'serpent_slayer_sword',
-      'eight_diagram', 'nioh_shield', 'silver_lion', 'vine', 'breastplate', 'iron_armor', 'amiantus_robe',
-      'jueying', 'dilu', 'zhuahuangfeidian', 'white_kylin',
-      'chitu', 'dayuan', 'zixing', 'tianlu', 'liulongcanjia', 'mobile__liulongcanjia',
-      'wooden_ox', 'role__wooden_ox', 'jade_seal', 'dunjia_book', 'nine_tripod_cauldrons', 'turban_shell_cup', 'rare_treasure'}) do
+  -- Keep EVERY registered card type from Fk.all_card_types (not a stale static
+  -- subset) plus common card/mark keys before the overlay. This ensures all
+  -- Hegemony packs (standard_cards, strategic_advantage, nine_variations,
+  -- lord_cards, m_lord_cards) expose their exact upstream names, descriptions,
+  -- card skills, and special skills to React.
+  local card_keys = {}
+  for name in pairs(Fk.all_card_types or {}) do
+    if type(name) == 'string' then card_keys[#card_keys + 1] = name end
+  end
+  table.sort(card_keys)
+  for _, name in ipairs(card_keys) do
+    keep(name); keep(':' .. name); keep('#' .. name)
+    local card = Fk.all_card_types[name]
+    if card then
+      if card.skill and type(card.skill.name) == 'string' then
+        keep(card.skill.name); keep(':' .. card.skill.name); keep('#' .. card.skill.name)
+      end
+      if card.equip_skill and type(card.equip_skill.name) == 'string' then
+        keep(card.equip_skill.name); keep(':' .. card.equip_skill.name); keep('#' .. card.equip_skill.name)
+      end
+      for _, special in ipairs(card.special_skills or {}) do
+        if type(special) == 'string' then
+          keep(special); keep(':' .. special); keep('#' .. special)
+        end
+      end
+    end
+  end
+  for _, key in ipairs({'fire_slash', 'thunder_slash', 'zhuge_crossbow', 'rare_treasure',
+      '@@alliance', '@@alliance-public', '@@alliance-inhand', '@@alliance-inhand-turn',
+      'recast', 'prohibit', 'method_use', 'method_response_play', 'method_discard',
+      'basic', 'trick', 'equip', 'delayed_trick', 'weapon', 'armor',
+      'defensive_ride', 'offensive_ride', 'treasure'}) do
     keep(key); keep(':' .. key); keep('#' .. key)
   end
   for name, general in pairs(Fk.generals or {}) do

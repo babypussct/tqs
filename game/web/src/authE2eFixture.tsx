@@ -10,6 +10,24 @@ GameAdapter.prototype.boot = async () => {
   useGameStore.getState().update({ phase: 'login', error: null });
 };
 
-void import('./App').then(({ default: App }) => {
+const failPersistenceOnce = new URLSearchParams(location.search).get('fail-persistence-once') === '1';
+
+void (async () => {
+  if (failPersistenceOnce) {
+    const { gameAuth } = await import('./gameAuth');
+    const authImpl = gameAuth as unknown as {
+      setPersistence: (persistence: unknown) => Promise<void>;
+    };
+    const originalSetPersistence = authImpl.setPersistence.bind(authImpl);
+    let failed = false;
+    authImpl.setPersistence = (persistence: unknown) => {
+      if (!failed) {
+        failed = true;
+        return Promise.reject(new DOMException('Simulated persistence failure', 'SecurityError'));
+      }
+      return originalSetPersistence(persistence);
+    };
+  }
+  const { default: App } = await import('./App');
   createRoot(document.getElementById('root')!).render(<App />);
-});
+})();

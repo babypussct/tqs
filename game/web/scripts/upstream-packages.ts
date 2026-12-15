@@ -88,7 +88,13 @@ export const UPSTREAM_PACKAGES: readonly UpstreamPackageSpec[] = PACKAGE_MANIFES
 
 /** Allow an isolated, caller-owned checkout to exercise the same audits. */
 export function resolveUpstreamRoot(defaultRoot: string): string {
-  return path.resolve(process.env.TQS_UPSTREAM_ROOT ?? defaultRoot);
+  if (process.env.TQS_UPSTREAM_ROOT) return path.resolve(process.env.TQS_UPSTREAM_ROOT);
+  const isolated = path.join(repositoryRoot, 'scratch', 'pinned', UPSTREAM_BASELINE_ID);
+  if (path.resolve(defaultRoot) === path.join(repositoryRoot, 'scratch', 'upstream') &&
+      UPSTREAM_PACKAGES.every(pkg => fs.existsSync(path.join(isolated, pkg.sourceDirectory, '.git')))) {
+    return isolated;
+  }
+  return path.resolve(defaultRoot);
 }
 
 export const UPSTREAM_PACKAGE_NAMES = UPSTREAM_PACKAGES.map(({ name }) => name);

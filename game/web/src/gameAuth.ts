@@ -15,6 +15,7 @@ import firebaseConfig from '../../../firebase-applet-config.json';
 import { userFacingError } from './engine/connectionMessages';
 import { googleLoginMode } from './googleAuthRouting';
 import { normalizeInitialGeneralCount } from '../../../src/game/gamePoolPacks';
+import { createRetryableOnce } from './features/entry/authInitState';
 
 const REDIRECT_ATTEMPT_KEY = 'tqs-game-google-redirect-attempt';
 export const gameGoogleLoginMode = googleLoginMode({
@@ -45,7 +46,7 @@ const app = initializeApp(config, 'tqs-game');
 export const gameAuth = getAuth(app);
 const googleProvider = new GoogleAuthProvider();
 const sessionUrl = import.meta.env.VITE_GAME_SESSION_URL || '/api/game/session';
-let persistenceReady: Promise<void> | null = null;
+const ensurePersistence = createRetryableOnce(() => setPersistence(gameAuth, browserLocalPersistence));
 
 export interface GamePoolPolicyPayload {
   schemaVersion: 1;
@@ -80,11 +81,6 @@ export class GameAccessError extends Error {
     super(message);
     this.name = 'GameAccessError';
   }
-}
-
-async function ensurePersistence(): Promise<void> {
-  persistenceReady ??= setPersistence(gameAuth, browserLocalPersistence);
-  await persistenceReady;
 }
 
 function localQaPreauthSession(): QaPreauthSession | null {

@@ -789,6 +789,12 @@ local xuanhuoSkills = {
   xuanhuo__hs__longdan = true, xuanhuo__hs__tieqi = true,
   xuanhuo__hs__liegong = true, xuanhuo__hs__kuanggu = true,
 }
+-- Sishiling records the already invoked public choices on the Jin lord.
+-- The pinned producer admits exactly these five skill names.
+local sishilingSkills = {
+  heg__shunfu = true, ld__fengying = true, jianglue = true,
+  yongjin = true, luanwu = true,
+}
 local function registeredGeneral(name)
   return name ~= "anjiang" and Fk and Fk.generals and Fk.generals[name] ~= nil
 end
@@ -806,9 +812,12 @@ local publicHegemonyLists = {
   end,
   ["@jianan_skills"] = function(name) return jiananSkills[name] end,
   ["@ld__xuanhuo_skills-turn"] = function(name) return xuanhuoSkills[name] end,
+  ["sishiling_used"] = function(name) return sishilingSkills[name] end,
   ["@ol_heg__chenglue-turn"] = function(name) return suits[name] end,
   ["@quanbian-phase"] = function(name) return suits[name] end,
+  ["@zhaoran-phase"] = function(name) return suits[name] or name == "log_nosuit" end,
   ["@ty_heg__zhente-turn"] = function(name) return colors[name] end,
+  ["@re__qianxi-turn"] = function(name) return colors[name] end,
   ["@xiongnve-turn"] = function(name) return kingdoms[name] end,
   ["@nos_heg__xiongnve_kingdom-phase"] = function(name) return kingdoms[name] end,
   ["@$ld__yigui-turn"] = registeredCardName,
@@ -834,6 +843,19 @@ local function validatedMarkNames(value, mark, validate)
 end
 
 projectHegemonyMark = function(room, seat, physical, id, mark, value)
+  -- mobile_sp/skills/jiaohua.lua records the owner's choices before a
+  -- face-down gain. The third distinct type is sent just before reset.
+  if mark == "mobile__jiaohua" then
+    if value == 0 then return 0, true end
+    local choices = stringArray(value, mark)
+    assert(#choices >= 1 and #choices <= 3, mark .. " expects one to three choices")
+    local available = {basic = true, trick = true, equip = true}
+    for _, choice in ipairs(choices) do
+      assert(available[choice], mark .. " invalid or repeated card type")
+      available[choice] = nil
+    end
+    return isOwner(seat, physical, id) and choices or 0, true
+  end
   if mark == "@@ty_heg__mingfa_delay" then
     if value == 0 then return 0, true end
     return playerIdArray(room, value, mark .. " player ID list"), true
@@ -841,6 +863,9 @@ projectHegemonyMark = function(room, seat, physical, id, mark, value)
   -- Jueyong's server trigger records physical card IDs and their original
   -- users. Clients display the pile from projected card moves and snapshots.
   if mark == "jueyong" then return 0, true end
+  -- Jinghe grants the skills via handleAddLoseSkills. Its recipient map
+  -- is only used server-side to revoke them at TurnStart or BuryVictim.
+  if mark == "ty_heg__jinghe_skills" then return 0, true end
   if mark == "ld__yigui_cards" then
     if value == 0 then return 0, true end
     return universalCardList(room, value, mark, false), true

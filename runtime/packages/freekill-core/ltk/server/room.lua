@@ -371,6 +371,23 @@ end
 function Room:setCardMark(card, mark, value)
   card:setMark(mark, value)
   if not card:isVirtual() then
+    if self:getSettings("gameMode") == "new_heg_mode" and mark:startsWith("@@alliance") then
+      local area = self:getCardArea(card.id)
+      if area == Card.DrawPile then return end
+      if area == Card.PlayerHand or area == Card.PlayerSpecial then
+        local owner = self:getCardOwner(card.id)
+        local physical = owner and owner._splayer
+        if physical and physical:getState() ~= fk.Player_Robot then
+          local payload = { card.id, mark, value }
+          if self.notifyPrivatePhysical then
+            self:notifyPrivatePhysical(owner, physical, "SetCardMark", payload)
+          elseif not self.card_wire_version then
+            physical:doNotify("SetCardMark", cbor.encode(payload))
+          end
+        end
+        return
+      end
+    end
     self:doBroadcastNotify("SetCardMark", {
       card.id,
       mark,

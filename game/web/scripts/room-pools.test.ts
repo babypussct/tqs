@@ -10,6 +10,7 @@ import { LuaRuntime } from '../src/engine/luaRuntime';
 import { GameAdapter, type RoomGeneral, type RoomPack, type RoomPacks, type PoolSummary } from '../src/engine/gameAdapter';
 import type { GameSession } from '../src/gameAuth';
 import { reduceUiEvent, initialSnapshot } from '../src/store/gameStore';
+import { HEGEMONY_SHOWCASE_GENERALS } from '../src/features/entry/heroShowcaseData';
 import { GAME_POOL_PACKS } from '../../../src/game/gamePoolPacks';
 import { loadUpstreamFiles, resolveUpstreamRoot } from './upstream-packages';
 
@@ -102,6 +103,11 @@ async function main() {
 
     const roomGenerals = rt.call<RoomGeneral[]>('__web_room_generals', 'new_heg_mode', []);
     assert.ok(roomGenerals.length >= baseline.generals, 'general QA listing must cover the native visible pool');
+    for (const showcase of HEGEMONY_SHOWCASE_GENERALS) {
+      const live = roomGenerals.find((candidate) => candidate.id === showcase.generalId && candidate.package === showcase.packId);
+      assert.ok(live, `HeroShowcase general ${showcase.generalId} must exist in live new_heg_mode roster`);
+      assert.equal(live.kingdom, showcase.kingdom, `HeroShowcase kingdom mismatch for ${showcase.generalId}`);
+    }
     const keepNames = new Set<string>();
     const keepGenerals: RoomGeneral[] = [];
     for (const candidate of roomGenerals) {
@@ -264,6 +270,22 @@ async function main() {
     `);
     assert.deepEqual(policyPacket.settings.disabledPack, restrictions.disabled,
       'stale mode-excluded policy IDs must never reach CreateRoom');
+    assert.equal(policyPacket.settings.password, '', 'default CreateRoom must send empty password');
+
+    // M6: optional room password validation and CBOR transmission.
+    const countBeforePw = notifications.length;
+    await assert.rejects(adapter.createRoom('Khoá lỗi', 2, 30, [], [], {}, 'a'.repeat(65)), /tối đa 64/);
+    await assert.rejects(adapter.createRoom('Khoá lỗi', 2, 30, [], [], {}, '   '), /khoảng trắng/);
+    await assert.rejects(adapter.createRoom('Khoá lỗi', 2, 30, [], [], {}, 'bad\npass'), /ký tự điều khiển/);
+    assert.equal(notifications.length, countBeforePw, 'invalid room passwords must never send CreateRoom');
+
+    await adapter.createRoom('Phòng có khóa', 2, 30, [], [], {}, 'TqsM6#Pass!');
+    assert.equal(notifications.length, countBeforePw + 1);
+    const pwPacket = rt.eval<{settings: Record<string, unknown>}>(`
+      local data = cbor.decode(__host_hex2bin('${notifications[countBeforePw].hex}'))
+      return {settings = data[4]}
+    `);
+    assert.equal(pwPacket.settings.password, 'TqsM6#Pass!', 'valid room password must be encoded in CreateRoom settings');
 
     // EnterRoom settings are server-owned. Verify client renders the echoed
     // package state and resets it when leaving / entering another room.

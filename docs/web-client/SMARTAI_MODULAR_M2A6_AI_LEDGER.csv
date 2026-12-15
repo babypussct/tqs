@@ -1,0 +1,5 @@
+path,operation,before_sha256,after_sha256,pin,blob,source
+packages/freekill-core/ltk/server/ai/hegemony_trigger.lua,replace,3020a0b9c18cd4595a9c750014193859bef209b32a752252c891e58e729dc618,d5f7db53842a3e71a992e8b5b44ee6f88012015f136335d3f5892ee4f4f4b4d1,,,M2a.6 reviewed Fangzhu owner and shared selector
+packages/freekill-core/ltk/server/ai/tqsvn/registry.lua,replace,11026fad62d3457469e5fc32f081892398cee653b866911257975cb7625f8ad2,ff7ea4605355ab00ac7060097c219806e6c61772b24fef45da169522e16ab4cd,,,M2a.6 reviewed Fangzhu owner and shared selector
+packages/freekill-core/ltk/server/ai/tqsvn/shared/card_selection.lua,add,,c369dbf8c59dc716071fba570dcd3122d8bcebeb1c68faebfa13bb12eb36f81b,,,M2a.6 reviewed Fangzhu owner and shared selector
+packages/freekill-core/ltk/server/ai/tqsvn/skills/hs__fangzhu.lua,add,,d62cdf97a20a6a3efd8da75b6f266f2f9093cf62e378d77806c9c239d7fa36d9,,,M2a.6 reviewed Fangzhu owner and shared selector

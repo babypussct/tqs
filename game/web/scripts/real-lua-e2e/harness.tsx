@@ -40,7 +40,12 @@ let bootError: string | null = null;
 const roomAdapter = new GameAdapter('/gateway');
 // Native browser fixtures have no Firebase account. Stub only the SSO refresh;
 // the real adapter still validates pools and creates the Lua CBOR packet.
-(roomAdapter as unknown as { refreshGameSession: () => Promise<void> }).refreshGameSession = async () => {};
+let policyOnNextRoomRefresh: GameSession['poolPolicy']['disabledPacks'] | undefined;
+(roomAdapter as unknown as { refreshGameSession: () => Promise<void> }).refreshGameSession = async () => {
+  const policy = policyOnNextRoomRefresh;
+  policyOnNextRoomRefresh = undefined;
+  if (policy) api.refreshAdminPolicy(policy);
+};
 
 interface FixtureBeginPlayOptions {
   /** Optional explicit pile; used only by the QA scenario director. */
@@ -135,13 +140,15 @@ const api = {
   get ready() { return ready; },
   get bootError() { return bootError; },
   beginRoomPacks: (disabledPacks: GameSession['poolPolicy']['disabledPacks'] = { generals: [], cards: [] }) => {
-    (roomAdapter as unknown as { gameSession: GameSession }).gameSession = {
+    begin();
+    policyOnNextRoomRefresh = undefined;
+    const adapter = roomAdapter as unknown as { setGameSession: (session: GameSession) => void };
+    adapter.setGameSession({
       uid: 'browser-test', displayName: 'Browser test', nativeName: 'tqs_browser_test',
       ticket: 'local-fixture', expiresAt: 9999999999,
       poolPolicy: { schemaVersion: 1, mode: 'new_heg_mode', revision: 1, generalNum: 5,
         disabledPacks, appliesTo: 'new_rooms' },
-    };
-    begin();
+    });
     serverNotify('EnterLobby', Uint8Array.of(0xf6));
     const packs = roomAdapter.getRoomPacks();
     const baseline = roomAdapter.getRoomPoolSummary([]);
@@ -150,20 +157,38 @@ const api = {
     if (!general || !card) throw new Error('Lua fixture has no togglable general/card package');
     return { general: general.id, card: card.id, baseline };
   },
+  refreshAdminPolicy: (disabledPacks: GameSession['poolPolicy']['disabledPacks']) => {
+    const adapter = roomAdapter as unknown as {
+      gameSession: GameSession;
+      setGameSession: (session: GameSession) => void;
+    };
+    adapter.setGameSession({
+      ...adapter.gameSession,
+      poolPolicy: {
+        ...adapter.gameSession.poolPolicy,
+        revision: adapter.gameSession.poolPolicy.revision + 1,
+        disabledPacks,
+      },
+    });
+  },
+  setPolicyOnNextRoomRefresh: (policy: GameSession['poolPolicy']['disabledPacks']) => {
+    policyOnNextRoomRefresh = policy;
+  },
   roomPool: (disabled: string[]) => roomAdapter.getRoomPoolSummary(disabled),
   roomPacks: (): RoomPacks => roomAdapter.getRoomPacks(),
   acknowledgeCreatedRoom: () => {
     const packet = sentPackets().find((p) => p.command === 'CreateRoom');
     if (!packet) throw new Error('No CreateRoom packet was sent');
     const parsed = conn.lua.eval<{ roomName: string; capacity: number; timeout: number;
-      disabledPack: string[]; disabledGenerals: string[]; mode: string }>(`
+      disabledPack: string[]; disabledGenerals: string[]; mode: string; password: string }>(`
       local data = cbor.decode(__host_hex2bin('${packet.hex}'))
       return {roomName = data[1], capacity = data[2], timeout = data[3],
         disabledPack = data[4].disabledPack, disabledGenerals = data[4].disabledGenerals,
-        mode = data[4].gameMode}
+        mode = data[4].gameMode, password = data[4].password or ''}
     `);
     const enterRoom = conn.lua.eval<string>(`
       local data = cbor.decode(__host_hex2bin('${packet.hex}'))
+      data[4].password = nil
       return __host_bin2hex(cbor.encode({data[2], data[3], data[4]}))
     `);
     serverNotify('EnterRoom', fromHex(enterRoom));

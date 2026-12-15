@@ -61,3 +61,26 @@ test('choice replies cannot send after reentrant cleanup disconnects or replaces
     assert.equal(conn['pendingRequest']?.requestId ?? null, replacement === 'disconnect' ? null : 1);
   }
 });
+
+test('Quân Lệnh renders all six Vietnamese effects while keeping native reply keys', async () => {
+  const { createElement } = await import('react');
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { default: ChoicePanel } = await import('../src/ChoicePanel');
+  const keys = Array.from({ length: 6 }, (_, i) => 'command' + (i + 1));
+  const render = (choices: string[], skill: string) => {
+    const prompt = parseChoicePrompt([choices, choices, [1, 1], true, skill, '', true, true])!;
+    assert.equal(validChoiceReply(prompt, [choices[0]]), true);
+    assert.equal(validChoiceReply(prompt, ['Quân Lệnh 1']), false);
+    return renderToStaticMarkup(createElement(ChoicePanel, { prompt, busy: false, respond() {},
+      request: { command: 'AskForChoices', requestId: 1, timeout: 15, receivedAt: 1, expiresAt: null } }));
+  };
+  const html = render(keys, 'start_command');
+  assert.match(html, /Chọn Quân Lệnh/);
+  for (const [i, effect] of ['Gây 1 sát thương', 'Rút 1 lá', 'Mất 1 máu', 'khóa định', 'Lật mặt tướng', 'khu trang bị'].entries()) {
+    assert.ok(html.includes('Quân Lệnh ' + (i + 1)) && html.includes(effect));
+  }
+  assert.doesNotMatch(html, /command[1-6]|[\u4e00-\u9fff]/u);
+  const execute = render(['command2', 'Cancel'], 'do_command');
+  assert.match(execute, /Thi hành Quân Lệnh 2/);
+  assert.match(execute, /Từ chối thi hành/);
+});

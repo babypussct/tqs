@@ -524,7 +524,7 @@ export const VI_HEGEMONY_P0_SUPPLEMENT: Record<string, string> = {
   '#lulue-choose': 'Lỗ Lược: bạn có thể khiến một người có bài trên tay và ít bài hơn bạn chọn một',
   '#lundao-invoke': 'Luận Đạo: bạn có thể bỏ 1 lá của %dest',
   '#lure_tiger_skill': 'Chọn 1 đến 2 người, những người này trong lượt này không tính vào khoảng cách và thứ tự chỗ ngồi, không thể sử dụng bài, không phải mục tiêu hợp lệ của bài, số máu không thay đổi',
-  '#alliance&': 'Hợp Tung: bạn có thể giao tối đa 3 lá trên tay có dấu “Hợp” cho một người khác thế lực hoặc chưa xác định thế lực; nếu giao cho người khác thế lực, bạn rút số lá tương đương.',
+  '#alliance&': 'Hợp Tung: Chọn 1–3 lá trên tay có dấu Hợp và một người khác phe hoặc chưa xác định phe. Chỉ rút bù khi xác định khác phe.',
   '#askForCardByMultiPatterns': 'Chọn lá',
   '#askforCardsChosenFromAreas': '%arg: chọn mỗi khu vực của %dest 1 lá.',
   '#askForDiscussion': 'Hãy công khai 1 lá trên tay để nghị sự.',

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { ConnectionStatus, RequestInfo } from '../engine/connection';
-import type { GatewayManifest } from '../engine/bundle';
+import type { BootStage, GatewayManifest } from '../engine/bundle';
 import { parseInitialGeneralPrompt, type InitialGeneralPrompt } from '../engine/generalSelection';
 import { emptyBoard, RESTRICTED_GENERAL_MARKS, updateBoard, type BoardState } from './boardState';
 import { emptyGameplay, reduceGameplay, type GameplayScene } from './gameplayState';
@@ -65,12 +65,36 @@ export interface RegularSkill {
   name: string;
 }
 
+// H.getKingdom projects a founded kingdom separately from the generic wild
+// identity. Never infer alliances from hidden generals or two wild labels.
+const resultFactions = new Set(['wei', 'shu', 'wu', 'qun', 'jin',
+  'heg_qin', 'heg_qi', 'heg_chu', 'heg_yan', 'heg_zhao', 'heg_hanr',
+  'heg_jin', 'heg_han', 'heg_xia', 'heg_shang', 'heg_zhou', 'heg_liang']);
+
+function resultFaction(state: GameSnapshot, id: number) {
+  const seat = state.board.player[id];
+  if (!seat || seat.surrendered) return null;
+  const faction = seat.visibleKingdom || seat.kingdom;
+  return faction && resultFactions.has(faction) ? faction : null;
+}
+
 function gameResult(state: GameSnapshot, data: unknown): GameResult {
   if (data === '') return { outcome: 'draw', winners: [] };
   const ids = typeof data === 'string' ? data.split('+') : [];
   if (!ids.length || ids.some((id) => !/^-?\d+$/.test(id) || !Number.isSafeInteger(Number(id)) || Number(id) === 0))
     return { outcome: 'unknown', winners: [] };
-  const winners = [...new Set(ids.map(Number))].map((id) => ({ id,
+  const winnerIds = new Set(ids.map(Number));
+  // Native new_heg_mode returns surviving seats. Expand only the displayed
+  // result, keeping explicit winners in their original order.
+  if (state.roomMode === 'new_heg_mode') {
+    const factions = new Set([...winnerIds].map((id) => resultFaction(state, id)));
+    for (const { id } of state.players) {
+      if (!state.board.player[id]?.died) continue;
+      const faction = resultFaction(state, id);
+      if (faction && factions.has(faction)) winnerIds.add(id);
+    }
+  }
+  const winners = [...winnerIds].map((id) => ({ id,
     name: state.players.find((p) => p.id === id)?.name || (id < 0 ? `Bot ${id}` : `Người chơi ${id}`) }));
   return { outcome: state.ownId === null ? 'unknown' : winners.some((p) => p.id === state.ownId) ? 'win' : 'loss', winners };
 }
@@ -95,6 +119,9 @@ export interface GameSnapshot {
   roundId: number;
   connection: ConnectionStatus;
   manifest: GatewayManifest | null;
+  bootStage: BootStage;
+  /** Incremented whenever GameAdapter installs or refreshes the signed GameSession. */
+  sessionPolicyVersion: number;
   progress: string;
   error: string | null;
   rooms: LobbyRoom[];
@@ -122,7 +149,7 @@ export interface GameSnapshot {
 
 export const initialSnapshot: GameSnapshot = {
   phase: 'boot', roundId: 0, connection: { kind: 'booting' }, manifest: null,
-  progress: '', error: null, rooms: [], roomName: '', roomMode: '', roomIsObserver: false,
+  bootStage: 'manifest', sessionPolicyVersion: 0, progress: '', error: null, rooms: [], roomName: '', roomMode: '', roomIsObserver: false,
   roomDisabledPacks: [], roomDisabledGenerals: [],
   capacity: 0, players: [], observers: [], ownId: null, pendingRequest: null, skillInvoke: null,
   fakeSkills: [],

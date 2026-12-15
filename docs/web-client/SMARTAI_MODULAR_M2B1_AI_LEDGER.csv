@@ -1,0 +1,6 @@
+path,operation,before_sha256,after_sha256,pin,blob,source
+packages/freekill-core/ltk/server/ai/hegemony_trigger.lua,replace,d5f7db53842a3e71a992e8b5b44ee6f88012015f136335d3f5892ee4f4f4b4d1,bdcdda9e7e74b73ff0c873114312daffb301963b3e9b5aa548bfcb4a32f061f4,,,M2b.1 reviewed Shensu owner and shared policies
+packages/freekill-core/ltk/server/ai/tqsvn/registry.lua,replace,ff7ea4605355ab00ac7060097c219806e6c61772b24fef45da169522e16ab4cd,e8ea3e24a787bde4559a0ac0398f0f1c2291a3b93f3cc05e85e2665e407b159b,,,M2b.1 reviewed Shensu owner and shared policies
+packages/freekill-core/ltk/server/ai/tqsvn/shared/play_policy.lua,add,,710c0a9c19aa9a78b20e5a4c9524cbdf0f2334beb73efa377a210d8a481ec0b2,,,M2b.1 reviewed Shensu owner and shared policies
+packages/freekill-core/ltk/server/ai/tqsvn/shared/target_selection.lua,add,,186537b8bda61453b8322d09574c1d4f89d29960c5f75ce91a5eeff36863c3c2,,,M2b.1 reviewed Shensu owner and shared policies
+packages/freekill-core/ltk/server/ai/tqsvn/skills/hs__shensu.lua,add,,a405cb9ef0ff81fbba1560eb46f4949925ceaf59cea973f30b04519bd46a324c,,,M2b.1 reviewed Shensu owner and shared policies

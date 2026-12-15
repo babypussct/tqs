@@ -45,11 +45,18 @@ try {
     assert.equal(await guide.evaluate((element) => document.activeElement === element), true);
     await page.getByRole('button', { name: 'Quân Sư Hỗ Trợ' }).tap();
     await page.getByRole('dialog', { name: 'Quân Sư Hỗ Trợ' }).getByRole('button', { name: 'Đóng' }).tap();
-    await page.getByRole('button', { name: 'Cần hỗ trợ lệnh bài truy cập?' }).focus();
+    const accessTrigger = page.getByRole('button', { name: 'Cần hỗ trợ lệnh bài truy cập?' });
+    await accessTrigger.focus();
     await page.keyboard.press('Space');
     await page.getByRole('dialog', { name: 'Lệnh Bài Chiến Trường' })
       .getByRole('button', { name: 'Gặp Quân Sư Hỗ Trợ' }).tap();
-    await page.getByRole('dialog', { name: 'Quân Sư Hỗ Trợ' }).getByRole('button', { name: 'Đóng' }).tap();
+    const switchedDialog = page.getByRole('dialog', { name: 'Quân Sư Hỗ Trợ' });
+    await switchedDialog.waitFor();
+    assert.equal(await switchedDialog.evaluate((dialog) => dialog.contains(document.activeElement)), true,
+      'Switching dialogs must keep keyboard focus inside the active dialog');
+    await switchedDialog.getByRole('button', { name: 'Đóng' }).tap();
+    assert.equal(await accessTrigger.evaluate((element) => document.activeElement === element), true,
+      'Closing a switched dialog must restore focus to the original trigger button');
     const audioEnabled = () => page.evaluate(async () => {
       const source = '/src/engine/webAudioSfx.ts';
       return (await import(source)).soundManager.isEnabled();
@@ -59,7 +66,7 @@ try {
     await page.getByRole('button', { name: 'Bật hiệu ứng âm thanh' }).tap();
     assert.equal(await audioEnabled(), true);
     await page.getByRole('button', { name: 'Đổi Võ Tướng' }).tap();
-    await page.getByRole('img', { name: 'Thần · Triệu Vân' }).waitFor();
+    await page.getByRole('img', { name: 'Tào Tháo' }).waitFor();
     const help = page.getByText('Chơi mượt hơn từ Màn hình chính', { exact: true });
     await help.tap();
     await page.getByText('Android (Chrome):', { exact: true }).waitFor();
@@ -88,16 +95,44 @@ try {
     assert.match(probe.url, /\/__\/auth\/handler/);
     await page.getByRole('alert').getByText('Không mở được cửa sổ đăng nhập Google.', { exact: false })
       .waitFor({ timeout: 15_000 });
+    // Capture EntryStage persistent DOM nodes before transitioning login -> boot -> login
+    // to prove shell, logo and HeroShowcase never remount and keep selected state.
     await page.evaluate(async () => {
+      const w = window as Window & {
+        __entryNodes?: { shell: Element | null; logo: Element | null; hero: Element | null };
+      };
+      w.__entryNodes = {
+        shell: document.querySelector('.sg-pregame-shell'),
+        logo: document.querySelector('.sg-brand-lockup'),
+        hero: document.querySelector('.sg-hero-frame'),
+      };
       const source = '/src/store/gameStore.ts';
-      (await import(source)).useGameStore.getState().update({ phase: 'boot', error: 'Lỗi kiểm thử tải dữ liệu' });
+      (await import(source)).useGameStore.getState().update({ phase: 'boot', bootStage: 'checksum', error: 'Lỗi kiểm thử tải dữ liệu' });
     });
+    await page.locator('[data-boot-stage="error"]').waitFor();
+    assert.equal(await page.locator('button.sg-tip-card').count(), 1, 'Boot tip card must use a semantic <button>');
+    await page.getByRole('img', { name: 'Tào Tháo' }).waitFor();
     await page.getByRole('button', { name: 'Tắt hiệu ứng âm thanh' }).tap();
     assert.equal(await audioEnabled(), false);
     await page.getByRole('button', { name: 'Thử lại', exact: true }).tap();
+    await page.getByRole('button', { name: 'Tiếp tục với Google' }).waitFor({ timeout: 15_000 });
+    assert.equal(await page.locator('[data-boot-stage]').count(), 0, 'BootView must unmount on transition to login');
+    await page.getByRole('img', { name: 'Tào Tháo' }).waitFor();
+    const preserved = await page.evaluate(() => {
+      const w = window as Window & {
+        __entryNodes?: { shell: Element | null; logo: Element | null; hero: Element | null };
+      };
+      return {
+        shellSame: !!w.__entryNodes?.shell && w.__entryNodes.shell === document.querySelector('.sg-pregame-shell'),
+        logoSame: !!w.__entryNodes?.logo && w.__entryNodes.logo === document.querySelector('.sg-brand-lockup'),
+        heroSame: !!w.__entryNodes?.hero && w.__entryNodes.hero === document.querySelector('.sg-hero-frame'),
+      };
+    });
+    assert.deepEqual(preserved, { shellSame: true, logoSame: true, heroSame: true },
+      'EntryStage shell, logo and HeroShowcase must stay mounted without remounting across Boot <-> Login');
     await page.getByRole('button', { name: 'Bật hiệu ứng âm thanh' }).tap();
     assert.equal(await audioEnabled(), true);
-    console.log('PASS Boot retry returns to login and the effect-sound setting carries across screens');
+    console.log('PASS EntryStage continuity, BootView unmount, retry and effect-sound persistence across Boot <-> Login');
     assert.deepEqual(errors, []);
     console.log('PASS Google OAuth popup: synchronous user activation, blocked-popup guidance, no real account');
 
@@ -117,6 +152,24 @@ try {
     const safariLink = iosPage.getByRole('link', { name: 'mở trò chơi bằng Safari' });
     assert.equal(await safariLink.getAttribute('href'), 'https://tqsvn.pages.dev/');
     console.log('PASS iOS standalone PWA: blocked broken popup and displayed Safari recovery link');
+
+    // Simulate a transient failure during the first setPersistence() call, then
+    // verify "Thử lại khởi tạo" clears the rejected promise via createRetryableOnce,
+    // re-runs real setPersistence(), and enables Google login.
+    const retryPage = await browser.newPage({ baseURL, viewport: { width: 320, height: 568 }, hasTouch: true });
+    const retryErrors: string[] = [];
+    retryPage.on('pageerror', (error) => retryErrors.push(error.message));
+    await retryPage.goto('/auth-e2e.html?fail-persistence-once=1');
+    const retryInitBtn = retryPage.getByRole('button', { name: 'Thử lại khởi tạo', exact: true });
+    await retryInitBtn.waitFor({ timeout: 15_000 });
+    assert.equal(await retryInitBtn.isEnabled(), true);
+    await retryPage.getByRole('alert').getByText('Không khởi tạo được phiên đăng nhập', { exact: false }).waitFor();
+    await retryInitBtn.tap();
+    const recoveredLoginBtn = retryPage.getByRole('button', { name: 'Tiếp tục với Google' });
+    await recoveredLoginBtn.waitFor({ timeout: 15_000 });
+    await retryPage.waitForFunction(() => !(document.querySelector('.sg-btn-hero') as HTMLButtonElement)?.disabled);
+    assert.deepEqual(retryErrors, []);
+    console.log('PASS Auth persistence retry: transient failure recovers cleanly via Thử lại khởi tạo');
   } finally {
     await browser.close();
   }

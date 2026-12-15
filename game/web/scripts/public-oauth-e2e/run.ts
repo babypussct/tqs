@@ -21,6 +21,7 @@ const enroll = args.length === 1 && args[0] === '--enroll';
 const headed = args.includes('--headed');
 const existingChrome = args.includes('--existing-chrome');
 const authOnly = args.includes('--auth-only');
+const pregame = process.env.TQS_PUBLIC_QA_PREGAME === '1';
 const mode = enroll ? 'enroll' : authOnly ? 'auth-only' : 'postdeploy';
 const steps: Partial<Record<PublicStage, boolean>> = {};
 const websocket = { opened: 0, sent: 0, received: 0, closed: 0, errors: 0 };
@@ -48,6 +49,7 @@ async function step<T>(name: PublicStage, callback: () => Promise<T>): Promise<T
   try {
     const result = await callback();
     steps[name] = true;
+    if (pregame) console.log(`PREGAME PASS ${name}`);
     return result;
   } catch (error) {
     if (error instanceof PublicProbeError) throw error;
@@ -278,6 +280,7 @@ async function run(): Promise<void> {
   if (!enroll && (args.some((arg) => arg !== '--headed' && arg !== '--auth-only' && arg !== '--existing-chrome') ||
     new Set(args).size !== args.length || (authOnly && !headed && !existingChrome) || (headed && existingChrome))) fail('invalid_arguments');
   const site = publicProbeUrl(process.env.TQS_PUBLIC_URL || 'https://tqsvn.pages.dev/');
+  if (pregame && (enroll || authOnly || existingChrome)) fail('pregame_requires_dedicated_match');
   const qaEmail = process.env.TQS_PUBLIC_QA_EMAIL?.trim();
   if (!qaEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(qaEmail)) fail('qa_email_required');
   const uiTimeout = timeoutEnv('TQS_PUBLIC_UI_TIMEOUT_MS', enroll ? 240_000 : 75_000,
@@ -324,6 +327,22 @@ async function run(): Promise<void> {
     page = context.pages()[0] || await context.newPage();
   }
   const target = page;
+  if (pregame) {
+    // One transport drop on the dedicated QA page. No frame inspection or replay.
+    await target.addInitScript((origin) => {
+      if (window !== window.top || location.origin !== origin) return;
+      let game: WebSocket | undefined;
+      window.WebSocket = new Proxy(window.WebSocket, {
+        construct(Target, args) {
+          const socket = Reflect.construct(Target, args) as WebSocket;
+          const url = new URL(socket.url);
+          if (url.protocol === 'wss:' && url.host === location.host && url.pathname === '/gateway/ws') game = socket;
+          return socket;
+        },
+      });
+      window.addEventListener('qa-drop-game', () => game?.close(), { once: true });
+    }, site.origin);
+  }
   attachSocketProbe(target, site);
   if (!enroll) chooseApprovedGoogleAccount(target, qaEmail, uiTimeout);
   // Verify account from Firebase ID token claim only in memory; actual approval
@@ -367,15 +386,15 @@ async function run(): Promise<void> {
       await target.locator('#room-name').fill(roomName);
       await target.locator('#capacity').selectOption('2');
       await target.locator('#timeout').selectOption('60');
+      if (pregame) await target.locator('#room-password[type=password]').fill(randomUUID());
       await target.getByRole('button', { name: 'Tạo phòng Quốc Chiến' }).click({ timeout: uiTimeout });
       await target.getByRole('heading', { name: roomName, exact: true }).waitFor({ timeout: uiTimeout });
-      if (!(await target.locator('.sg-room-badge-mode').getByText('Quốc Chiến').count())) {
-        fail('new_heg_mode_missing');
-      }
+      await target.locator('.sg-waiting-room .sg-room-badge-mode')
+        .filter({ hasText: 'Quốc Chiến' }).waitFor({ timeout: uiTimeout });
       // This panel is rendered only for the actual new_heg_mode returned by server.
       await target.locator('.waiting-pools').waitFor({ state: 'attached', timeout: uiTimeout });
       await target.getByRole('button', { name: '+ Thêm bot' }).click({ timeout: uiTimeout });
-      await target.getByText('2/2 tướng lĩnh').waitFor({ timeout: uiTimeout });
+      await target.locator('.sg-roster-count').filter({ hasText: /^2\/2 người chơi$/ }).waitFor({ timeout: uiTimeout });
       if (websocket.sent <= beforeRoom.sent || websocket.received <= beforeRoom.received) {
         fail('room_socket_traffic_missing');
       }
@@ -389,8 +408,24 @@ async function run(): Promise<void> {
       await selectGenerals(target, uiTimeout);
       await enableTrust(target, uiTimeout);
     });
+    if (pregame) await step('reconnect', async () => {
+      const waitingForSeats = target.locator('.game-board .board-center-seat-count');
+      await waitingForSeats.waitFor({ state: 'hidden', timeout: uiTimeout });
+      const before = verifiedSessions;
+      const [socket] = await Promise.all([
+        target.waitForEvent('websocket', { predicate: (ws) => isGameSocket(ws.url(), site), timeout: uiTimeout }),
+        target.evaluate(() => window.dispatchEvent(new Event('qa-drop-game'))),
+      ]);
+      await socket.waitForEvent('framereceived', { timeout: uiTimeout });
+      await waitingForSeats.waitFor({ state: 'hidden', timeout: uiTimeout });
+      await target.locator('.game-board .board-opponents .board-player').waitFor({ timeout: uiTimeout });
+      await target.locator('.game-board .board-local-seat .board-player').waitFor({ timeout: uiTimeout });
+      checkIdentity();
+      if (verifiedSessions <= before || socket.isClosed()) fail('reconnect_not_verified');
+      await enableTrust(target, uiTimeout);
+    });
     await step('gameover', async () => {
-      await target.locator('section[role="status"] #result-title').waitFor({ timeout: matchTimeout });
+      await target.locator('.sg-game-result-panel #result-title').waitFor({ timeout: matchTimeout });
     });
     finished = true;
     await step('cleanup', async () => {
@@ -451,7 +486,7 @@ finally {
   if (!failure && (pageErrors || websocket.errors)) failure = { stage, reason: 'browser_or_socket_error' };
   const evidence = {
     schemaVersion: 1, kind: 'public-google-oauth-e2e',
-    at: new Date().toISOString(), mode, headed: enroll || headed || existingChrome, existingChrome,
+    at: new Date().toISOString(), mode, headed: enroll || headed || existingChrome, existingChrome, pregame,
     passed: failure === null, completed: steps,
     websocket, googlePopup, pageErrors, verifiedSessionCount: verifiedSessions,
     failure,

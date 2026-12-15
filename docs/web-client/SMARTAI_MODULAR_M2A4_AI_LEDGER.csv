@@ -1,0 +1,7 @@
+path,operation,before_sha256,after_sha256,pin,blob,source
+packages/freekill-core/ltk/server/ai/hegemony_trigger.lua,replace,01045e583701ca5452a916e281acf5e46462ab0c2ed6beb37c6b0c9ee953ceef,dd57c8d84ab00b763273ac42c8777e06ab0efa32c05a1c441f48c4d8803ca67a,,,M2a.4 reviewed Liuli and Tianxiang owners
+packages/freekill-core/ltk/server/ai/tqsvn/registry.lua,replace,eb43be0d1936898347b9bba04994279b9b854a64526d31a72fb2c657ca3cce86,f4625a77648b4eda7b2abb942a43072b082eebc2918439e718d794ecaca4a95f,,,M2a.4 reviewed Liuli and Tianxiang owners
+packages/freekill-core/ltk/server/ai/tqsvn/shared/enemy.lua,add,,8eb677c5bee8d2782743ec449e3b63d4f7481c20a1c60a818f08647dbda3a75a,,,M2a.4 reviewed Liuli and Tianxiang owners
+packages/freekill-core/ltk/server/ai/tqsvn/shared/prompt_player.lua,add,,ca280b84f05d33ba0cc2ddf35620525f6a49d62bef791cfa959e0fce4361860d,,,M2a.4 reviewed Liuli and Tianxiang owners
+packages/freekill-core/ltk/server/ai/tqsvn/skills/hs__tianxiang.lua,add,,7c7298a6635718d3b50ccaaa39922cc0d915d3096e4899e669d03d7042eaa511,,,M2a.4 reviewed Liuli and Tianxiang owners
+packages/freekill-core/ltk/server/ai/tqsvn/skills/liuli.lua,add,,055712109dcfe77eea8e32e46550bf0c9ee22b6d0288f4a08b89f3260b928b19,,,M2a.4 reviewed Liuli and Tianxiang owners

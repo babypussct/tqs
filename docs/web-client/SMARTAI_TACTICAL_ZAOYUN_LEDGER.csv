@@ -1,0 +1,2 @@
+path,operation,before_sha256,after_sha256,pin,blob,source
+packages/freekill-core/ltk/server/ai/tqsvn/skills/zaoyun.lua,replace,4cb1ee594530165a58b7053f834363cac755cfb02fd7112daf31af0a13229758,ce1efb03cc5c0da2fe0c10bc8593b9bf5878c30d9b80be6c387269122ccd0d17,3c40e0f8dc54608a3b862c0cfcad80e5e61f5e02,ABSENT,Zaoyun retained Slash follow-up

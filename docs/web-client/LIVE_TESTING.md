@@ -98,6 +98,17 @@ có bộ chọn tài khoản chỉ click khi đúng một phần tử hiển th�
 tuyệt đối. Evidence ghi các trạng thái đã quan sát được. Mã
 `oauth_lobby_timeout` chỉ cho biết runner chưa vào được sảnh đúng hạn.
 
+Với PREGAME M7.5, sau khi đối chiếu binary có bản vá lọc mật khẩu phòng,
+đặt thêm `TQS_PUBLIC_QA_PREGAME=1` cho lệnh hậu triển khai trên. Chỉ dùng
+hồ sơ QA riêng đang rảnh và phiên có quyền chạy ván thật. Lượt này tạo
+mật khẩu ngẫu nhiên trong bộ nhớ, kiểm phòng chờ đủ 2 người, chọn tướng,
+bật BOT chơi hộ rồi đóng đúng một socket game để kiểm khôi phục tự động.
+Cần thấy phiên xác thực mới, WSS mới có dữ liệu, cả hai ghế trở lại,
+BOT chơi hộ, GameOver và đăng nhập lại. Xem `pregame` và
+`completed.reconnect` trong evidence. Phép thử đúng/sai mật khẩu của
+người vào và quan sát dùng probe T1–T8 riêng trong mạng cô lập.
+Không dùng chế độ này với `--existing-chrome`, `--auth-only` hoặc `--enroll`.
+
 Khi cần kiểm tra popup, chạy cùng lệnh với `-- --headed --auth-only` trên hồ
 sơ Chrome QA đang có, sau khi đóng cửa sổ khác dùng cùng hồ sơ. Chế độ này
 chạy vào sảnh, đăng xuất Firebase, đăng nhập lại và kiểm tra WSS mới mà

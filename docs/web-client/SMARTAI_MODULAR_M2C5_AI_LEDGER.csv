@@ -1,0 +1,5 @@
+path,operation,before_sha256,after_sha256,pin,blob,source
+packages/freekill-core/ltk/server/ai/hegemony_trigger.lua,replace,ec61806d38bc6d472e0aa00b61f8af4e077f01c0168a8db643e9bafda6d4f13a,6916b13c98248082aea9bed2c4f75a79d23fea79e500a890217078cc68ff2846,,,M2c.5 reviewed Zhaoxin and Ziliang owners
+packages/freekill-core/ltk/server/ai/tqsvn/registry.lua,replace,16fda9532fe1f55aac2b1912afa86828bb49e8294e23a7497d4cbd574330a858,05d3203084bdc5e1a0c0c9a116d9272a3be0b2907544aa49eaeec4c87c59762c,,,M2c.5 reviewed Zhaoxin and Ziliang owners
+packages/freekill-core/ltk/server/ai/tqsvn/skills/ld__zhaoxin.lua,add,,0f8834ecf6fbd26102c0fd350368d601a168797bd4dcd72395dcf5302baa7df0,,,M2c.5 reviewed Zhaoxin and Ziliang owners
+packages/freekill-core/ltk/server/ai/tqsvn/skills/ziliang.lua,add,,10aec11259b00c8282fcb46b75f2ff8b9da3f7ad00ac5ef98f85ce8a38120209,,,M2c.5 reviewed Zhaoxin and Ziliang owners
