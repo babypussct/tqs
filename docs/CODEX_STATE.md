@@ -1,5 +1,14 @@
 # CODEX_STATE — bàn giao công việc TQS
 
+## 15/12/2026 — Đã phát hành đầy đủ Production: Đồng bộ lá bài, Hợp Tung, SmartAI Horizon & Pregame
+
+- [x] [Báo cáo phát hành & rollback](web-client/CARD_DISPLAY_ALLIANCE_RELEASE_20261215.md). Đã commit & push `efc41b22` (`48ed5baa..efc41b22`, 359 tệp) lên `origin/main` và triển khai đồng bộ toàn bộ thành phần bị ảnh hưởng:
+  - **TQSVN Web:** `https://d9ce0e45.tqsvn.pages.dev` & alias `https://tqsvn.pages.dev` (`buildId`/`swVersion` `cff6db7d5e2afee34e069852c21e0a6704b973d0351f2231b6d3859d4ca46736`, đủ `Functions bundle`). Khớp byte-for-byte 5/5 (`version.json`, `index.html`, `index-lSa7oHgD.js`, `index-B1JBqYAp.css`, `sw.js`), `/__/auth/handler` 200 `no-store`, `POST /api/game/session` 401.
+  - **Native/Lua:** đã cắt chuyển không gián đoạn sang `tqsvn-native-release-1aa96b01-alliance-cards` (`elapsed_ms=21644`, `0` trận/`0` phòng/`0` kết nối; `flist.txt` MD5 `1aa96b012aba039175c46715011e52fd`, `5.692` mục, `17` tệp delta theo `SMARTAI_ALLIANCE_LEDGER.csv`, binary `69d29ff3...`, Lua 5.4, SQLite 6/6 `quick_check` ok, QA cleanup sạch, backup lưu tại `/opt/freekill-hegemony/backups/alliance-cards-20261215-1aa96b01`). Public `/gateway/healthz` `ok`, `/gateway/manifest.json` (`bundleHash=6d05b8bcb271d65d`, `5.442` tệp, `cardWireVersion=1`), tải `live.zip` (`zipSha256=22c5253027d3e2f0590dbc8d938fdc6d9b6730ea64672bc667e26f33bf20a04c`) khớp **5.442/5.442 tệp byte-for-byte** và WSS `wss://tqsvn.pages.dev/gateway/ws` HTTP `101` + `NetworkDelayTest` (`458` bytes) PASS. `tqs-gateway` và `tqs-quick-tunnel` liên tục không restart.
+  - **TQSShop & Gateway:** Vercel `dpl_2ncYTGKmJ1ssHByTs87SHM9kCNfX` (`https://tqs-2j0c4wfo5-babypusscts-projects.vercel.app`) `Ready`, `https://tqsshop.vercel.app/` HTTP 200; `/home/ubuntu/tqs-gateway` khớp 6/6 SHA-256 với `game/gateway/`.
+- [x] **Kiểm thử xác minh:** trên pin chuẩn (`scratch/evidence/smartai-close-20261215/pins`): `test:pipelines` 14/14, `test:build-safety` 8/8, `check:build`, `typecheck:all`, Shop tests + build/clean/rebuild (`dist/` gốc nguyên trạng), `check:upstream-baseline`, `test:smart-ai` 23/23 (cả local và candidate), `test:prompt4` 5/5 (cả 2 cây), đủ unit tests web + full `game/web run build` (6 audit), `test:e2e:auth-popup`, `test:e2e:pwa`, `test:e2e` 46/46, `test:e2e:lua` 81/81, cold-boot Linux `unshare --net` 12/12 TCP+UDP, Gateway dry-run PASS.
+- [ ] **Giới hạn & bước tiếp theo:** chưa xác minh trên thiết bị thật (iOS Safari / Android Chrome) hoặc full-match benchmark native; kiểm thử trực tiếp hiển thị dấu `Hợp`, tầm đánh động `Liễm Lân Tiềm Dực` và liên kết `Kỳ Trân` trên thiết bị thật khi vào ván.
+
 ## 15/12/2026 — Hợp Tung trong Quốc Chiến (local)
 
 - Đã sửa bộ lọc 1–3 lá khác nhau trên tay ở hegemony/pkg/strategic_advantage/skills/alliance.lua. Giữ H.canAlliance, H.compareKingdomWith, giới hạn giai đoạn và xử lý rút của pin. Mặc định 14 lá/8 tên, 1 lá ở Void. Tắt lord_cards có 15/9, tắt strategic_advantage còn 0.
@@ -5302,90 +5311,21 @@ CP33 Pages candidate đã LIVE bounded: `https://tqsvn.pages.dev` phát hành so
 ## Ảnh chụp Git (tự động)
 
 <!-- CODEX_SNAPSHOT_START -->
-- Ghi lúc: 2026-12-15T13:05:36.929Z (UTC).
-- Nhánh: `main` · HEAD: `48ed5baaaf2d`.
-- File thay đổi hiển thị: 358 (đã ẩn tên file có thể nhạy cảm và không tính chính tài liệu này).
+- Ghi lúc: 2026-12-15T14:13:21.784Z (UTC).
+- Nhánh: `main` · HEAD: `efc41b2248f8`.
+- File thay đổi hiển thị: 2 (đã ẩn tên file có thể nhạy cảm và không tính chính tài liệu này).
 
 ```text
- M .github/workflows/build-safety.yml
- M AGENTS.md
- M deploy/freekill-native/qa/card-wire-native-source.test.mjs
- M deploy/freekill-native/qa/card-wire-native-supplemental-audit.lua
- M deploy/freekill-native/qa/card-wire-projection-source-probe.lua
- M deploy/freekill-native/qa/card-wire-projection.lua
- M deploy/freekill-native/qa/card-wire-request-projector-source-probe.lua
- M deploy/freekill-native/qa/card-wire-request.lua
- M deploy/freekill-native/scripts/bootstrap-source.sh
- M deploy/freekill-native/upstream-baseline.env
  M docs/CODEX_PLAN.md
- M docs/translations/HEGEMONY_VIETNAMESE_WORK_QUEUE.csv
- M docs/web-client/LIVE_TESTING.md
- M game/web/package.json
- M game/web/scripts/auth-popup-e2e/run.ts
- M game/web/scripts/browser-e2e/run.ts
- M game/web/scripts/bundle.test.ts
- M game/web/scripts/card-display.test.ts
- M game/web/scripts/check-upstream-baseline.mjs
- M game/web/scripts/choices.test.ts
- M game/web/scripts/live-gateway-e2e/run.ts
- M game/web/scripts/prepare-upstream.mjs
- M game/web/scripts/public-oauth-e2e/contract.ts
- M game/web/scripts/public-oauth-e2e/run.ts
- M game/web/scripts/real-lua-e2e/harness.tsx
- M game/web/scripts/real-lua-e2e/run.ts
- M game/web/scripts/room-pools.test.ts
- M game/web/scripts/smart-ai-prompt4-audit.ts
- M game/web/scripts/smart-ai-response.test.ts
- M game/web/scripts/store.test.ts
- M game/web/scripts/upstream-packages.ts
- M game/web/scripts/vietnamese-l01.test.ts
- M game/web/src/App.tsx
- M game/web/src/BootScreen.tsx
- M game/web/src/CardSelectionPanel.tsx
- M game/web/src/CardVfxOverlay.tsx
- M game/web/src/CardsAndChoicePanel.tsx
- M game/web/src/ChoicePanel.tsx
- M game/web/src/GameplayControls.tsx
- M game/web/src/HandCardItem.tsx
- M game/web/src/HeroSpotlight.tsx
- M game/web/src/LobbyScreen.tsx
- M game/web/src/LoginScreen.tsx
- M game/web/src/NativeDialogPanel.tsx
- M game/web/src/PlayerPhotoPanel.tsx
- M game/web/src/SystemDialog.tsx
- M game/web/src/authE2eFixture.tsx
- M game/web/src/engine/bundle.ts
- M game/web/src/engine/cardSelection.ts
- M game/web/src/engine/cardsAndChoice.ts
- M game/web/src/engine/displayText.ts
- M game/web/src/engine/gameAdapter.ts
- M game/web/src/engine/hostLua.ts
- M game/web/src/engine/nativeDialogs.ts
- M game/web/src/engine/officialTranslations.json
- M game/web/src/engine/vietnamese.ts
- M game/web/src/engine/vietnameseHegemony.ts
- M game/web/src/engine/vietnameseHegemonyP0Supplement.ts
- M game/web/src/gameAuth.ts
- M game/web/src/store/boardState.ts
- M game/web/src/store/gameStore.ts
- M game/web/src/store/gameplayState.ts
- M game/web/src/store/roomReadiness.ts
- M game/web/src/styles.css
- M runtime/flist.txt
- M runtime/packages/freekill-core/ltk/core/player.lua
- M runtime/packages/freekill-core/ltk/core/request_type/use_card.lua
- M runtime/packages/freekill-core/ltk/server/ai/equipment.lua
- M runtime/packages/freekill-core/ltk/server/ai/hegemony_active.lua
- M runtime/packages/freekill-core/ltk/server/ai/hegemony_trigger.lua
-... và 288 mục nữa; xem git status trực tiếp.
+?? docs/web-client/CARD_DISPLAY_ALLIANCE_RELEASE_20261215.md
 ```
 
 Ba commit gần nhất:
 
 ```text
+efc41b22 Sync Hegemony card display with upstream and bundle pending SmartAI/Pregame work
 48ed5baa Record verified readable bot pacing production release
 ede1282a Make Hegemony bot actions easier to follow
-f53cc37d Record verified Hegemony latency production release
 ```
 
 > Ảnh chụp này chỉ phản ánh metadata Git lúc chạy lệnh. Để biết trạng thái **ngay bây giờ**, chạy `git status --short`; không suy diễn PASS từ danh sách file.

@@ -1,5 +1,12 @@
 # CODEX_PLAN — đường đi đến Tam Quốc Sát mobile chơi được
 
+## 15/12/2026 — Đã phát hành đầy đủ Production: Card Display Sync + Hợp Tung + SmartAI Horizon + Pregame
+
+- [x] Xác minh đầy đủ gate local trên cây pin chuẩn (`test:pipelines`, `test:build-safety`, `check:build`, `typecheck:all`, Shop tests/build, `check:upstream-baseline`, `test:smart-ai` 23/23, `test:prompt4` 5/5, full `game/web run build` đủ 6 audit, `test:e2e` 46/46, `test:e2e:lua` 81/81, `test:e2e:auth-popup`, `test:e2e:pwa`).
+- [x] Commit & push `efc41b22` lên `origin/main`; phát hành và xác minh byte-for-byte **TQSVN Web** (`d9ce0e45.tqsvn.pages.dev` / `tqsvn.pages.dev`, `buildId=cff6db7d5e2a...`, đủ `Functions bundle`); xác minh **TQSShop** (`dpl_2ncYTGKmJ1ssHByTs87SHM9kCNfX` `Ready`, HTTP 200) và **Gateway** (khớp 6/6 SHA-256).
+- [x] Stage, cold-boot cô lập (12/12 TCP+UDP, `flist.txt` `1aa96b012aba039175c46715011e52fd`), dry-run Gateway và cắt chuyển không gián đoạn **Native/Lua** sang `tqsvn-native-release-1aa96b01-alliance-cards` (`bundleHash=6d05b8bcb271d65d`, 5.442/5.442 tệp live ZIP khớp byte-for-byte, WSS HTTP 101 + `NetworkDelayTest`, SQLite 6/6 ok, backup lưu tại `/opt/freekill-hegemony/backups/alliance-cards-20261215-1aa96b01`, dọn sạch stage tạm). Xem [CARD_DISPLAY_ALLIANCE_RELEASE_20261215.md](web-client/CARD_DISPLAY_ALLIANCE_RELEASE_20261215.md).
+- [ ] Kiểm thử trực tiếp trên thiết bị thật (iOS Safari / Android Chrome) khi có phiên kiểm tra.
+
 ## 15/12/2026 — Hợp Tung trong Quốc Chiến (local)
 
 - [x] Sửa giới hạn chọn và đồng bộ dấu cho chủ, dự báo rút bù trên web, chiến thuật PlayCard và hồi quy Hợp Tung. Xử lý ba lỗi kiểm tra do nguồn lệch pin bằng bộ 14 checkout cách ly. Xem CODEX_STATE và web-client/SMARTAI_ALLIANCE_LEDGER.csv.
