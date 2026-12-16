@@ -1,5 +1,13 @@
 # CODEX_STATE — bàn giao công việc TQS
 
+## SmartAI V4 · Production 16/12/2026
+
+- [x] Phát hành 78d56422 từ main. Native tqsvn-native-release-003a1f5b-smartai-v4, flist 003a1f5b15ad944f884fa0fbaa39c112, 5.694 mục. Kiểm SHA-256 đủ 22 thay đổi trên current và ZIP. Giữ pin 3c40e0f8dc54608a3b862c0cfcad80e5e61f5e02 và binary 69d29ff3. Ghép delta room.lua lên nền V3 có Card Wire v1, SHA-256 sau ghép b841432c1a93b1b1dd7678e3d9632165e67ddd95be4a1192d028b34dc06cfd65. [Ledger nguồn](web-client/SMARTAI_V4_LOGIC_LEDGER.csv).
+- PASS boot cô lập, TCP và UDP mỗi bộ 12/12. Lúc chuyển 0 trận, phòng, kết nối. Gateway cùng tunnel giữ nguyên tiến trình. SQLite 6/6 và kiểm tra riêng hai DB lưu tại /opt/freekill-hegemony/backups/smartai-v4-78d56422. Giữ release V3 83d3e643 cho rollback, cần giữ dữ liệu mới phát sinh nếu chuyển về. Đã dọn stage.
+- PASS public health, manifest, bundle d400f7e0b1a481b4, SHA-256 b9e9eba87c9fcb6a7a5e268d1c6527e218f9a10cf5446c4a2035ecc07fb40258, khớp 5.444/5.444. Node probe thiếu ws, chạy lại Python WSS 101 NetworkDelayTest PASS.
+- PASS build web, test:store 55/55. Pages d9d44425 gồm Functions. https://tqsvn.pages.dev và bản riêng khớp 5/5 tệp chính sau khi CDN cập nhật, buildId và swVersion f0393605e61095565a7562c2dda778bc99357d4fff2afa025594ff9b2eb1deef. GET auth handler 200 no-store, POST session thiếu xác thực 401. Gateway 6/6, Shop HTTP 200, hai thành phần không có thay đổi cần phát hành riêng.
+- M3a.4 vẫn đang thực hiện. Chưa đánh trận thật hay kiểm thiết bị vật lý. Nếu tiếp tục QA, ưu tiên trận có Quân Lệnh và phán xét nối tiếp.
+
 ## V4-19/20 · Phạm vi logic local, giữ M3a.4 đang thực hiện
 
 - [x] V4-19 phân vai đủ 399 kỹ năng. general_pair, board_policy, hegemony_trigger, play_card, active_profiles, shared/active_damage và skills/tiandu phối hợp chọn tướng, lật, trả phí, kích hoạt và ra bài. Bổ sung sáu nguồn Quân Lệnh qua askToCommand. [Bảng kỹ năng](web-client/SMARTAI_V4_SKILL_ROLES.csv).
@@ -5364,53 +5372,20 @@ CP33 Pages candidate đã LIVE bounded: `https://tqsvn.pages.dev` phát hành so
 ## Ảnh chụp Git (tự động)
 
 <!-- CODEX_SNAPSHOT_START -->
-- Ghi lúc: 2026-12-16T16:06:32.177Z (UTC).
-- Nhánh: `main` · HEAD: `afac49ecde76`.
-- File thay đổi hiển thị: 34 (đã ẩn tên file có thể nhạy cảm và không tính chính tài liệu này).
+- Ghi lúc: 2026-12-16T16:22:51.227Z (UTC).
+- Nhánh: `main` · HEAD: `78d56422b6e7`.
+- File thay đổi hiển thị: 1 (đã ẩn tên file có thể nhạy cảm và không tính chính tài liệu này).
 
 ```text
  M docs/CODEX_PLAN.md
- M game/web/scripts/check-smart-ai-v3.py
- M game/web/scripts/smart-ai-general-pair.test.ts
- M game/web/scripts/smart-ai-response.test.ts
- M game/web/scripts/store.test.ts
- M game/web/src/engine/officialTranslations.json
- M game/web/src/engine/vietnameseSkillReviewed.ts
- M game/web/src/engine/vietnameseSkills.ts
- M runtime/flist.txt
- M runtime/packages/freekill-core/ltk/server/ai/faction_inference.lua
- M runtime/packages/freekill-core/ltk/server/ai/general_pair.lua
- M runtime/packages/freekill-core/ltk/server/ai/hegemony_trigger.lua
- M runtime/packages/freekill-core/ltk/server/ai/hegemony_view_as.lua
- M runtime/packages/freekill-core/ltk/server/ai/logic.lua
- M runtime/packages/freekill-core/ltk/server/ai/tqsvn/active_profiles.lua
- M runtime/packages/freekill-core/ltk/server/ai/tqsvn/attack_setup.lua
- M runtime/packages/freekill-core/ltk/server/ai/tqsvn/board_policy.lua
- M runtime/packages/freekill-core/ltk/server/ai/tqsvn/horizon.lua
- M runtime/packages/freekill-core/ltk/server/ai/tqsvn/knowledge.lua
- M runtime/packages/freekill-core/ltk/server/ai/tqsvn/play_card.lua
- M runtime/packages/freekill-core/ltk/server/ai/tqsvn/responses.lua
- M runtime/packages/freekill-core/ltk/server/ai/tqsvn/shared/active_damage.lua
- M runtime/packages/freekill-core/ltk/server/ai/tqsvn/shared/resource_cost.lua
- M runtime/packages/freekill-core/ltk/server/ai/tqsvn/shared/retaliation.lua
- M runtime/packages/freekill-core/ltk/server/ai/tqsvn/shared/retrial.lua
- M runtime/packages/freekill-core/ltk/server/ai/tqsvn/skills/alliance.lua
- M runtime/packages/freekill-core/ltk/server/ai/tqsvn/skills/tiandu.lua
- M runtime/packages/freekill-core/ltk/server/ai/tqsvn/turn_planner.lua
- M runtime/packages/freekill-core/ltk/server/ai/tqsvn/weapon_tactics.lua
- M runtime/packages/freekill-core/ltk/server/room.lua
- M runtime/packages/freekill-core/standard/aux_skills_dir/discard_skill.lua
-?? docs/web-client/SMARTAI_V4_GAME_LOGIC.md
-?? docs/web-client/SMARTAI_V4_LOGIC_LEDGER.csv
-?? docs/web-client/SMARTAI_V4_SKILL_ROLES.csv
 ```
 
 Ba commit gần nhất:
 
 ```text
+78d56422 Ship SmartAI V4 tactical decisions, general synergy, command responses and Zhiyu fixes
 afac49ec Record verified SmartAI V3 native release and public Lua bundle
 d3657722 Integrate SmartAI V3 turn planning, knowledge and faction tactics for Hegemony
-a962d5ad Record verified full production release for card display, alliance and SmartAI
 ```
 
 > Ảnh chụp này chỉ phản ánh metadata Git lúc chạy lệnh. Để biết trạng thái **ngay bây giờ**, chạy `git status --short`; không suy diễn PASS từ danh sách file.

@@ -1,5 +1,13 @@
 # CODEX_PLAN — đường đi đến Tam Quốc Sát mobile chơi được
 
+## SmartAI V4 · Production 16/12/2026
+
+- [x] Phát hành 78d56422 từ main. Native tqsvn-native-release-003a1f5b-smartai-v4, flist 003a1f5b15ad944f884fa0fbaa39c112, 5.694 mục. Kiểm SHA-256 đủ 22 thay đổi trên current và ZIP. Giữ pin 3c40e0f8dc54608a3b862c0cfcad80e5e61f5e02 và binary 69d29ff3. Ghép delta room.lua lên nền V3 có Card Wire v1, SHA-256 sau ghép b841432c1a93b1b1dd7678e3d9632165e67ddd95be4a1192d028b34dc06cfd65. [Ledger nguồn](web-client/SMARTAI_V4_LOGIC_LEDGER.csv).
+- PASS boot cô lập, TCP và UDP mỗi bộ 12/12. Lúc chuyển 0 trận, phòng, kết nối. Gateway cùng tunnel giữ nguyên tiến trình. SQLite 6/6 và kiểm tra riêng hai DB lưu tại /opt/freekill-hegemony/backups/smartai-v4-78d56422. Giữ release V3 83d3e643 cho rollback, cần giữ dữ liệu mới phát sinh nếu chuyển về. Đã dọn stage.
+- PASS public health, manifest, bundle d400f7e0b1a481b4, SHA-256 b9e9eba87c9fcb6a7a5e268d1c6527e218f9a10cf5446c4a2035ecc07fb40258, khớp 5.444/5.444. Node probe thiếu ws, chạy lại Python WSS 101 NetworkDelayTest PASS.
+- PASS build web, test:store 55/55. Pages d9d44425 gồm Functions. https://tqsvn.pages.dev và bản riêng khớp 5/5 tệp chính sau khi CDN cập nhật, buildId và swVersion f0393605e61095565a7562c2dda778bc99357d4fff2afa025594ff9b2eb1deef. GET auth handler 200 no-store, POST session thiếu xác thực 401. Gateway 6/6, Shop HTTP 200, hai thành phần không có thay đổi cần phát hành riêng.
+- M3a.4 vẫn đang thực hiện. Chưa đánh trận thật hay kiểm thiết bị vật lý. Nếu tiếp tục QA, ưu tiên trận có Quân Lệnh và phán xét nối tiếp.
+
 ## V4-19/20 · Phạm vi logic local, giữ M3a.4 đang thực hiện
 
 - [x] V4-19 phân vai đủ 399 kỹ năng. general_pair, board_policy, hegemony_trigger, play_card, active_profiles, shared/active_damage và skills/tiandu phối hợp chọn tướng, lật, trả phí, kích hoạt và ra bài. Bổ sung sáu nguồn Quân Lệnh qua askToCommand. [Bảng kỹ năng](web-client/SMARTAI_V4_SKILL_ROLES.csv).
