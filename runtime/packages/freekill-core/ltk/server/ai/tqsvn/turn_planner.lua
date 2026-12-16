@@ -6,6 +6,36 @@ local Horizon = require "ltk.server.ai.tqsvn.horizon"
 local Setup = require "ltk.server.ai.tqsvn.attack_setup"
 local Logic = require "ltk.server.ai.logic"
 
+-- Record material from the confirmed reply and the card produced by the
+-- dashboard. Secondary selections and special uses remain with their owner.
+function Planner.materials(ai, reply, card)
+  if type(reply) ~= "table" or not card or reply.card_objs or reply.special_skill then return end
+  local ids = Card:getIdList(card)
+  if type(reply.card) == "number" then
+    if card.id ~= reply.card or #ids ~= 1 then return end
+  elseif type(reply.card) == "table" then
+    if not card:isConverted() or reply.interaction_data ~= nil or
+        #(card.fake_subcards or {}) > 0 or type(reply.card.subcards) ~= "table" or
+        #reply.card.subcards ~= #ids then return end
+    for i, id in ipairs(ids) do
+      if reply.card.subcards[i] ~= id then return end
+    end
+  else return end
+  local seen, hand = {}, ai.player:getCardIds("h")
+  for _, id in ipairs(ids) do
+    if type(id) ~= "number" or id <= 0 or seen[id] or
+        not table.contains(hand, id) then return end
+    seen[id] = true
+  end
+  return seen
+end
+
+local function disjoint(a, b)
+  if not a or not b then return false end
+  for id in pairs(a) do if b[id] then return false end end
+  return true
+end
+
 local function singleEnemy(ai, reply)
   local ids = reply.targets
   if type(ids) ~= "table" or #ids ~= 1 then return end
@@ -16,7 +46,7 @@ end
 -- Keep physical cards separate from virtual replies and secondary selections.
 -- The selected reply and its targets always come from the original handler.
 function Planner.offer(plan, ai, reply, value, skill, card)
-  if not card or reply.card_objs or card.id == 0 or card.id ~= reply.card or not card.skill or card.skill.name ~= skill
+  if not card or reply.card_objs or reply.special_skill or card.id == 0 or card.id ~= reply.card or not card.skill or card.skill.name ~= skill
       or (value < 0 and card.sub_type ~= Card.SubtypeWeapon) or value ~= value or value == math.huge then return end
   local action = {reply = reply, value = value, skill = skill, card = card}
   local name = card.name
@@ -59,8 +89,30 @@ function Planner.offer(plan, ai, reply, value, skill, card)
   end
 end
 
+-- Only these pinned one-stage Slash conversions are currently modeled.
+-- Other skills, virtual wine and secondary choices retain their owner.
+local plainSlash = { ["spear_skill&"] = true, hs__wusheng = true, hs__longdan = true }
+function Planner.modelsConversion(skill) return plainSlash[skill] == true or skill == "qixi" end
+
+function Planner.offerConversion(plan, ai, reply, value, skill, card)
+  if type(reply) ~= "table" or not Planner.modelsConversion(skill) or not card or
+      type(reply.card) ~= "table" or reply.card.skill ~= skill or
+      type(value) ~= "number" or value <= 0 or value ~= value or value == math.huge then return end
+  local materials = Planner.materials(ai, reply, card)
+  local target = singleEnemy(ai, reply)
+  if not materials or not next(materials) or not target then return end
+  local action = {reply = reply, value = value, skill = skill, card = card,
+    target = target, materials = materials}
+  if skill == "qixi" and card.name == "dismantlement" then
+    local old = plan.convertedRemoval[target]
+    if not old or value > old.value then plan.convertedRemoval[target] = action end
+  elseif plainSlash[skill] and card.trueName == "slash" then
+    plan.convertedAttacks[reply] = action
+  end
+end
+
 function Planner.new()
-  return {attacks = {}, removal = {}, development = {}, slashOptions = {}, swaps = {}}
+  return {skills = {}, convertedAttacks = {}, convertedRemoval = {}, attacks = {}, removal = {}, development = {}, slashOptions = {}, swaps = {}}
 end
 
 -- Ask the same board policy that handles the subsequent public choice.
@@ -80,9 +132,12 @@ local REMOVE, LINK, DRINK = 1, 2, 4
 
 -- Every subset gets fresh simulated state. Canonical order removes armor
 -- before chaining (iron armor), then drinks immediately before the Slash.
-local function project(ai, attack, mask, armor, plan)
+local function project(ai, attack, mask, armor, plan, removal)
   local logic = Logic:new(ai)
-  if mask & REMOVE ~= 0 then logic.removedEquipment[armor] = true end
+  if mask & REMOVE ~= 0 then
+    logic.removedEquipment[armor] = true
+    logic.setupMaterials = removal.materials
+  end
   if mask & LINK ~= 0 then
     for _, target in ipairs(plan.chain.targets) do
       logic:setPlayerProperty(target, "chained", not target.chained)
@@ -99,7 +154,7 @@ local function project(ai, attack, mask, armor, plan)
   }
   -- Only the marginal attack benefit counts. Existing wine/chain strategies
   -- already include their own follow-up, so never sum their full scores.
-  return logic.benefit - before
+  return logic.benefit - before + Horizon.finish(ai, logic)
 end
 
 local function higherValue(a, b)
@@ -205,7 +260,136 @@ local function schedule(plan, ai, opening, score)
   return first or opening
 end
 
+local function chooseProjectedSetup(ai, plan, attack, armor, removal, best, score)
+  local materials = Planner.materials(ai, attack.reply, attack.card)
+  if not materials then return best, score end
+  local function independent(action)
+    if not action then return false end
+    return disjoint(materials, Planner.materials(ai, action.reply, action.card))
+  end
+  local elemental = attack.card.name == "fire__slash" or attack.card.name == "thunder__slash"
+  local available = (armor and independent(removal) and REMOVE or 0)
+      | (elemental and independent(plan.chain) and LINK or 0)
+      | (ai.player.hp > 1 and independent(plan.wine) and DRINK or 0)
+  if available ~= 0 then
+    local baseline = project(ai, attack, 0, armor, plan)
+    for mask = 1, available do
+      local reserved = mask & REMOVE ~= 0 and removal and removal.materials
+      if mask & available == mask and not (reserved and (
+          (mask & DRINK ~= 0 and plan.wine and reserved[plan.wine.card.id]) or
+          (mask & LINK ~= 0 and plan.chain and reserved[plan.chain.card.id]))) then
+        local gain = project(ai, attack, mask, armor, plan, removal) - baseline
+        local first, cost = nil, 0
+        if mask & REMOVE ~= 0 then first, cost = removal, 24 end
+        if mask & LINK ~= 0 then first, cost = first or plan.chain, cost + 24 end
+        if mask & DRINK ~= 0 then first, cost = first or plan.wine, cost + 25 end
+        -- Only reward an improvement over the same legal attack. Equal
+        -- scores preserve the incumbent, then the first subset seen.
+        local total = attack.value + gain - cost
+        if gain > cost and total > score then best, score = first, total end
+      end
+    end
+  end
+  return best, score
+end
+
+-- Qixi is a real, validated dashboard offer. Its black material cannot
+-- also supply the strike, wine, chain or Xiangle payment.
+local function convertedRemoval(plan, ai, attack, best, score)
+  local removal = plan.convertedRemoval[attack.target]
+  if not removal or not disjoint(Planner.materials(ai, attack.reply, attack.card),
+      Planner.materials(ai, removal.reply, removal.card)) then return best, score end
+  local armor, choice = armorChoice(ai, removal)
+  if not choice then return best, score end
+  local view = Planner.new()
+  view.removal[attack.target] = removal
+  local opening, total = Setup.choose(ai, view, attack, score, choice)
+  if opening then best, score = opening, total end
+  return chooseProjectedSetup(ai, plan, attack, armor, removal, best, score)
+end
+
+-- Only replayed conversions can enter this comparison. Do not swap out
+-- a Spear which supplies the conversion, or pay with its reserved cards.
+local function convertedSetup(plan, ai, incumbent, value, floor)
+  local attack = plan and plan.convertedAttacks[incumbent]
+  if not attack or attack.reply ~= incumbent or attack.value ~= value or ai.player.hp <= 1
+      or not Planner.materials(ai, incumbent, attack.card) then return end
+  local removal = plan.removal[attack.target]
+  local armor = removal and armorChoice(ai, removal)
+  local best, score = chooseProjectedSetup(ai, plan, attack, armor, removal, nil, floor)
+  best, score = convertedRemoval(plan, ai, attack, best, score)
+  if attack.skill ~= "spear_skill&" and ai.player:hasEmptyEquipSlot(Card.SubtypeWeapon) then
+    local gear = {}
+    for _, item in ipairs(plan.development) do
+      -- Only unconditional weapons that need no further payment.
+      if (item.card.name == "double_swords" or item.card.name == "dragon_phoenix"
+          or item.card.name == "qinggang_sword") and
+          disjoint(attack.materials, Planner.materials(ai, item.reply, item.card)) then
+        gear[#gear+1] = item
+      end
+    end
+    if #gear > 0 then
+      local view = Planner.new()
+      view.development = gear
+      local opening = Setup.choose(ai, view, attack, score)
+      if opening then return opening end
+    end
+  end
+  return best
+end
+
+function Planner.chooseConvertedAttack(plan, ai, incumbent, value)
+  if value >= 25 then return convertedSetup(plan, ai, incumbent, value, value) end
+end
+
+-- Non-projectable skills are atomic. A confirmed draw can precede a
+-- low-priority exchange only when it leaves every committed material intact.
+function Planner.offerSkill(plan, ai, reply, value, owner)
+  if type(reply) ~= "table" or type(reply.card) ~= "table" or reply.card.skill ~= owner
+      or type(reply.card.subcards) ~= "table" or not (value > 0 and value < math.huge) then return end
+  local candidate = {reply = reply, value = value, skill = owner}
+  plan.skills[reply] = candidate
+  if owner ~= "alliance&" or reply.card_objs or reply.interaction_data then return end
+  local target = type(reply.targets) == "table" and #reply.targets == 1 and ai.room:getPlayerById(reply.targets[1])
+  if not target or not require("packages.hegemony.util").compareKingdomWith(target, ai.player, true) then return end
+  local spent, hand = {}, ai.player:getCardIds("h")
+  for _, id in ipairs(reply.card.subcards) do
+    if spent[id] or not table.contains(hand, id) then return end
+    spent[id] = true
+  end
+  if next(spent) then candidate.exchange = spent end
+end
+
+function Planner.skillOpening(plan, ai, incumbent)
+  local action = plan and plan.skills[incumbent]
+  if not action or not action.exchange or not plan.draw or ai.player.hp <= 1 then return end
+  local draw = plan.draw
+  if draw.card.name == "ex_nihilo" and draw.value + 6 > action.value
+      and disjoint(action.exchange, Planner.materials(ai, draw.reply, draw.card)) then return draw end
+end
+
 Planner.reload = Setup.reload
+
+-- Before recasting, allow a weak but legal Slash to justify its own setup.
+-- Never displace a skill reply, a critical heal or a tied recast.
+function Planner.beforeRecast(plan, ai, incumbent, value)
+  if value > 0 and value < 25 and not plan.heal and plan.convertedAttacks[incumbent] then
+    local action = convertedSetup(plan, ai, incumbent, value, 25)
+    if action then return action end
+  end
+  if value <= 0 or value >= 25 or ai.player.hp <= 1 or plan.heal
+      or type(incumbent) ~= "table" or type(incumbent.card) ~= "number" then return end
+  for _, attack in ipairs(plan.attacks) do
+    if attack.reply == incumbent and attack.value == value then
+      local removal = plan.removal[attack.target]
+      local armor, choice
+      if removal then armor, choice = armorChoice(ai, removal) end
+      local opening, score = Setup.choose(ai, plan, attack, 25, choice)
+      opening, score = chooseProjectedSetup(ai, plan, attack, armor, removal, opening, score)
+      return (convertedRemoval(plan, ai, attack, opening, score))
+    end
+  end
+end
 
 function Planner.choose(plan, ai, incumbent, value)
   if not plan or value < 25 or type(incumbent) ~= "table" or
@@ -256,25 +440,8 @@ function Planner.choose(plan, ai, incumbent, value)
       local nextAction, total = Setup.choose(ai, plan, attack, score, choiceByTarget[attack.target])
       if nextAction then best, score = nextAction, total end
     end
-    local elemental = attack.card.name == "fire__slash" or attack.card.name == "thunder__slash"
-    local available = (armor and REMOVE or 0) | (elemental and plan.chain and LINK or 0)
-        | (plan.wine and DRINK or 0)
-    if available ~= 0 then
-      local baseline = project(ai, attack, 0, armor, plan)
-      for mask = 1, available do
-        if mask & available == mask then
-          local gain = project(ai, attack, mask, armor, plan) - baseline
-          local first, cost = nil, 0
-          if mask & REMOVE ~= 0 then first, cost = removal, 24 end
-          if mask & LINK ~= 0 then first, cost = first or plan.chain, cost + 24 end
-          if mask & DRINK ~= 0 then first, cost = first or plan.wine, cost + 25 end
-          -- Only reward an improvement over the same legal attack. Equal
-          -- scores preserve the incumbent, then the first subset seen.
-          local total = attack.value + gain - cost
-          if gain > cost and total > score then best, score = first, total end
-        end
-      end
-    end
+    best, score = chooseProjectedSetup(ai, plan, attack, armor, removal, best, score)
+    best, score = convertedRemoval(plan, ai, attack, best, score)
   end
   local reach, reachScore = Setup.reach(ai, plan, score)
   if #plan.development > 0 then

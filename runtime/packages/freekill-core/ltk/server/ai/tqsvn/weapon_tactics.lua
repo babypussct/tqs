@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Public estimates only. An actual prompt always supplies the final legal set.
+local Knowledge = require "ltk.server.ai.tqsvn.knowledge"
 local Weapons = {}
 local Horizon = require "ltk.server.ai.tqsvn.horizon"
 
@@ -36,7 +37,8 @@ local function extraGain(ai, p, protected)
       and p:hasSkill("hs__kongcheng") then return 0 end
   if n == 0 then return 100 end
   if not protected or n > 2 then return 0 end
-  local hit = 0.78 ^ n
+  local hit = 1 - Knowledge.estimate(ai, p, "jink", 1 - 0.78 ^ n)
+  if protected >= 260 then hit = math.min(hit, 0.78 ^ n) end
   local benefit = 65 + (p.hp == 1 and 50 * (1 - Horizon.rescue(ai, p)) or 0)
   return math.max(0, hit * benefit - (1 - hit) * protected - 10)
 end
@@ -76,25 +78,41 @@ function Weapons.bonus(ai, item, card, target, range)
   local player, name = ai.player, item.name
   local n = target:getHandcardNum()
   if name == "double_swords" then
-    return player:compareGenderWith(target, true) and 45 or 0
+    if not player:compareGenderWith(target, true) then return 0 end
+    local handPressure = n == 1 and 14 or -math.min(12, math.max(0, n - 2) * 2)
+    if n == 1 and Fk.skills.hs__kongcheng and not target:isFakeSkill("hs__kongcheng")
+        and target:hasSkill("hs__kongcheng") then handPressure = -18 end
+    return 45 + handPressure + (target.hp == 1 and 8 or 0)
   elseif name == "dragon_phoenix" then
-    return (n > 0 or #target:getEquipCards() > 0) and 50 or 0
+    local stock = n + #target:getEquipCards()
+    if stock == 0 then return 0 end
+    return 45 + (stock == 1 and 15 or 0) + (target.hp == 1 and 8 or 0)
   elseif name == "axe" then
     if (n > 0 or target:hasSkill("#eight_diagram_skill")) and
         Weapons.payment(ai, player:getCardIds("he"), 2, target, card.id, item.id) then
-      return target.hp <= 1 and 70 or 30
+      local dodge = Knowledge.estimate(ai, target, "jink", 1 - 0.82 ^ n)
+      return (target.hp <= 1 and 60 or 20) + math.floor(30 * dodge)
     end
   elseif name == "triblade" and target.hp > 1 + (player.drank or 0) then
+    local best = 0
     for _, p in ipairs(ai.room.alive_players) do
       if p ~= player and p ~= target and ai:isEnemy(p) and target:distanceTo(p) == 1 and
-          Weapons.payment(ai, player:getCardIds("h"), 1, p, card.id, item.id) then return 65 end
+          Weapons.payment(ai, player:getCardIds("h"), 1, p, card.id, item.id) then
+        local extra = p.hp + (p.shield or 0) == 1 and 30 * (1 - Horizon.rescue(ai, p)) or 0
+        best = math.max(best, 65 + extra)
+      end
     end
+    return best
   elseif name == "sa__halberd" then
     local H = require "packages.hegemony.util"
+    local best = 0
     for _, p in ipairs(ai.room.alive_players) do
-      if p ~= target and p ~= player and extraGain(ai, p, stake(ai, target)) > 0 and not H.compareKingdomWith(p, target)
-          and player:distanceTo(p) <= range and not player:isProhibited(p, card) then return 75 end
+      if p ~= target and p ~= player and not H.compareKingdomWith(p, target)
+          and player:distanceTo(p) <= range and not player:isProhibited(p, card) then
+        best = math.max(best, extraGain(ai, p, stake(ai, target)))
+      end
     end
+    return math.min(75, best)
   elseif name == "sa__blade" then
     if target.general == "anjiang" or target.deputyGeneral == "anjiang" then return 24 end
   elseif name == "scaly_wings" and target.hp == 1 then

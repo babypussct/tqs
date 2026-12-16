@@ -248,17 +248,26 @@ return function(SmartAI, AI, HegemonyViewAs, HegemonyMarks, markFallback, record
         if not target then return end
         table.insert(targets, target)
       end
-      return finishViewAs(ai, targets)
+      local card = ai.command == "PlayCard" and TurnPlanner.modelsConversion(name) and
+        not skill.sub_data and ai.handler:getUsingCard() or nil
+      return finishViewAs(ai, targets), card
     end
-    local canonical = replay()
+    local canonical, card = replay()
     if ai.handler.sub_selection_flag then leaveSecondarySelection(ai) end
     ai:unSelectAll()
     if interaction then interaction.data, interaction.spec = previous, previousSpec end
-    return canonical
+    return canonical, card
+  end
+
+  -- Optional local diagnostics. Fixed categories only, never a prompt,
+  -- identity or reply. The per-request memory is replaced by makeReply.
+  local function explain(ai, reason)
+    if ai.v3Diagnostics == true and ai.mem then ai.mem.planReason = reason end
   end
 
   function SmartAI:handlePlayCard()
     if not self.handler then
+      explain(self, "missing_handler")
       markFallback(self, "malformed_data")
       return ""
     end
@@ -325,10 +334,11 @@ return function(SmartAI, AI, HegemonyViewAs, HegemonyMarks, markFallback, record
         real_val = -100000
       end
 
+      local converted
       if type(ret) == "table" and type(ret.card) == "table" and
           type(ret.card.subcards) == "table" and self:isHegemonyAI() then
         self:unSelectAll()
-        ret = replayViewAsCandidate(self, ai.skill_name, ret)
+        ret, converted = replayViewAsCandidate(self, ai.skill_name, ret)
         if not ret then
           table.insert(invalidStrategySkills, ai.skill_name)
           table.insertIfNeed(view_as, ai.skill_name)
@@ -336,6 +346,10 @@ return function(SmartAI, AI, HegemonyViewAs, HegemonyMarks, markFallback, record
         end
       end
 
+      if plan and type(ret) == "table" and type(ret.card) == "table" then
+        TurnPlanner.offerSkill(plan, self, ret, real_val, ai.skill_name)
+        if converted then TurnPlanner.offerConversion(plan, self, ret, real_val, ai.skill_name, converted) end
+      end
       if plan and type(ret) == "table" and type(ret.card) == "number" then
         TurnPlanner.offer(plan, self, ret, real_val, ai.skill_name, safeCardById(ret.card))
         for _, pair in ipairs(offers or Util.DummyTable) do
@@ -400,14 +414,22 @@ return function(SmartAI, AI, HegemonyViewAs, HegemonyMarks, markFallback, record
         if value > math.max(best_val, 0) then
           local reply = finishViewAs(self, targets)
           self:unSelectAllTargets()
-          if reply then best_ret, best_val, best_skill = reply, value, name end
+          if reply then
+            best_ret, best_val, best_skill = reply, value, name
+            if plan then
+              TurnPlanner.offerSkill(plan, self, reply, value, name)
+              TurnPlanner.offerConversion(plan, self, reply, value, name, card)
+            end
+          end
         end
       end)
     end
 
     if plan and best_val < 25 then
-      local reload = TurnPlanner.reload(self, plan, 25)
+      local reload = TurnPlanner.reload(self, plan, 25) or
+        TurnPlanner.beforeRecast(plan, self, best_ret, best_val)
       if reload then
+        explain(self, "setup_before_recast")
         self._ai_metric_skill = reload.skill
         recordPrompt4StrategyIssues(self, invalidStrategySkills, true)
         return reload.reply
@@ -427,6 +449,7 @@ return function(SmartAI, AI, HegemonyViewAs, HegemonyMarks, markFallback, record
           self.handler:update("SpecialSkills", "1", "click", "recast")
           local reply = self:doOKButton()
           if reply ~= "" then
+            explain(self, "recast")
             self._ai_metric_skill = "recast"
             return reply
           end
@@ -435,11 +458,16 @@ return function(SmartAI, AI, HegemonyViewAs, HegemonyMarks, markFallback, record
       end
     end
 
-    local opening = TurnPlanner.choose(plan, self, best_ret, best_val)
+    local opening = TurnPlanner.skillOpening(plan, self, best_ret) or
+      TurnPlanner.chooseConvertedAttack(plan, self, best_ret, best_val) or
+      TurnPlanner.choose(plan, self, best_ret, best_val)
     if opening then
+      explain(self, opening.reply == best_ret and "unchanged" or
+        type(best_ret.card) == "table" and "skill_setup" or "physical_setup")
       best_ret, best_skill = opening.reply, opening.skill
     end
     if best_val >= 0 and best_ret ~= "" then
+      if not opening then explain(self, "owner") end
       if self.mem and self.mem.secondaryReplies and self.mem.secondaryReplies[best_ret] then self._last_ai_reply = best_ret end
       self._ai_metric_skill = best_skill or self._ai_metric_skill
       recordPrompt4StrategyIssues(self, invalidStrategySkills, true)
@@ -449,6 +477,8 @@ return function(SmartAI, AI, HegemonyViewAs, HegemonyMarks, markFallback, record
       return best_ret
     end
 
+    explain(self, #invalidStrategySkills > 0 and "invalid_strategy" or
+      (#active_strategy_list == 0 and #view_as == 0) and "no_offer" or "declined")
     recordPrompt4StrategyIssues(self, invalidStrategySkills, false)
     if #invalidStrategySkills > 0 then
       self._ai_metric_skill = invalidStrategySkills[1]

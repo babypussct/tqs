@@ -186,6 +186,254 @@ const playFixture = String.raw`
 
 `;
 
+test('V3 uses only seat-visible resources and respects skill reservations', async () => {
+  const runtime = new LuaRuntime({
+    files: mountRuntimePackages(),
+    callbacks: { send() {}, setup() {}, ui() {}, log() {} },
+  });
+  await runtime.start();
+  try {
+    const core = path.resolve('../../runtime/packages/freekill-core/ltk/server');
+    const prepare = fs.readFileSync(path.join(core, 'gamelogic.lua'), 'utf8')
+      .match(/^function GameLogic:prepareDrawPile\(\)[\s\S]*?^end$/m)?.[0];
+    const shuffle = fs.readFileSync(path.join(core, 'room.lua'), 'utf8')
+      .match(/^function Room:shuffleDrawPile\(\)[\s\S]*?^end$/m)?.[0];
+    assert.ok(prepare && shuffle);
+    runtime.eval(String.raw`${playFixture}
+      local GameLogic, Room, AbstractRoom = {}, {}, {}
+      ${prepare}
+      ${shuffle}
+      local mode = Fk.game_modes.new_heg_mode
+      function room:prepareDrawPile()
+        self.draw_pile, self.void = mode:buildDrawPile()
+      end
+      function room:shuffleTable() end
+      function room:doBroadcastNotify() end
+      function room.logic:trigger() end
+      function AbstractRoom.shuffleDrawPile(r, pile)
+        r.draw_pile, r.discard_pile = pile, {}
+      end
+      for _, lordEnabled in ipairs({true, false}) do
+        local packs = room.disabled_packs
+        room.disabled_packs = table.simpleClone(packs)
+        if not lordEnabled then table.insert(room.disabled_packs, 'lord_cards') end
+        GameLogic.prepareDrawPile({room=room})
+        local size = 0
+        for _, count in pairs(room._hegCardCounts) do size = size + count end
+        assert(size == (lordEnabled and 215 or 211))
+        for _, id in ipairs(room.draw_pile) do assert(room._hegCardIds[id]) end
+        for _, id in ipairs(room.void) do assert(not room._hegCardIds[id]) end
+        room.disabled_packs = packs
+      end
+      local observedId = room.draw_pile[1]
+      room.discard_pile, me.card_tracker.discard_pile = {observedId},
+        {known_cards={observedId}, uncertain_cards={observedId}}
+      Room.shuffleDrawPile(room)
+      assert(#me.card_tracker.discard_pile.known_cards == 0)
+      assert(#me.card_tracker.discard_pile.uncertain_cards == 0)
+      room._hegCardCounts, room._hegCardIds = nil, nil
+      local K = require "ltk.server.ai.tqsvn.knowledge"
+      local Board = require "ltk.server.ai.tqsvn.board_policy"
+      local Planner = require "ltk.server.ai.tqsvn.turn_planner"
+      local Horizon = require "ltk.server.ai.tqsvn.horizon"
+      assert(K.chance({size=4, counts={peach=2}}, 'peach', 2) > 0.83)
+      assert(K.chance({size=0, counts={}}, 'jink', 3) == 0)
+      assert(K.chance({size=3, counts={jink=1}}, 'jink', 3) == 1)
+      local peach, dodge, wine = cardId('peach'), cardId('jink'), cardId('analeptic')
+      put(me, Player.Hand, {black, dodge, wine})
+      put(enemy, Player.Hand, {peach})
+      room._hegCardCounts = {peach = 3, slash = 12, jink = 6, analeptic = 2}
+      room._hegCardIds = {[black]=true, [red]=true, [peach]=true, [dodge]=true, [wine]=true}
+      local observed = {}
+      me.card_tracker = {player=me, getPlayerKnownCards=function(_, p, area)
+        return {known_cards = area == Player.Hand and p == enemy and observed or {}, uncertain_cards = {peach}}
+      end}
+      ai.mem = {}
+      local a = K.snapshot(ai)
+      assert(a and a.hands[enemy].unknown == 1 and not a.hands[enemy].peach)
+      assert(K.snapshot(ai) == a)
+      local memberIds = room._hegCardIds
+      room._hegCardIds = nil
+      assert(K.snapshot(ai) == nil, 'no population estimate without membership provenance')
+      room._hegCardIds = table.simpleClone(memberIds)
+      assert(K.snapshot(ai) ~= a, 'cache must bind to deck membership')
+      put(enemy, Player.Hand, {red})
+      ai.mem = {}
+      local b = K.snapshot(ai)
+      assert(a.size == b.size and a.counts.peach == b.counts.peach)
+      -- Opponent filtered identity is never used by the physical pool.
+      Fk.filtered_cards[red] = Fk:cloneCard('peach')
+      ai.mem = {}
+      assert(K.snapshot(ai).counts.peach == b.counts.peach)
+      Fk.filtered_cards[red] = nil
+      put(enemy, Player.Hand, {peach})
+      observed, ai.mem = {peach}, {}
+      local c = K.snapshot(ai)
+      assert(c.hands[enemy].peach == 1 and c.hands[enemy].unknown == 0)
+      assert(K.estimate(ai, enemy, 'peach', 0.05) == 1)
+      assert(Horizon.rescue(ai, enemy) > 0.9)
+      enemy.hp = -1
+      assert(Horizon.rescue(ai, enemy) == 0)
+      enemy.hp = 3
+      observed, ai.mem, room.discard_pile = {}, {}, {peach, peach}
+      put(enemy, Player.Hand, {})
+      assert(K.snapshot(ai).size == c.size + 1, 'raw discard is not seat evidence')
+      me.card_tracker.discard_pile = {known_cards = {peach, peach}, uncertain_cards = {red}}
+      ai.mem = {}
+      assert(K.snapshot(ai).size == c.size, 'do not count the same discard twice')
+      me.card_tracker.processing_area = {known_cards = {peach}}
+      ai.mem = {}
+      assert(K.snapshot(ai).size == c.size, 'do not double-count across zones')
+      me.card_tracker.discard_pile, me.card_tracker.processing_area, ai.mem = nil, nil, {}
+      assert(K.snapshot(ai).size == c.size + 1, 'forgotten observations return to the pool')
+      local outside = assert(table.find(Fk.cards, function(card)
+        return card.trueName == 'peach' and card.id ~= peach
+      end)).id
+      me.card_tracker.discard_pile, ai.mem = {known_cards={outside}}, {}
+      assert(K.snapshot(ai).size == c.size + 1, 'known non-member does not deplete the initial deck')
+      me.card_tracker.discard_pile, ai.mem = nil, {}
+      local originalTracker, old = me.card_tracker, K.snapshot(ai)
+      me.card_tracker = {player=me, getPlayerKnownCards=function() return {known_cards={}} end}
+      assert(K.snapshot(ai) ~= old, 'cache must bind to the tracker')
+      me.card_tracker, ai.mem = originalTracker, {}
+      me.hp = 1
+      local ids = {dodge, wine, black}
+      Board.discard(ai, ids, 1)
+      assert(ids[1] == black and #ids == 3, 'reserve defence at one HP')
+      me.phase = Player.Discard
+      local discarded = ask('AskForUseActiveSkill', {'discard_skill', '', false,
+        {num=1, min_num=1, include_equip=false, skillName='phase_discard', pattern='.'}})
+      assert(type(discarded) == 'table' and discarded.card.subcards[1] == black, 'phase discard handler')
+      me.phase, me.hp = Player.Play, 3
+      local slash = Fk:getCardById(black)
+      local hit = {card=black, targets={enemy.id}}
+      local material = cardId('lightning')
+      put(me, Player.Hand, {black, material})
+      put(enemy, Player.Equip, {cardId('eight_diagram')})
+      enemy.player_skills = {Fk.skills['#eight_diagram_skill']}
+      ai.handler = {}
+      local function qixi(id)
+        local mixed = Planner.new()
+        Planner.offer(mixed, ai, hit, 100, slash.skill.name, slash)
+        local reply = {card={skill='qixi', subcards={id}}, targets={enemy.id}}
+        Planner.offerConversion(mixed, ai, reply, 60, 'qixi', Fk.skills.qixi:viewAs(me, {id}))
+        assert(mixed.convertedRemoval[enemy], 'no conversion')
+        assert(ai:chooseBoardCard(enemy, "hej", false) == cardId('eight_diagram'), 'wrong armor')
+        return Planner.choose(mixed, ai, hit, 100).reply
+      end
+      assert(qixi(black) == hit, 'the same Slash cannot pay for Qixi')
+      assert(qixi(material).card.skill == 'qixi', 'independent Qixi strips Eight Diagram')
+      put(enemy, Player.Equip, {})
+      enemy.player_skills = {}
+      local plan, draw = Planner.new(), cardId('ex_nihilo')
+      put(me, Player.Hand, {black, draw})
+      local drawCard = Fk:getCardById(draw)
+      local drawReply = {card=draw, targets={}}
+      Planner.offer(plan, ai, drawReply, 40, drawCard.skill.name, drawCard)
+      local function exchange(id)
+        local reply = {card={skill='alliance&',subcards={id}},targets={enemy.id}}
+        Planner.offerSkill(plan, ai, reply, 42, 'alliance&')
+        return Planner.skillOpening(plan, ai, reply)
+      end
+      assert(not exchange(draw))
+      assert(exchange(black).reply == drawReply)
+      enemy.kingdom = 'unknown'
+      assert(not exchange(black))
+      local mount = Fk:getCardById(cardId("tianlu"))
+      local function grants(name)
+        return table.find(mount:getEquipSkills(me), function(skill) return skill.name == name end)
+      end
+      me.general, ally.general, enemy.general = "shown", "shown", "anjiang"
+      me.kingdom = "qun"
+      assert(grants("hongfa"), "Tianlu grants Hongfa without Qun lord")
+      ally.kingdom, ally.general = "qun", "lord__zhangjiao"
+      assert(not grants("hongfa"), "no duplicate lord skill")
+      me.kingdom = "unknown"
+      assert(not grants("hongfa"), "hidden kingdom has no lord grant")
+      me.kingdom, ally.kingdom, enemy.kingdom = "wei", "wei", "shu"
+      ally.general, enemy.general = "shown", "shown"
+      put(me, Player.Hand, {})
+      ai.v3Diagnostics = true
+      local first = ask('PlayCard', {})
+      assert(ai.mem.planReason == "no_offer" or ai.mem.planReason == "declined")
+      ai.v3Diagnostics = false
+      assert(ask('PlayCard', {}) == first and ai.mem.planReason == nil)
+      local projected = {getProjectedProperty = function(_, p) return p == enemy and 0 or p.hp end}
+      me.hp = 3
+      room.alive_players = {me, enemy}
+      assert(Horizon.finish(ai, projected) > 0)
+      enemy.kingdom = "unknown"
+      assert(Horizon.finish(ai, projected) == 0)
+      enemy.kingdom = "shu"
+      room.alive_players = {me, enemy, ally}
+      -- The two survivors cannot win on a majority without their lord.
+      assert(Horizon.finish(ai, projected) == 0)
+      me.general = 'lord__caocao'
+      assert(Horizon.finish(ai, projected) > 0)
+      me.general = 'shown'
+      local deadSeat = Player:new()
+      deadSeat.kingdom, deadSeat.dead = 'wu', true
+      table.insert(room.players, deadSeat)
+      assert(Horizon.finish(ai, projected) > 0, 'two survivors of four seats do not require a lord')
+      deadSeat.kingdom = 'wei'
+      assert(Horizon.finish(ai, projected) == 0, 'dead same-faction seat counts toward the lord condition')
+      table.remove(room.players)
+      -- A projected kill of both opponents can finish a 1v2. Leaving a
+      -- different faction alive cannot. Do not trust strategic friendship.
+      ally.kingdom = 'wu'
+      put(ally, Player.Hand, {})
+      local both = {getProjectedProperty = function(_, p) return p == me and p.hp or 0 end}
+      assert(Horizon.finish(ai, projected) == 0)
+      assert(Horizon.finish(ai, both) > 0)
+      ally.kingdom = 'wei'
+      assert(Horizon.finish(ai, both) < 0, 'projected friendly loss')
+      enemy.kingdom = 'unknown'
+      assert(Horizon.finish(ai, both) < 0, 'hidden third party cannot erase projected friendly loss')
+      enemy.kingdom = 'shu'
+      ally.kingdom = 'shu'
+      put(ally, Player.Hand, {peach})
+      ai.mem = {}
+      assert(Horizon.rescue(ai, enemy, 0) > 0)
+      local previousSkills = me.player_skills
+      me.player_skills = {assert(Fk.skills.wansha)}
+      assert(Horizon.rescue(ai, enemy, 0) == 0, 'public Wansha prohibits third-seat Peach')
+      put(ally, Player.Hand, {})
+      put(enemy, Player.Hand, {peach})
+      observed, ai.mem = {peach}, {}
+      assert(Horizon.rescue(ai, enemy, 0) > 0.9, 'dying seat may use its own Peach under Wansha')
+      put(enemy, Player.Hand, {})
+      put(ally, Player.Hand, {peach})
+      observed, ai.mem = {}, {}
+      me.player_skills = previousSkills
+      assert(Horizon.rescue(ai, enemy, 0) > 0)
+      put(ally, Player.Hand, {})
+      ally.kingdom = 'wei'
+      -- A public ally can follow up only before the target gets its turn.
+      room.alive_players = {me, enemy, ally}
+      put(ally, Player.Hand, {black})
+      me.next, ally.next, enemy.next = ally, enemy, me
+      assert(Board.followUp(ai, enemy) > 0, 'reachable ally acts before target')
+      ally.faceup = false
+      assert(Board.followUp(ai, enemy) == 0, 'face-down ally skips its next turn')
+      ally.faceup = true
+      me.next, enemy.next, ally.next = enemy, ally, me
+      assert(Board.followUp(ai, enemy) == 0, 'target acts before ally')
+      me.next, ally.next, enemy.next = ally, enemy, me
+      ally.kingdom = 'unknown'
+      assert(Board.followUp(ai, enemy) == 0, 'unrevealed ally cannot justify follow-up')
+      ally.kingdom = 'wei'
+      put(ally, Player.Hand, {})
+      assert(Board.followUp(ai, enemy) == 0, 'empty-handed ally has no immediate follow-up')
+      me.next, enemy.next, ally.next = enemy, ally, me
+      room.alive_players = {me, enemy}
+      assert(Board.reveal(ai, {"revealMain:::hs__guanyu", "Cancel"}) == "revealMain:::hs__guanyu")
+      return true
+    `);
+  } finally {
+    runtime.close();
+  }
+});
+
 test('Hợp Tung validates the deck, selection, compensation and SmartAI reply', async () => {
   const runtime = new LuaRuntime({
     files: mountRuntimePackages(),
@@ -238,6 +486,9 @@ test('Hợp Tung validates the deck, selection, compensation and SmartAI reply',
       check('lord_cards', 15, 9, 0)
       check('strategic_advantage', 0, 0, 0)
       local ids = check(nil, 14, 8, 1)
+      local total = 0
+      for _, n in pairs(room._hegCardCounts) do total = total + n end
+      assert(total == #room.draw_pile and room._hegCardCounts.jingfan == nil)
       local sent = {}
       function room:doBroadcastNotify() error('private mark was broadcast') end
       function room:notifyPrivatePhysical(owner, physical, command, data)
@@ -388,6 +639,54 @@ ${playFixture}
           me.hp == 3 and enemy.hp == 3 and ally.hp == 3 and not ai.mem.analeptic_consumed,
           'projections must not mutate the room')
         allyIsEnemy = false
+        do
+          local weak = Planner.new()
+          local strike = offer(weak, 'fire__slash', 20, {enemy.id})
+          local drink = offer(weak, 'analeptic', 10)
+          local link = offer(weak, 'iron_chain', 10, {enemy.id, ally.id})
+          put(me, Player.Hand, {strike.card, drink.card, link.card})
+          assert(Planner.beforeRecast(weak, ai, strike, 20).reply == drink, 'weak Slash can justify wine before recast')
+          allyIsEnemy = true
+          assert(Planner.beforeRecast(weak, ai, strike, 20).reply == link, 'weak elemental Slash can justify chain before recast')
+          allyIsEnemy = false
+          me.hp = 1
+          assert(not Planner.beforeRecast(weak, ai, strike, 20), 'no speculative low-value setup at critical HP')
+          me.hp = 3
+        end
+        -- V3 P0-01: a confirmed converted Slash and wine may share a material.
+        do
+          local mixed = Planner.new()
+          local wineReply = offer(mixed, 'analeptic', 70)
+          local skill = Fk.skills['spear_skill&']
+          local material = cardId('nullification')
+          local spare = cardId('lightning')
+          local function conversion(ids, secondary)
+            local card = skill:viewAs(me, ids)
+            local reply = {card = {skill = skill.name, subcards = ids}, targets = {enemy.id}, card_objs = secondary}
+            Planner.offerConversion(mixed, ai, reply, 100, skill.name, card)
+            return reply, card
+          end
+          put(me, Player.Hand, {wineReply.card, material, spare})
+          local overlap = conversion({wineReply.card, material})
+          assert(not Planner.chooseConvertedAttack(mixed, ai, overlap, 100), 'never consume wine twice')
+          local distinct, card = conversion({material, spare})
+          assert(Planner.chooseConvertedAttack(mixed, ai, distinct, 100).reply == wineReply,
+            'prepare a converted Slash with independent wine')
+          assert(not Planner.chooseConvertedAttack(mixed, ai, distinct, 24), 'preserve recast threshold')
+          me.hp = 1
+          assert(not Planner.chooseConvertedAttack(mixed, ai, distinct, 100), 'preserve emergency wine')
+          me.hp = 3
+          assert(not Planner.materials(ai, {card = distinct.card, card_objs = {}}, card), 'secondary menu remains opaque')
+          assert(not Planner.materials(ai, {card = distinct.card, interaction_data = 'choice'}, card))
+          assert(not Planner.materials(ai, {card = {skill = skill.name, subcards = {spare, material}}}, card))
+          local duplicate = skill:viewAs(me, {material, material})
+          assert(not Planner.materials(ai, {card = {skill = skill.name, subcards = {material, material}}}, duplicate))
+          put(me, Player.Hand, {wineReply.card, material})
+          assert(not Planner.chooseConvertedAttack(mixed, ai, distinct, 100), 'material no longer available')
+          put(me, Player.Hand, {})
+          assert(not enemy.chained and not ally.chained and (me.drank or 0) == 0 and enemy.hp == 3,
+            'mixed projection must not mutate room state')
+        end
         local againstTax = Planner.new()
         local taxedHit = offer(againstTax, 'slash', 100, {enemy.id})
         offer(againstTax, 'analeptic', 70)
@@ -431,6 +730,17 @@ ${playFixture}
           local phoenix, spare, payment = cardId('dragon_phoenix'), cardId('lightning'), cardId('nullification')
           me.gender, enemy.gender = General.Male, General.Female
           openWith({black, twin}, twin, 'opposite genders before Slash')
+          do
+            local weak = Planner.new()
+            local hit = offer(weak, 'slash', 20, {enemy.id})
+            local sword = offer(weak, 'double_swords', 5)
+            assert(Planner.beforeRecast(weak, ai, hit, 20).reply == sword)
+            assert(not Planner.beforeRecast(weak, ai, sword, 5))
+            assert(not Planner.beforeRecast(weak, ai, {card = {skill = 'test'}}, 20))
+            enemy.gender = General.Male
+            assert(not Planner.beforeRecast(weak, ai, hit, 20))
+            enemy.gender = General.Female
+          end
           local oldEvent = room.logic.getCurrentEvent
           room.logic.getCurrentEvent = function() return {data = {to = enemy}} end
           assert(ask('AskForSkillInvoke', {'#double_swords_skill', ''}) == '1', 'activate twin swords')
@@ -772,6 +1082,22 @@ ${playFixture}
         assert(protectsShu(), '4-2-2 can be dominant without an absolute majority')
         players[5].kingdom, players[6].kingdom = 'unknown', 'unknown'
         assert(not protectsShu(), 'do not presume the faction of concealed seats')
+
+        board({'wei', 'shu', 'wu', 'wu', 'wu', 'wu', 'wei', 'qun'})
+        assert(protectsShu(), '4-2-1-1 can justify a temporary counterweight')
+        assert(not me:isFriend(enemy) and ai:getFactionRelation(enemy).state == 'enemy',
+          'counterweight does not change the rule-level relation')
+        for index = 3, 6 do
+          local seat = players[index]
+          seat.hp, seat.shield = 1, 0
+          put(seat, Player.Hand, {})
+        end
+        for _, seat in ipairs({me, players[7]}) do
+          seat.hp, seat.shield = 5, 3
+        end
+        put(me, Player.Hand, {black, red, peach, nullification})
+        assert(not protectsShu(), 'depleted plurality does not dominate healthier rivals')
+        put(me, Player.Hand, {})
 
         board({'wei', 'shu', 'wu', 'wu', 'wu', 'wei', 'shu'})
         assert(not protectsShu(), 'ordinary resources on 3-2-2 are insufficient')
@@ -4503,6 +4829,11 @@ test('hegemony SmartAI keeps hidden seats uncertain, updates from public actions
       assert(bot:getFactionRelation(hidden2).attitude == unobserved)
       observe(hidden2, ally, 'peach')
       local resumed = bot:getFactionRelation(hidden2).attitude
+      -- Missing/replaced history must not retain observations from a prior game.
+      room.logic.event_recorder[GameEvent.UseCard] = nil
+      assert(bot:getFactionRelation(hidden2).evidence == 0)
+      room.logic.event_recorder[GameEvent.UseCard] = events
+      assert(bot:getFactionRelation(hidden2).attitude == resumed)
 
       -- Later public help may overturn an earlier suspicion without ever
       -- upgrading a still-hidden player's state to confirmed ally.

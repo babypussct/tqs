@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Public estimates for ordering legal PlayCard offers. Never issue an attack
 -- on the strength of estimated range, hand contents or future equipment.
+local Knowledge = require "ltk.server.ai.tqsvn.knowledge"
+local Board = require "ltk.server.ai.tqsvn.board_policy"
 local Setup = {}
 local Horizon = require "ltk.server.ai.tqsvn.horizon"
 local Weapons = require "ltk.server.ai.tqsvn.weapon_tactics"
@@ -23,7 +25,7 @@ local function publicRisks(ai, target)
     if ai:isEnemy(p) and (p == target or
         (target.kingdom ~= "unknown" and target.kingdom ~= "wild" and p.kingdom == target.kingdom)) then
       local n = math.min(8, p:getHandcardNum())
-      nullify = nullify * 0.96 ^ n
+      nullify = nullify * (1 - Knowledge.estimate(ai, p, "nullification", 1 - 0.96 ^ n))
     end
   end
   return math.max(0.4, nullify), Horizon.rescue(ai, target)
@@ -133,7 +135,12 @@ function Setup.choose(ai, plan, attack, floor, removalId)
   local remove = plan.removal[target]
   if remove and removalId == -1 and n > 0 and not (n == 1 and shown(target, "hs__kongcheng")) then
     local delta = defense(n, diagram) - defense(n - 1, diagram)
-    local gain = delta * (math.max(0, attack.value) + urgency)
+    local pool = Knowledge.snapshot(ai)
+    local hand = pool and pool.hands[target]
+    if hand and hand.unknown == 0 then
+      delta = hand.jink == 1 and (diagram and 0.5 or 1) / n or 0
+    end
+    local gain = delta * (math.max(0, attack.value) + urgency + Board.followUp(ai, target))
     consider(remove, resolves * (gain + math.min(25, remove.value * 0.45)) - 10)
   elseif remove and diagram and removalId == diagram:getEffectiveId() then
     consider(remove, resolves * (defense(n, true) - defense(n, false)) * (attack.value + urgency) - 12)
@@ -248,14 +255,18 @@ function Setup.reach(ai, plan, score)
                 not player:canUseTo(card, target, extra) then
               remaining = remaining - 1
               local damage = strikeValue(ai, {target = target, card = card}, nil, false)
-              local expected = damage * (1 - defense(target:getHandcardNum(), false))
+              local diagram = target:hasSkill("#eight_diagram_skill") and item.name ~= "qinggang_sword"
+              local dodge = Knowledge.estimate(ai, target, "jink", defense(target:getHandcardNum(), false))
+              local expected = damage * (1 - dodge) * (diagram and 0.5 or 1)
               local total = action.value + math.min(175, expected * 0.65)
               local current = plan.attacks[1]
               if current and current.value > 0 then
                 local old = player:getEquipCards(Card.SubtypeWeapon)[1]
                 local future = item.sub_type == Card.SubtypeWeapon and item or old
-                local advantage = damage + Weapons.priority(ai, card, target, future, range)
-                  - current.value - Weapons.priority(ai, current.card, current.target, old, player:getAttackRange())
+                local currentDodge = Knowledge.estimate(ai, current.target, "jink",
+                    defense(current.target:getHandcardNum(), false))
+                local advantage = expected + Weapons.priority(ai, card, target, future, range)
+                  - current.value * (1 - currentDodge) - Weapons.priority(ai, current.card, current.target, old, player:getAttackRange())
                 total = advantage > 0 and current.value + advantage or 0
               end
               if expected > 0 and total > score then best, score = action, total end

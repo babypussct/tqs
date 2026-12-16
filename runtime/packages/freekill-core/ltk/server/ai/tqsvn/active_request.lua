@@ -72,6 +72,9 @@ return function(SmartAI, AI, HegemonyTrigger, HegemonyMarks, markFallback, safeC
         local reply = HegemonyTrigger.mandatoryDashboard(self, name, self.data[4])
         if reply and reply ~= "" then return reply end
       end
+      if self.v3Diagnostics == true and self.mem then
+        self.mem.planReason = self.data[3] == false and "mandatory_missing" or "optional_missing"
+      end
       markFallback(self, "no_strategy")
       return ""
     end

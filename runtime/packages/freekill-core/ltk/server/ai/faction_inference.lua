@@ -56,13 +56,20 @@ function FactionInference:sync()
   local logic = self.ai.room and self.ai.room.logic
   local events = logic and logic.event_recorder and GameEvent and
     GameEvent.UseCard and logic.event_recorder[GameEvent.UseCard]
-  if type(events) ~= "table" then return end
+  if type(events) ~= "table" then
+    self.history, self.cursor, self.observations, self.lastEvent = nil, 0, {}, nil
+    return
+  end
+  if self.history ~= events or self.cursor > #events or
+      (self.cursor > 0 and self.lastEvent ~= events[self.cursor]) then
+    self.history, self.cursor, self.observations, self.lastEvent = events, 0, {}, nil
+  end
   -- A still-running event may not yet have emitted its public log. Revisit it
   -- next time, rather than advancing the cursor past an unobserved action.
   for i = self.cursor + 1, #events do
     local event = events[i]
     if event.status ~= "dead" then break end
-    self.cursor = i
+    self.cursor, self.lastEvent = i, event
     local observation = publicEvent(event)
     if observation then
       self.observations[#self.observations + 1] = observation

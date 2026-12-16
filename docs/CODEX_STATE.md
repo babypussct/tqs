@@ -1,5 +1,13 @@
 # CODEX_STATE — bàn giao công việc TQS
 
+## 16/12/2026 — [SmartAI V3](web-client/SMARTAI_V3_GAME_LOGIC.md) · local
+
+- Local trên a962d5ad, đã tích hợp hoặc tái sử dụng logic cho 28 mục; chưa đóng mọi điều kiện nghiệm thu. play_card, turn_planner và logic quản lý reply/vật liệu. knowledge ràng buộc tập thành viên bộ bài và tracker theo ghế, board_policy có fixture đổi thứ tự ghế/úp mặt, horizon dùng quan hệ luật và Hoàn Sát công khai khi dự báo cứu/thắng. M3a.4 đang thực hiện.
+- Pin core 3c40e0f8dc54608a3b862c0cfcad80e5e61f5e02, hegemony e8d93acd34a357f96b0105aef7d661708c211626. [Ledger 17 Lua](web-client/SMARTAI_V3_LOGIC_LEDGER.csv) SHA-256 cdb07ff98480f9ce4803fa726700111e3cb0cda53da9cfbf2137e249f4775cb0.
+- Xác minh trực tiếp cuối đợt: check-smart-ai-v3.py PASS (399 kỹ năng, 82 tên bài, 540 điểm gọi; 17/17 manifest và preimage), Lua 5.4.9 syntax 17/17, test:smart-ai 24/24, test:prompt4 5/5, test:hidden-rule-contract 8/8, audit:skills, audit:skill-activation, audit:hidden-skills, check:upstream-baseline, typecheck:tools, git diff --check đều exit 0. Log scratch/evidence/smartai-v3-20261216/verified-*.log. Audit activation có ca contextRequired; cảnh báo kongzhi thuộc gói tắt. Chưa chạy native, A/B, thiết bị, benchmark, commit, push hoặc deploy.
+- Báo cáo trước ghi 24/24 bản ghép và thử hoàn nguyên hunk room.lua; chưa chạy lại candidate với delta cuối, game/web candidate đang trống. Với Card Wire chỉ ghép Room:shuffleDrawPile để giữ sender. Không dùng manifest local làm manifest phát hành.
+- Bước tiếp theo: lấy các tiêu chí mở trong mục "Các điều kiện nghiệm thu còn mở" của SMARTAI_V3_GAME_LOGIC.md, bắt đầu P1-10 lập fixture hợp lệ/từ chối theo ánh xạ M0 và P0-08/P0-09 mở rộng biên mô phỏng theo pin. Chạy lại test:smart-ai và check-smart-ai-v3.py sau mỗi lô, cập nhật ledger/flist đúng tệp; giữ các giới hạn local hiện tại.
+
 ## 15/12/2026 — Đã phát hành đầy đủ Production: Đồng bộ lá bài, Hợp Tung, SmartAI Horizon & Pregame
 
 - [x] [Báo cáo phát hành & rollback](web-client/CARD_DISPLAY_ALLIANCE_RELEASE_20261215.md). Đã commit & push `efc41b22` (`48ed5baa..efc41b22`, 359 tệp) lên `origin/main` và triển khai đồng bộ toàn bộ thành phần bị ảnh hưởng:
@@ -5311,21 +5319,42 @@ CP33 Pages candidate đã LIVE bounded: `https://tqsvn.pages.dev` phát hành so
 ## Ảnh chụp Git (tự động)
 
 <!-- CODEX_SNAPSHOT_START -->
-- Ghi lúc: 2026-12-15T14:13:21.784Z (UTC).
-- Nhánh: `main` · HEAD: `efc41b2248f8`.
-- File thay đổi hiển thị: 2 (đã ẩn tên file có thể nhạy cảm và không tính chính tài liệu này).
+- Ghi lúc: 2026-12-15T18:00:27.756Z (UTC).
+- Nhánh: `main` · HEAD: `a962d5ad05a1`.
+- File thay đổi hiển thị: 23 (đã ẩn tên file có thể nhạy cảm và không tính chính tài liệu này).
 
 ```text
  M docs/CODEX_PLAN.md
-?? docs/web-client/CARD_DISPLAY_ALLIANCE_RELEASE_20261215.md
+ M game/web/scripts/smart-ai-response.test.ts
+ M runtime/flist.txt
+ M runtime/packages/freekill-core/ltk/server/ai/faction_inference.lua
+ M runtime/packages/freekill-core/ltk/server/ai/general_pair.lua
+ M runtime/packages/freekill-core/ltk/server/ai/hegemony_trigger.lua
+ M runtime/packages/freekill-core/ltk/server/ai/logic.lua
+ M runtime/packages/freekill-core/ltk/server/ai/tqsvn/active_request.lua
+ M runtime/packages/freekill-core/ltk/server/ai/tqsvn/attack_setup.lua
+ M runtime/packages/freekill-core/ltk/server/ai/tqsvn/horizon.lua
+ M runtime/packages/freekill-core/ltk/server/ai/tqsvn/play_card.lua
+ M runtime/packages/freekill-core/ltk/server/ai/tqsvn/responses.lua
+ M runtime/packages/freekill-core/ltk/server/ai/tqsvn/skills/alliance.lua
+ M runtime/packages/freekill-core/ltk/server/ai/tqsvn/turn_planner.lua
+ M runtime/packages/freekill-core/ltk/server/ai/tqsvn/weapon_tactics.lua
+ M runtime/packages/freekill-core/ltk/server/gamelogic.lua
+ M runtime/packages/freekill-core/ltk/server/room.lua
+ M runtime/packages/freekill-core/standard/aux_skills_dir/discard_skill.lua
+?? docs/web-client/SMARTAI_V3_GAME_LOGIC.md
+?? docs/web-client/SMARTAI_V3_LOGIC_LEDGER.csv
+?? game/web/scripts/check-smart-ai-v3.py
+?? runtime/packages/freekill-core/ltk/server/ai/tqsvn/board_policy.lua
+?? runtime/packages/freekill-core/ltk/server/ai/tqsvn/knowledge.lua
 ```
 
 Ba commit gần nhất:
 
 ```text
+a962d5ad Record verified full production release for card display, alliance and SmartAI
 efc41b22 Sync Hegemony card display with upstream and bundle pending SmartAI/Pregame work
 48ed5baa Record verified readable bot pacing production release
-ede1282a Make Hegemony bot actions easier to follow
 ```
 
 > Ảnh chụp này chỉ phản ánh metadata Git lúc chạy lệnh. Để biết trạng thái **ngay bây giờ**, chạy `git status --short`; không suy diễn PASS từ danh sách file.

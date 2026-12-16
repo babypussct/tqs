@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 
+local Board = require "ltk.server.ai.tqsvn.board_policy"
 local Trigger = {}
 local Registry = require "ltk.server.ai.tqsvn.registry"
 local Shensu = require "ltk.server.ai.tqsvn.skills.hs__shensu"
@@ -302,6 +303,10 @@ function Trigger.choice(ai, name, choices, prompt)
       local general = generalName and Fk.generals[generalName]
       if general and table.contains(general:getSkillNameList(), "ld__yigui") then return choice end
     end
+  end
+  if name == "heg_rule" and prompt == "#HegRevealGenerals" then
+    local reveal = Board.reveal(ai, choices)
+    if reveal then return reveal end
   end
   if name == "trigger" and prompt == "#choose-trigger" then return triggerOrder(ai, choices) end
   if name == "ld__midao" and type(prompt) == "string" then
@@ -617,18 +622,23 @@ function Trigger.mandatoryDashboard(ai, dashboard, extra)
   end
   if type(minCards) ~= "number" or type(minTargets) ~= "number" or minCards < 0 or minTargets < 0 then return "" end
   ai:unSelectAll()
+  local function abort()
+    ai:unSelectAll()
+    return ""
+  end
   for _ = 1, minCards do
     local cards = ai:getEnabledCards()
     ai:sortCards(cards, "keep_value")
-    if not cards[1] then return "" end
+    if not cards[1] then return abort() end
     ai:selectCard(cards[1], true)
   end
   for _ = 1, minTargets do
     local targets = ai:getEnabledTargets()
     table.sort(targets, function(a, b) return a.id < b.id end)
-    if not targets[1] then return "" end
+    if not targets[1] then return abort() end
     ai:selectTarget(targets[1], true)
   end
+  if not ai:okButtonEnabled() then return abort() end
   return ai:doOKButton()
 end
 

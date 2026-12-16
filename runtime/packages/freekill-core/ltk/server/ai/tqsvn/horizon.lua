@@ -1,29 +1,101 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Rebuild from public seats and our own resources at every PlayCard.
 -- Scores are discounted estimates, never permission to issue a future reply.
+local Knowledge = require "ltk.server.ai.tqsvn.knowledge"
 local Horizon = {}
 
 local function shown(p, name)
   return Fk.skills[name] and not p:isFakeSkill(name) and p:hasSkill(name)
 end
 
-function Horizon.rescue(ai, target)
-  local miss = 1
+function Horizon.rescue(ai, target, projectedHp)
+  -- Tail probability of receiving enough healing, capped at the missing HP.
+  local need = math.max(1, 1 - (projectedHp or target.hp))
+  local mass = {[0] = 1}
+  local function add(probability)
+    for i = math.min(need, #mass + 1), 1, -1 do
+      mass[i] = (mass[i] or 0) * (i == need and 1 or 1 - probability)
+        + (mass[i-1] or 0) * probability
+    end
+    mass[0] = mass[0] * (1 - probability)
+  end
+  local pool = Knowledge.snapshot(ai)
   local H = require "packages.hegemony.util"
+  local current = ai.room.current
+  -- Wansha in the pinned rules prohibits Peach outside the dying seat
+  -- and current player's turn. Only apply the estimate when it is public.
+  local wansha = current and shown(current, "wansha")
   for _, p in ipairs(ai.room.alive_players) do
-    if p == target or (ai:isEnemy(p) and H.compareKingdomWith(target, p)) then
+    if (p == target or H.compareKingdomWith(target, p)) and
+        (not wansha or p == target or p == current or p.dying) then
       local rate = p == target and 0.10 or 0.06
       if p ~= ai.room.current and shown(p, "jijiu") then rate = 0.38 end
-      miss = miss * (1 - rate) ^ math.min(8, p:getHandcardNum())
+      local hand = pool and pool.hands[p]
+      local n = hand and hand.unknown or p:getHandcardNum()
+      if hand then
+        local known = (hand.peach or 0) + (p == target and hand.analeptic or 0)
+        for i = 1, math.min(known, need) do add(0.95) end
+        local physical = Knowledge.chance(pool, "peach", 1)
+        if p == target then physical = physical + Knowledge.chance(pool, "analeptic", 1) end
+        if rate < 0.38 then rate = rate * 0.35 + physical * 0.65 end
+      end
+      for i = 1, math.min(8, n) do add(rate) end
     end
   end
-  return 1 - miss
+  return math.min(1, mass[need] or 0)
+end
+
+-- Score a transition into dying on the simulated board. Never ask the
+-- victory callback to mutate roles, reveal players or finish the real game.
+function Horizon.finish(ai, logic)
+  local H = require "packages.hegemony.util"
+  local me, survivors, dying, unresolved = ai.player, {}, {}, false
+  for _, p in ipairs(ai.room.alive_players) do
+    local hp = logic:getProjectedProperty(p, "hp")
+    -- Use the rule relation, including Gouni, rather than a strategic
+    -- counterweight or inferred ally when evaluating the victory condition.
+    if p.surrendered then
+      unresolved = true
+    elseif H.compareKingdomWith(me, p) then
+      if hp <= 0 then return -80 end
+      survivors[#survivors + 1] = p
+    elseif p.kingdom == "unknown" or hp > 0 or p.hp <= 0 then
+      unresolved = true
+    else
+      dying[#dying + 1] = {player = p, hp = hp}
+    end
+  end
+  if me.kingdom == "unknown" or unresolved or #dying == 0 or #survivors == 0 then return 0 end
+  if #survivors > 1 then
+    -- The surviving public winner must compare as friendly with every
+    -- survivor, including when a Gouni relationship breaks transitivity.
+    for _, p in ipairs(survivors) do
+      if not H.compareKingdomWith(survivors[1], p) then return 0 end
+    end
+    local counts = H.getKingdomPlayersNum(ai.room, true)
+    local size = counts[H.getKingdom(me)]
+    local lord = H.getHegLord(ai.room, me)
+    if not size or (size > #ai.room.players // 2 and
+        (not lord or logic:getProjectedProperty(lord, "hp") <= 0)) then return 0 end
+  end
+  -- The same rescue resources can be relevant to several dying seats. Use
+  -- a conservative union bound instead of multiplying independent odds.
+  local rescueRisk = 0
+  for _, entry in ipairs(dying) do
+    rescueRisk = rescueRisk + Horizon.rescue(ai, entry.player, entry.hp)
+  end
+  return 65 * math.max(0, 1 - rescueRisk)
 end
 
 function Horizon.target(ai, p)
   local me = ai.player
   local lethal = p.hp + (p.shield or 0) <= 1 + (me.drank or 0)
-  local score = lethal and 65 * (1 - Horizon.rescue(ai, p)) or 0
+  local score = 0
+  if lethal then
+    local rescue = Horizon.rescue(ai, p, p.hp - math.max(0, 1 + (me.drank or 0) - (p.shield or 0)))
+    local stakes = #ai.room.alive_players == 2 and 105 or 65
+    score = stakes * (1 - rescue) + 12 * rescue
+  end
   if not lethal and shown(p, "fankui") then score = score - 20 end
   if not lethal and shown(p, "hs__jianxiong") then score = score - 12 end
   if shown(me, "hs__liegong") and p.hp >= me.hp then score = score + 24 end
@@ -107,6 +179,7 @@ local function position(ai)
         state.foes = state.foes + 1
         if p:inMyAttackRange(me) then
           local pressure = math.min(1, 0.25 + p:getHandcardNum()*0.12)
+          if p.faceup == false then pressure = pressure * 0.15 end
           if shown(p, "hs__paoxiao") or p:hasSkill("#crossbow_skill") then pressure = pressure * 1.5 end
           state.threats[#state.threats+1] = {player = p, power = pressure,
             margin = p:getAttackRange() - p:distanceTo(me), pierce = p:hasSkill("#qinggang_sword_skill")}

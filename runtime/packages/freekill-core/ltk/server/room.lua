@@ -3697,6 +3697,17 @@ function Room:shuffleDrawPile()
 
   AbstractRoom.shuffleDrawPile(self, self.draw_pile)
 
+  -- The discard pile is recycled without MoveCards. Forget its old
+  -- observations before a Hegemony AI estimates the unseen population.
+  if self._hegCardCounts then
+    for _, player in ipairs(self.players) do
+      local tracker = player.card_tracker
+      if tracker then
+        tracker.discard_pile = {known_cards = {}, uncertain_cards = {}}
+      end
+    end
+  end
+
   self:doBroadcastNotify("ShuffleDrawPile", self.draw_pile)
 
   self.logic:trigger(fk.AfterDrawPileShuffle, nil, {})

@@ -341,6 +341,11 @@ return function(SmartAI, AIGameLogic, AI, HegemonyViewAs, HegemonyMarks, markFal
       if type(liveBenefit) == "number" then
         if liveBenefit >= 0 then return "" end
         local preferFaction = effect ~= nil and self:shouldNullifyFaction(effect)
+        -- Preserve a sole counter for a later serious threat. Never apply
+        -- this discount to counter-chains, faction effects or a dying seat.
+        if effect and effect.to and effect.to.hp > 2 and not preferFaction and liveBenefit > -10
+            and #card_ids == 1 and #self.room.alive_players > 2 and effect.card
+            and effect.card.sub_type ~= Card.SubtypeDelayedTrick then return "" end
         local reply = respondWithPhysicalCard(self, pattern, function(candidate)
           local faction = candidate.name == "heg__nullification"
           return faction == preferFaction and 1 or 0

@@ -1,5 +1,13 @@
 # CODEX_PLAN — đường đi đến Tam Quốc Sát mobile chơi được
 
+## 16/12/2026 — [SmartAI V3](web-client/SMARTAI_V3_GAME_LOGIC.md) · local
+
+- [x] Tích hợp hoặc tái sử dụng mã logic cho P0-01–10, P1-01–11 và P2-01–07. SmartAI local 24/24, Prompt4 5/5, hidden-rule-contract 8/8, kiểm ledger 17 nguồn và audit inventory 399/82/540 PASS.
+- [ ] Hoàn thiện điều kiện nghiệm thu P0: interaction nhiều bước, chuyển thương/chết giữa chuỗi, tầm động và cứu viện chi tiết; bổ sung đối chứng vòng đời tri thức và điều kiện dừng dự báo.
+- [ ] Hoàn thiện điều kiện nghiệm thu P1: đối chứng biên Hợp Tung/Vô Giải/bỏ bài/lộ tướng, sức mạnh công khai theo tầm và kỹ năng, Quân Chủ tử trận, chủ–phó, P1-10 fixture hợp lệ/từ chối theo từng ID × request × owner. Kiểm kê đã PASS nhưng không chứng nhận mọi kỹ năng.
+- [ ] Hoàn thiện điều kiện nghiệm thu P2: đối chứng cache/budget/fallback/privacy, kiểm biên theo owner và ghép/hoàn nguyên đúng delta cuối trên candidate. Xem danh sách giới hạn trong sổ V3.
+- M3a.4 đang thực hiện. Chỉ logic local, không phát hành, không đóng toàn bộ 28 ticket bằng kết quả audit.
+
 ## 15/12/2026 — Đã phát hành đầy đủ Production: Card Display Sync + Hợp Tung + SmartAI Horizon + Pregame
 
 - [x] Xác minh đầy đủ gate local trên cây pin chuẩn (`test:pipelines`, `test:build-safety`, `check:build`, `typecheck:all`, Shop tests/build, `check:upstream-baseline`, `test:smart-ai` 23/23, `test:prompt4` 5/5, full `game/web run build` đủ 6 audit, `test:e2e` 46/46, `test:e2e:lua` 81/81, `test:e2e:auth-popup`, `test:e2e:pwa`).

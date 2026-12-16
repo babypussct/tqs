@@ -194,6 +194,17 @@ function GameLogic:prepareDrawPile()
   local room = self.room
   room:prepareDrawPile()
   local draw_pile = room.draw_pile
+  -- Capture only the public composition before any deal/filter. Rebuilding
+  -- mid-game would consult filtered identities in other players' hands.
+  if room.getSettings and room:getSettings("gameMode") == "new_heg_mode" then
+    local counts, members = {}, {}
+    for _, id in ipairs(draw_pile) do
+      local name = Fk:getCardById(id, true).trueName
+      counts[name] = (counts[name] or 0) + 1
+      members[id] = true
+    end
+    room._hegCardCounts, room._hegCardIds = counts, members
+  end
   self.room:shuffleTable(draw_pile)
   room:doBroadcastNotify("PrepareDrawPile", draw_pile)
 end

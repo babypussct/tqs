@@ -47,6 +47,10 @@ M.combinations = {
   ['hs__paoxiao|hs__wusheng'] = 2.4, -- extra Slashes + multiple Slashes
   ['hs__longdan|hs__paoxiao'] = 2.2, -- Jink conversion fuels Slashes
   ['hs__guanxing|hs__luoshen'] = 2.0, -- top-deck setup + judgment draw
+  ['hs__paoxiao|tianyi'] = 0.5, -- offensive overlap, limited by Pindian
+  ['hs__xiaoji|qixi'] = 1.4, -- black equipment can pay for removal
+  ['hs__luoshen|qixi'] = 1.2, -- black draws supply the conversion
+  ['hs__longdan|hs__yiji'] = 0.8, -- flexible response resources
   ['hs__kurou|hs__paoxiao'] = 1.1, -- card access costs HP
 }
 
