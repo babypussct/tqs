@@ -1,0 +1,400 @@
+canonical_id,primary_role,explicit_partner_skills,surfaces,owner,rule_source,request_rows
+baoling,heal,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/momentum/skills/baoling.lua:2,0
+bazhen,guard,hs__guanxing,trigger,shzl/pkg/fire/skills/bazhen.lua:addAI(AI.InvokeStrategy) | package addAI(InvokeStrategy) for bazhen,shzl/pkg/fire/skills/bazhen.lua:1,2
+beige,aid,guidao,trigger,shzl/pkg/mountain/skills/beige.lua:addAI(AI.DiscardStrategy) | hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.dashboard | standard/aux_skills_dir/discard_skill.lua:addAI(ActiveStrategy) (dashboard route),shzl/pkg/mountain/skills/beige.lua:1,2
+biyue,cycle,,trigger,freekill-core/standard/pkg/skills/biyue.lua:addAI(AI.InvokeStrategy),freekill-core/standard/pkg/skills/biyue.lua:1,0
+caiyuan,cycle,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,ol/pkg/wende/skills/caiyuan.lua:1,0
+choufa,control,,decision;status;trigger,ol/pkg/wende/skills/choufa.lua:addAI(AI.ActiveStrategy) | ol/pkg/wende/skills/choufa.lua:addAI(AI.ChooseCardStrategy),ol/pkg/wende/skills/choufa.lua:1,0
+ciwei,control,,trigger,standard/aux_skills_dir/discard_skill.lua:addAI(ActiveStrategy) (dashboard route),ol/pkg/wende/skills/ciwei.lua:1,1
+cunsi,aid,,decision,hegemony/pkg/momentum/skills/cunsi.lua:addAI(AI.ActiveStrategy),hegemony/pkg/momentum/skills/cunsi.lua:2,0
+danlao,guard,,trigger,hegemony_trigger.lua:profile,sp/pkg/sp/skills/danlao.lua:1,0
+diancai,cycle,,trigger,hegemony/pkg/transformation/skills/diancai.lua:addAI(AI.InvokeStrategy) | smart_ai.lua:replyToSelectionList/ordered minimum,hegemony/pkg/transformation/skills/diancai.lua:2,1
+diaodu,gear,hs__xiaoji,trigger,hegemony_trigger.lua:Trigger.dashboard | hegemony_trigger.lua:Trigger.invoke (offeredGain) | smart_ai.lua:SmartAI.chooseBoardCard,hegemony/pkg/transformation/skills/diaodu.lua:1,4
+dimeng,control,,decision,shzl/pkg/forest/skills/dimeng.lua:addAI(AI.ActiveStrategy),shzl/pkg/forest/skills/dimeng.lua:1,0
+duanbing,slash,,trigger,hegemony_trigger.lua:Trigger.dashboard,hegemony/pkg/standard/skills/duanbing.lua:2,1
+duanfa,cycle,,decision,tenyear/pkg/tenyear_xinghuo/skills/duanfa.lua:addAI(AI.ActiveStrategy),tenyear/pkg/tenyear_xinghuo/skills/duanfa.lua:1,0
+duanxie,control,,decision,hegemony/pkg/momentum/skills/duanxie.lua:addAI(AI.ActiveStrategy),hegemony/pkg/momentum/skills/duanxie.lua:1,0
+duoshi,cycle,,trigger,hegemony_trigger.lua:profile,hegemony/pkg/standard/skills/duoshi.lua:3,0
+ex__fanjian,pressure,,decision,standard_ex/pkg/general/skills/fanjian.lua:addAI(AI.ActiveStrategy) | standard_ex/pkg/general/skills/fanjian.lua:addAI(AI.ChoiceStrategy),standard_ex/pkg/general/skills/fanjian.lua:13,0
+ex__guicai,judge,hs__ganglie hs__luoshen ld__tuntian tiandu,trigger,hegemony_trigger.lua:profile | standard/aux_skills_dir/choose_cards_skill.lua:addAI(ActiveStrategy) (dashboard route),standard_ex/pkg/general/skills/guicai.lua:2,1
+ex__rende,aid,hs__kongcheng hs__shushen,decision,standard_ex/pkg/general/skills/rende.lua:addAI(AI.ActiveStrategy),standard_ex/pkg/general/skills/rende.lua:1,0
+ex__tuxi,control,,trigger,hegemony_trigger.lua:Trigger.dashboard | smart_ai.lua:SmartAI.chooseBoardCard,standard_ex/pkg/general/skills/tuxi.lua:11,2
+ex__yingzi,cycle,guose hs__tianxiang qixi,status;trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,standard_ex/pkg/general/skills/yingzi.lua:2,0
+fangquan,aid,,trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.dashboard,shzl/pkg/mountain/skills/fangquan.lua:1,1
+fankui,counter,,trigger,freekill-core/standard/pkg/skills/fankui.lua:addAI(AI.InvokeStrategy) | hegemony_trigger.lua:profile | smart_ai.lua:SmartAI.chooseBoardCard,freekill-core/standard/pkg/skills/fankui.lua:1,1
+fengpo,slash,,trigger,smart_ai.lua:replyToSelectionList/ordered minimum,ol/pkg/xinghe/skills/fengpo.lua:1,1
+fengshi,slash,,status;trigger,hegemony/util.lua:ArraySummonSkill -> askToRevealGenerals -> SmartAI shared reveal route,hegemony/pkg/momentum/skills/fengshi.lua:1,0
+fengzi,pressure,,trigger,standard/aux_skills_dir/discard_skill.lua:addAI(ActiveStrategy) (dashboard route),ol/pkg/xinghe/skills/fengzi.lua:1,1
+fenming,control,,trigger,hegemony_trigger.lua:profile | smart_ai.lua:SmartAI.chooseBoardCard | standard/aux_skills_dir/discard_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/momentum/skills/fenming.lua:1,2
+fenwei,guard,,trigger,hegemony_trigger.lua:Trigger.dashboard,standard_ex/pkg/general/skills/fenwei.lua:11,1
+fenxun,reach,,decision;status,hegemony/pkg/standard/skills/fenxun.lua:addAI(AI.ActiveStrategy),hegemony/pkg/standard/skills/fenxun.lua:1,0
+fuji,pressure,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,ol/pkg/xinghe/skills/fuji.lua:1,0
+fusong,aid,,trigger,hegemony_trigger.lua:Trigger.dashboard | smart_ai.lua:replyToSelectionList/ordered minimum,ol/pkg/xinghe/skills/fusong.lua:1,2
+ganglie,counter,,trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.dashboard,freekill-core/standard/pkg/skills/ganglie.lua:1,1
+ganlu,gear,hs__xiaoji,decision,hegemony_active.lua:profile,yj/pkg/yj2011/skills/ganlu.lua:2,0
+gongqing,guard,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,tenyear/pkg/tenyear_xinghuo/skills/gongqing.lua:1,0
+guidao,judge,beige,trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.dashboard,shzl/pkg/wind/skills/guidao.lua:1,1
+guishu,forge,,decision,hegemony_view_as.lua:profile,hegemony/pkg/offline_heg/skills/guishu.lua:1,0
+guixiu,cycle,,trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.invoke (gainInvoke),hegemony/pkg/momentum/skills/guixiu.lua:1,2
+guose,forge,ex__yingzi,decision,hegemony_view_as.lua:profile,freekill-core/standard/pkg/skills/guose.lua:1,0
+guzheng,cycle,,trigger,shzl/pkg/mountain/skills/guzheng.lua:addAI(AI.InvokeStrategy) | package addAI(InvokeStrategy) for guzheng | smart_ai.lua:SmartAI.handleAskForCardsAndChoice,shzl/pkg/mountain/skills/guzheng.lua:1,2
+hanzhan,duel,,trigger,hegemony_trigger.lua:profile,ol/pkg/ol_ex/skills/hanzhan.lua:1,0
+haoshi,aid,,trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.dashboard,shzl/pkg/forest/skills/haoshi.lua:1,1
+heg__beiluan,counter,,status;trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.invoke (dedicated invoke branch),hegemony/pkg/jin_zqdl/skills/beiluan.lua:1,1
+heg__bingxin,cycle,,decision,hegemony_view_as.lua:profile,hegemony/pkg/jin_jyzs/skills/bingxin.lua:1,0
+heg__caiyuan,cycle,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/jin_zqdl/skills/caiyuan.lua:1,0
+heg__chengguan,counter,,trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.dashboard | hegemony_trigger.lua:Trigger.invoke (dedicated invoke branch),hegemony/pkg/jin_zfxp/skills/chengguan.lua:2,2
+heg__chengliu,pressure,,decision,hegemony_active.lua:profile,hegemony/pkg/jin_zqdl/skills/chengliu.lua:1,0
+heg__chengxi,aid,,trigger,standard/aux_skills_dir/choose_players_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/jin_zqdl/skills/chengxi.lua:3,1
+heg__chuchong,heal,,trigger,smart_ai.lua:replyToSelectionList/ordered minimum,hegemony/pkg/jin_zfxp/skills/chuchong.lua:2,1
+heg__chujue,pressure,,status;trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/jin_zqdl/skills/chujue.lua:1,0
+heg__ciwei,control,,trigger,standard/aux_skills_dir/discard_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/jin_zqdl/skills/ciwei.lua:1,1
+heg__duanqiu,pressure,,status;trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.choice (bestDuelKingdom branch),hegemony/pkg/jin_jyzs/skills/duanqiu.lua:1,1
+heg__dufu,pressure,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/jin_zfxp/skills/dufu.lua:2,0
+heg__ejue,slash,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/jin_zqdl/skills/ejue.lua:1,0
+heg__fangzi,cycle,,trigger,hegemony_trigger.lua:Trigger.invoke (contextualOffer) | smart_ai.lua:SmartAI.chooseBoardCard,hegemony/pkg/jin_zfxp/skills/fangzi.lua:2,2
+heg__fengguo,control,,trigger,standard/aux_skills_dir/choose_players_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/jin_zfxp/skills/fengguo.lua:2,1
+heg__fushou,aid,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/jin_jyzs/skills/fushou.lua:1,0
+heg__gongzhi,aid,,trigger,hegemony_trigger.lua:Trigger.invoke (dedicated invoke branch),hegemony/pkg/jin_zqdl/skills/gongzhi.lua:1,1
+heg__gouni,pressure,,decision,hegemony_active.lua:profile,hegemony/pkg/jin_zfxp/skills/gouni.lua:2,0
+heg__guorui,pressure,,trigger,SmartAI.handleAskForUseActiveSkill (parent/request ActiveStrategy lookup),hegemony/pkg/jin_zfxp/skills/guorui.lua:2,1
+heg__huaiyuan,aid,,status;trigger,hegemony_trigger.lua:profile | smart_ai.lua:replyToSelectionList/ordered minimum,hegemony/pkg/jin_jyzs/skills/huaiyuan.lua:1,1
+heg__huluan,control,,trigger,smart_ai.lua:replyToSelectionList/ordered minimum | standard/aux_skills_dir/choose_players_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/jin_zfxp/skills/huluan.lua:2,3
+heg__jiantong,counter,,trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.dashboard | hegemony_trigger.lua:Trigger.poxi,hegemony/pkg/jin_zqdl/skills/jiantong.lua:1,2
+heg__jianzhi,pressure,,trigger,hegemony_trigger.lua:Trigger.invoke (dedicated invoke branch) | standard/aux_skills_dir/choose_cards_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/jin_zqdl/skills/jianzhi.lua:1,2
+heg__liaoye,pressure,,decision,hegemony_active.lua:profile,hegemony/pkg/jin_zfxp/skills/liaoye.lua:2,0
+heg__limeng,control,,trigger,SmartAI.handleAskForUseActiveSkill (parent/request ActiveStrategy lookup),hegemony/pkg/jin_jyzs/skills/limeng.lua:1,1
+heg__liudu,endgame,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/jin_zfxp/skills/liudu.lua:2,0
+heg__luanchang,aid,,trigger,hegemony_trigger.lua:Trigger.invoke (contextualOffer),hegemony/pkg/jin_zqdl/skills/luanchang.lua:3,1
+heg__lvxian,counter,,trigger,hegemony_trigger.lua:profile,hegemony/pkg/jin_jyzs/skills/lvxian.lua:1,0
+heg__mieyi,pressure,,trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.invoke (dedicated invoke branch) | smart_ai.lua:SmartAI.tryOfferedVirtualCard,hegemony/pkg/jin_zfxp/skills/mieyi.lua:2,2
+heg__neiji,control,,trigger,standard/aux_skills_dir/choose_cards_skill.lua:addAI(ActiveStrategy) | standard/aux_skills_dir/choose_players_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/jin_jyzs/skills/neiji.lua:1,2
+heg__pojing,control,,decision,hegemony_active.lua:profile,hegemony/pkg/jin_zqdl/skills/pojing.lua:2,0
+heg__pozhu,slash,,trigger,smart_ai.lua:SmartAI.chooseBoardCard | smart_ai.lua:SmartAI.tryOfferedVirtualCard,hegemony/pkg/jin_jyzs/skills/pozhu.lua:1,3
+heg__ruilve,cycle,,trigger,hegemony_trigger.lua:profile,hegemony/pkg/jin_zqdl/skills/ruilve.lua:1,0
+heg__sanchen,aid,,decision,hegemony_active.lua:profile,hegemony/pkg/jin_jyzs/skills/sanchen.lua:1,0
+heg__shangshi,cycle,heg__yinsha,trigger,hegemony/pkg/jin_zqdl/skills/shangshi.lua:addAI(AI.InvokeStrategy),hegemony/pkg/jin_zqdl/skills/shangshi.lua:1,0
+heg__shejus,heal,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/jin_zqdl/skills/sheju.lua:1,0
+heg__shiren,aid,,trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.dashboard,hegemony/pkg/jin_zqdl/skills/shiren.lua:1,1
+heg__shunfu,aid,,decision,hegemony_active.lua:profile,hegemony/pkg/jin_zqdl/skills/shunfu.lua:2,0
+heg__xiace,guard,,decision;status;trigger,hegemony_view_as.lua:profile | smart_ai.lua:replyToSelectionList/ordered minimum,hegemony/pkg/jin_jyzs/skills/xiace.lua:1,1
+heg__xiejian,control,,decision,hegemony_active.lua:profile,hegemony/pkg/jin_jyzs/skills/xiejian.lua:1,0
+heg__xijue,control,heg__zhaoran,trigger,hegemony_trigger.lua:Trigger.dashboard | smart_ai.lua:SmartAI.chooseBoardCard | standard/aux_skills_dir/discard_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/jin_jyzs/skills/xijue.lua:1,6
+heg__xunjim,slash,,trigger,hegemony_trigger.lua:Trigger.dashboard,hegemony/pkg/jin_zqdl/skills/xunji.lua:1,1
+heg__yanxi,control,heg__zhuosheng,trigger,hegemony_trigger.lua:Trigger.dashboard | smart_ai.lua:SmartAI.chooseBoardCard | standard/aux_skills_dir/choose_players_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/jin_zqdl/skills/yanxi.lua:1,3
+heg__yidu,pressure,,trigger,hegemony_requests.lua:Requests.choosePoxi | hegemony_trigger.lua:Trigger.dashboard | hegemony_trigger.lua:Trigger.invoke (offeredEnemy),hegemony/pkg/jin_zqdl/skills/yidu.lua:1,3
+heg__yimie,pressure,,decision;status;trigger,hegemony_view_as.lua:profile,hegemony/pkg/jin_zqdl/skills/yimie.lua:1,0
+heg__yinfu,forge,,decision,hegemony_view_as.lua:profile,hegemony/pkg/jin_zfxp/skills/yinfu.lua:2,0
+heg__yingshis,aid,,trigger,SmartAI.handleAskForUseActiveSkill (parent/request ActiveStrategy lookup),hegemony/pkg/jin_zqdl/skills/yingshi.lua:1,1
+heg__yingwei,cycle,,trigger,standard/aux_skills_dir/choose_cards_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/jin_jyzs/skills/yingwei.lua:1,1
+heg__yinsha,forge,heg__shangshi,decision;trigger,hegemony_view_as.lua:profile,hegemony/pkg/jin_jyzs/skills/yinsha.lua:1,0
+heg__zhaoran,cycle,heg__xijue,trigger,hegemony_trigger.lua:profile | smart_ai.lua:replyToSelectionList/ordered minimum,hegemony/pkg/jin_zqdl/skills/zhaoran.lua:1,1
+heg__zhefu,counter,,trigger,hegemony_requests.lua:Requests.choosePoxi | hegemony_trigger.lua:Trigger.dashboard,hegemony/pkg/jin_zqdl/skills/zhefu.lua:1,4
+heg__zhuanzhan,slash,,status,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/jin_zqdl/skills/zhuanzhan.lua:1,0
+heg__zhulan,pressure,,trigger,hegemony_trigger.lua:Trigger.dashboard,hegemony/pkg/jin_zqdl/skills/zhulan.lua:2,1
+heg__zhuosheng,cycle,heg__yanxi,trigger,hegemony_trigger.lua:profile,hegemony/pkg/jin_zqdl/skills/zhuosheng.lua:1,0
+heg_madai__mashu,reach,,status,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/momentum/skills/mashu_madai.lua:1,0
+hengjiang,counter,,trigger,hegemony/pkg/momentum/skills/hengjiang.lua:addAI(AI.InvokeStrategy) | hegemony_trigger.lua:profile | pkg/momentum/skills/hengjiang.lua:addAI(InvokeStrategy),hegemony/pkg/momentum/skills/hengjiang.lua:1,1
+hengzheng,cycle,,trigger,hegemony_trigger.lua:Trigger.invoke (contextualOffer) | smart_ai.lua:SmartAI.chooseBoardCard,hegemony/pkg/momentum/skills/hengzheng.lua:2,2
+heyi,guard,,status;trigger,hegemony/util.lua:ArraySummonSkill -> askToRevealGenerals -> SmartAI shared reveal route,hegemony/pkg/formation/skills/heyi.lua:3,0
+hs__buqu,guard,,trigger,general_pair.lua:M.skills,hegemony/pkg/standard/skills/buqu.lua:1,0
+hs__chuli,control,,decision,hegemony_active.lua:profile,hegemony/pkg/standard/skills/chuli.lua:2,0
+hs__duanchang,counter,,trigger,smart_ai.lua:replyToSelectionList/ordered minimum,hegemony/pkg/standard/skills/duanchang.lua:1,1
+hs__duanliang,forge,,decision;status,hegemony_view_as.lua:profile,hegemony/pkg/standard/skills/duanliang.lua:1,0
+hs__fangzhu,counter,,trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.dashboard,hegemony/pkg/standard/skills/fangzhu.lua:1,2
+hs__fenji,aid,,trigger,hegemony_trigger.lua:Trigger.invoke (contextualOffer),hegemony/pkg/standard/skills/fenji.lua:2,1
+hs__ganglie,counter,ex__guicai tiandu,trigger,hegemony_trigger.lua:profile | smart_ai.lua:SmartAI.chooseBoardCard,hegemony/pkg/standard/skills/ganglie.lua:1,1
+hs__guanxing,judge,bazhen yizhi,trigger,hegemony/pkg/standard/skills/guanxing.lua:addAI(AI.InvokeStrategy) | hegemony_trigger.lua:profile | hegemony_requests.lua:Requests.arrange,hegemony/pkg/standard/skills/guanxing.lua:2,1
+hs__hongyan,guard,,status,hegemony_requests.lua:planGuanxing,hegemony/pkg/standard/skills/hongyan.lua:1,0
+hs__jianxiong,counter,ld__qice,trigger,hegemony/pkg/standard/skills/jianxiong.lua:addAI(AI.InvokeStrategy) | hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.choice (jianxiong branch),hegemony/pkg/standard/skills/jianxiong.lua:1,1
+hs__jieming,counter,,trigger,hegemony/pkg/standard/skills/jieming.lua:addAI(AI.ChoosePlayerStrategy) | hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.dashboard,hegemony/pkg/standard/skills/jieming.lua:2,1
+hs__jizhi,cycle,,trigger,hegemony/pkg/standard/skills/jizhi.lua:addAI(AI.InvokeStrategy),hegemony/pkg/standard/skills/jizhi.lua:1,0
+hs__jushou,cycle,,trigger,hegemony_trigger.lua:profile | standard/aux_skills_dir/choose_cards_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/standard/skills/jushou.lua:1,1
+hs__keji,cycle,,trigger,general_pair.lua:M.skills,hegemony/pkg/standard/skills/keji.lua:1,0
+hs__kongcheng,guard,ex__rende,trigger,general_pair.lua:M.skills; logic.lua:isKongchengProtecting,hegemony/pkg/standard/skills/kongcheng.lua:2,0
+hs__kuanggu,heal,hs__longdan hs__paoxiao hs__shushen hs_machao__mashu,trigger,smart_ai.lua:replyToSelectionList/ordered minimum,hegemony/pkg/standard/skills/kuanggu.lua:1,1
+hs__kurou,cycle,hs__xiaoji,decision,hegemony/pkg/standard/skills/kurou.lua:addAI(AI.ActiveStrategy),hegemony/pkg/standard/skills/kurou.lua:1,0
+hs__liegong,slash,hs__paoxiao,status;trigger,smart_ai.lua:replyToSelectionList/ordered minimum,hegemony/pkg/standard/skills/liegong.lua:4,1
+hs__lijian,pressure,,decision,hegemony_active.lua:profile,hegemony/pkg/standard/skills/lijian.lua:2,0
+hs__longdan,forge,hs__kuanggu hs__paoxiao hs__tieqi shoucheng,decision;trigger,hegemony/pkg/standard/skills/longdan.lua:addAI(AI.ActiveStrategy) | hegemony/pkg/standard/skills/longdan.lua:addAI(AI.ChoosePlayerStrategy) | hegemony_trigger.lua:Trigger.dashboard,hegemony/pkg/standard/skills/longdan.lua:4,2
+hs__luanji,pressure,jijiu luanwu wansha,decision;trigger,hegemony/pkg/standard/skills/luanji.lua:addAI(AI.ActiveStrategy) | hegemony/pkg/standard/skills/luanji.lua:addAI(AI.InvokeStrategy) | pkg/standard/skills/luanji.lua:addAI(InvokeStrategy),hegemony/pkg/standard/skills/luanji.lua:2,1
+hs__luoshen,cycle,ex__guicai tiandu,trigger,hegemony/pkg/standard/skills/luoshen.lua:addAI(AI.InvokeStrategy) | pkg/standard/skills/luoshen.lua:addAI(InvokeStrategy),hegemony/pkg/standard/skills/luoshen.lua:1,1
+hs__luoyi,slash,,trigger,standard/aux_skills_dir/discard_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/standard/skills/luoyi.lua:2,1
+hs__mouduan,control,,trigger,smart_ai.lua:SmartAI.chooseBoardMovePair | smart_ai.lua:SmartAI.handleAskForMoveCardInBoard,hegemony/pkg/standard/skills/mouduan.lua:1,2
+hs__paoxiao,slash,hs__kuanggu hs__liegong hs__longdan hs__tieqi hs__wusheng,status;trigger,general_pair.lua:M.skills/M.combinations,hegemony/pkg/standard/skills/paoxiao.lua:15,0
+hs__qiangxi,pressure,,decision,hegemony/pkg/standard/skills/qiangxi.lua:addAI(AI.ActiveStrategy),hegemony/pkg/standard/skills/qiangxi.lua:2,0
+hs__qianxun,guard,,trigger,general_pair.lua:M.skills; logic.lua:trickProtection,hegemony/pkg/standard/skills/qianxun.lua:2,0
+hs__shensu,slash,,trigger,hegemony_trigger.lua:Trigger.dashboard,hegemony/pkg/standard/skills/shensu.lua:1,3
+hs__shenzhi,heal,,trigger,SmartAI.handleAskForUseActiveSkill (parent/request ActiveStrategy lookup),hegemony/pkg/standard/skills/shenzhi.lua:2,1
+hs__shuangxiong,pressure,,decision;trigger,hegemony_view_as.lua:profile | hegemony_trigger.lua:Trigger.dashboard | standard/aux_skills_dir/discard_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/standard/skills/shuangxiong.lua:2,2
+hs__shushen,aid,ex__rende hs__kuanggu,trigger,hegemony_trigger.lua:Trigger.dashboard,hegemony/pkg/standard/skills/shushen.lua:2,2
+hs__tianxiang,guard,ex__yingzi,trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:tianxiang | hegemony_trigger.lua:tianxiangChoice,hegemony/pkg/standard/skills/tianxiang.lua:2,2
+hs__tieqi,slash,hs__longdan hs__paoxiao hs__wusheng,status;trigger,hegemony_trigger.lua:profile | hegemony_requests.lua:Requests.utilityDialog | standard/aux_skills_dir/discard_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/standard/skills/tieqi.lua:4,2
+hs__wangxi,counter,,trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.invoke (dedicated invoke branch),hegemony/pkg/momentum/skills/wangxi.lua:11,2
+hs__weimu,guard,,trigger,logic.lua:trickProtection,hegemony/pkg/standard/skills/weimu.lua:1,0
+hs__wusheng,forge,hs__paoxiao hs__tieqi,decision;status,hegemony/pkg/standard/skills/wusheng.lua:addAI(AI.ActiveStrategy),hegemony/pkg/standard/skills/wusheng.lua:3,0
+hs__wushuang,pressure,shuangren,trigger,hegemony_trigger.lua:Trigger.dashboard,hegemony/pkg/standard/skills/wushuang.lua:1,1
+hs__xiaoguo,pressure,,trigger,standard/aux_skills_dir/discard_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/standard/skills/xiaoguo.lua:1,2
+hs__xiaoji,gear,diaodu ganlu hs__kurou hs__zhiheng liuli qixi,trigger,hegemony/pkg/standard/skills/xiaoji.lua:addAI(AI.InvokeStrategy),hegemony/pkg/standard/skills/xiaoji.lua:2,0
+hs__xunxun,cycle,,trigger,hegemony_trigger.lua:profile | hegemony_requests.lua:Requests.arrange,hegemony/pkg/momentum/skills/xunxun.lua:11,1
+hs__yiji,counter,ld__qice,trigger,hegemony_trigger.lua:profile | standard/aux_skills_dir/ex__choose_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/standard/skills/yiji.lua:1,1
+hs__yinghun,aid,,trigger,hegemony_trigger.lua:Trigger.choice (yinghun branch) | hegemony_trigger.lua:Trigger.dashboard | standard/aux_skills_dir/discard_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/standard/skills/yinghun.lua:1,4
+hs__zaiqi,heal,,trigger,hegemony_trigger.lua:Trigger.dashboard | smart_ai.lua:replyToSelectionList/ordered minimum,hegemony/pkg/standard/skills/zaiqi.lua:1,2
+hs__zhiheng,cycle,hs__xiaoji,decision,hegemony/pkg/standard/skills/zhiheng.lua:addAI(AI.ActiveStrategy),hegemony/pkg/standard/skills/zhiheng.lua:1,0
+hs_machao__mashu,reach,hs__kuanggu,status,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/standard/skills/machao_mashu.lua:2,0
+hs_mateng__mashu,reach,,status,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/standard/skills/mateng_mashu.lua:2,0
+hs_pangde__mashu,reach,,status,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/standard/skills/pangde_mashu.lua:2,0
+hunshang,cycle,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/momentum/skills/hunshang.lua:1,0
+huoji,forge,lianhuan,decision,shzl/pkg/fire/skills/huoji.lua:addAI(AI.ActiveStrategy),shzl/pkg/fire/skills/huoji.lua:1,0
+huoshou,guard,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,shzl/pkg/forest/skills/huoshou.lua:1,0
+huoshui,pressure,,trigger,general_pair.lua:M.skills,hegemony/pkg/standard/skills/huoshui.lua:1,0
+jianchu,slash,,trigger,hegemony_trigger.lua:Trigger.invoke (contextualOffer) | smart_ai.lua:SmartAI.chooseBoardCard,hegemony/pkg/standard/skills/jianchu.lua:2,2
+jiang,cycle,,trigger,shzl/pkg/mountain/skills/jiang.lua:addAI(AI.InvokeStrategy),shzl/pkg/mountain/skills/jiang.lua:1,0
+jianglue,heal,,decision,hegemony_active.lua:profile,hegemony/pkg/power/skills/jianglue.lua:1,0
+jiaozi,pressure,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,ol/pkg/xinghe/skills/jiaozi.lua:1,0
+jieyin,heal,,decision,freekill-core/standard/pkg/skills/jieyin.lua:addAI(AI.ActiveStrategy),freekill-core/standard/pkg/skills/jieyin.lua:1,0
+jijiu,heal,hs__luanji,decision,freekill-core/standard/pkg/skills/jijiu.lua:addAI(AI.ActiveStrategy),freekill-core/standard/pkg/skills/jijiu.lua:1,0
+jilei,counter,,status;trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.choice,sp/pkg/sp/skills/jilei.lua:1,1
+jizhan,cycle,,trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.choice,ol/pkg/xinghe/skills/jizhan.lua:1,1
+juxiang,cycle,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,shzl/pkg/forest/skills/juxiang.lua:1,0
+kanpo,guard,,decision,shzl/pkg/fire/skills/kanpo.lua:addAI(AI.ActiveStrategy),shzl/pkg/fire/skills/kanpo.lua:1,0
+kuangfu,slash,,trigger,hegemony_trigger.lua:Trigger.invoke (contextualOffer) | smart_ai.lua:SmartAI.chooseBoardCard | standard/aux_skills_dir/discard_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/standard/skills/kuangfu.lua:1,3
+ld__aocai,guard,,decision,hegemony_view_as.lua:profile,hegemony/pkg/lord_ex/skills/aocai.lua:2,0
+ld__baolie,pressure,,status;trigger,smart_ai.lua:SmartAI.chooseBoardCard | smart_ai.lua:handleAskForUseCard/slash,hegemony/pkg/lord_ex/skills/baolie.lua:1,2
+ld__biluan,guard,,status,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/lord_ex/skills/biluan.lua:1,0
+ld__bushi,cycle,,decision,hegemony_active.lua:profile,hegemony/pkg/lord_ex/skills/bushi.lua:2,0
+ld__buyi,heal,,trigger,hegemony_trigger.lua:Trigger.invoke (contextualOffer) | smart_ai.lua:replyToSelectionList/ordered minimum (initiator); hegemony_trigger.lua:Trigger.choice/do_command (recipient),hegemony/pkg/power/skills/buyi.lua:1,2
+ld__chenglue,forge,,decision;trigger,hegemony_view_as.lua:profile,hegemony/pkg/lord_ex/skills/chenglue.lua:2,0
+ld__congcha,control,,trigger,hegemony_trigger.lua:Trigger.invoke (offeredGain) | standard/aux_skills_dir/choose_players_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/lord_ex/skills/congcha.lua:1,2
+ld__congjian,pressure,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/power/skills/congjian.lua:1,0
+ld__diaogui,forge,,decision,hegemony_view_as.lua:profile,hegemony/pkg/lord_ex/skills/diaogui.lua:1,0
+ld__duwu,pressure,,decision;trigger,hegemony_active.lua:profile,hegemony/pkg/lord_ex/skills/duwu.lua:2,0
+ld__enyuan,counter,,trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.dashboard,hegemony/pkg/power/skills/enyuan.lua:1,1
+ld__fangyuan,guard,,status;trigger,hegemony/util.lua:ArraySummonSkill -> askToRevealGenerals -> SmartAI shared reveal route,hegemony/pkg/lord_ex/skills/fangyuan.lua:2,0
+ld__fengshih,pressure,,trigger,hegemony_trigger.lua:Trigger.invoke (contextualOffer) | smart_ai.lua:SmartAI.chooseBoardCard | standard/aux_skills_dir/discard_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/lord_ex/skills/fengshih.lua:2,6
+ld__fengyang,guard,,status;trigger,hegemony/util.lua:ArraySummonSkill -> askToRevealGenerals -> SmartAI shared reveal route,hegemony/pkg/lord_ex/skills/fengyang.lua:1,0
+ld__fengying,forge,,decision,hegemony_active.lua:profile,hegemony/pkg/power/skills/fengying.lua:2,0
+ld__fudi,counter,,trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.dashboard,hegemony/pkg/power/skills/fudi.lua:1,2
+ld__huaiyi,control,,decision,hegemony_active.lua:profile,hegemony/pkg/lord_ex/skills/huaiyi.lua:1,0
+ld__huyuan,guard,,trigger,smart_ai.lua:SmartAI.tryOfferedVirtualCard,hegemony/pkg/formation/skills/huyuan.lua:2,1
+ld__jieyue,control,,trigger,smart_ai.lua:replyToSelectionList/ordered minimum (initiator); hegemony_trigger.lua:Trigger.choice/do_command (recipient) | standard/aux_skills_dir/ex__choose_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/power/skills/jieyue.lua:1,2
+ld__jihun,counter,,trigger,hegemony_trigger.lua:profile,hegemony/pkg/transformation/skills/jihun.lua:1,0
+ld__jilis,cycle,,trigger,hegemony_trigger.lua:profile,hegemony/pkg/transformation/skills/jilis.lua:1,0
+ld__jilix,guard,,trigger,hegemony_trigger.lua,hegemony/pkg/lord_ex/skills/jilix.lua:2,1
+ld__jinfa,duel,,decision,hegemony_active.lua:profile,hegemony/pkg/lord_ex/skills/jinfa.lua:2,0
+ld__jinxian,control,,trigger,hegemony_trigger.lua:Trigger.dashboard,hegemony/pkg/lord_ex/skills/jinxian.lua:2,1
+ld__jixi,control,,decision,hegemony_view_as.lua:profile,hegemony/pkg/formation/skills/jixi.lua:1,0
+ld__juejue,endgame,,trigger,hegemony_trigger.lua:Trigger.invoke (contextualOffer),hegemony/pkg/lord_ex/skills/juejue.lua:2,2
+ld__jujian,aid,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/lord_ex/skills/jujian.lua:1,0
+ld__keshou,aid,,trigger,hegemony_trigger.lua:Trigger.dashboard,hegemony/pkg/power/skills/keshou.lua:1,1
+ld__liangfan,pressure,,trigger,hegemony_trigger.lua:Trigger.invoke (offeredEnemy) | smart_ai.lua:SmartAI.chooseBoardCard | standard/aux_skills_dir/userealcard_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/lord_ex/skills/liangfan.lua:2,3
+ld__lianpian,cycle,,trigger,hegemony_trigger.lua:Trigger.invoke (contextualOffer),hegemony/pkg/lord_ex/skills/lianpian.lua:2,1
+ld__lixia,cycle,,trigger,smart_ai.lua:SmartAI.chooseBoardCard | smart_ai.lua:replyToSelectionList/ordered minimum,hegemony/pkg/lord_ex/skills/lixia.lua:1,2
+ld__midao,element,,trigger,hegemony_trigger.lua:Trigger.choice,hegemony/pkg/lord_ex/skills/midao.lua:2,1
+ld__paiyi,pressure,,decision,hegemony_active.lua:profile,hegemony/pkg/lord_ex/skills/paiyi.lua:1,0
+ld__qiance,control,,trigger,hegemony_trigger.lua:Trigger.invoke (contextualOffer),hegemony/pkg/lord_ex/skills/qiance.lua:2,1
+ld__qice,forge,hs__jianxiong hs__yiji,decision,hegemony_active.lua:profile,hegemony/pkg/transformation/skills/qice.lua:1,0
+ld__qingyin,heal,,decision,hegemony_active.lua:profile,hegemony/pkg/lord_ex/skills/qingyin.lua:2,0
+ld__qiuan,guard,,trigger,hegemony_trigger.lua:profile,hegemony/pkg/lord_ex/skills/qiuan.lua:2,0
+ld__quanji,counter,,status;trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.dashboard,hegemony/pkg/lord_ex/skills/quanji.lua:1,2
+ld__sanyao,pressure,,decision,hegemony/pkg/transformation/skills/sanyao.lua:addAI(AI.ActiveStrategy),hegemony/pkg/transformation/skills/sanyao.lua:1,0
+ld__shicai,aid,,decision,hegemony_active.lua:profile,hegemony/pkg/lord_ex/skills/shicai.lua:2,0
+ld__suzhi,pressure,,status;trigger,smart_ai.lua:SmartAI.chooseBoardCard,hegemony/pkg/lord_ex/skills/suzhi.lua:1,1
+ld__tongdu,aid,,trigger,hegemony_trigger.lua:Trigger.invoke (offeredGain),hegemony/pkg/lord_ex/skills/tongdu.lua:2,1
+ld__tongling,aid,,trigger,hegemony_trigger.lua:Trigger.invoke (contextualOffer) | standard/aux_skills_dir/userealcard_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/lord_ex/skills/tongling.lua:2,2
+ld__tunjiang,cycle,,trigger,hegemony/pkg/lord_ex/skills/tunjiang.lua:addAI(AI.InvokeStrategy),hegemony/pkg/lord_ex/skills/tunjiang.lua:2,0
+ld__tuntian,judge,ex__guicai qingguo,status;trigger,hegemony/pkg/formation/skills/tuntian.lua:addAI(AI.InvokeStrategy) | pkg/formation/skills/tuntian.lua:addAI(InvokeStrategy),hegemony/pkg/formation/skills/tuntian.lua:2,1
+ld__wanwei,guard,,trigger,standard/aux_skills_dir/choose_cards_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/transformation/skills/wanwei.lua:1,1
+ld__weidi,control,,decision;trigger,hegemony_active.lua:profile,hegemony/pkg/power/skills/weidi.lua:1,0
+ld__wenji,control,,status;trigger,hegemony_trigger.lua:Trigger.dashboard/selectCards | hegemony_trigger.lua:targetScores,hegemony/pkg/lord_ex/skills/wenji.lua:2,3
+ld__xingzhao,pressure,,decision,hegemony_active.lua:profile,hegemony/pkg/lord_ex/skills/xingzhao.lua:2,0
+ld__xishe,pressure,,trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.choice (transformCancel branch) | hegemony_trigger.lua:Trigger.dashboard,hegemony/pkg/lord_ex/skills/xishe.lua:1,2
+ld__xuanhuo,aid,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/power/skills/xuanhuo.lua:1,0
+ld__xue,pressure,,trigger,SmartAI.handleAskForUseActiveSkill (parent/request ActiveStrategy lookup),hegemony/pkg/momentum/skills/xue.lua:2,1
+ld__yigui,forge,,decision;status;trigger,hegemony_view_as.lua:profile,hegemony/pkg/transformation/skills/yigui.lua:1,0
+ld__yongsi,cycle,,status;trigger,standard/aux_skills_dir/choose_players_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/power/skills/yongsi.lua:2,1
+ld__yuejian,guard,,status;trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/transformation/skills/yuejian.lua:2,0
+ld__zhaoxin,counter,,trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.dashboard | hegemony_trigger.lua:Trigger.invoke (dedicated invoke branch),hegemony/pkg/lord_ex/skills/zhaoxin.lua:1,2
+ld__zhengbi,control,,status;trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.choice (zhengbi branch) | hegemony_trigger.lua:Trigger.dashboard,hegemony/pkg/power/skills/zhengbi.lua:1,6
+ld__zhidao,control,,trigger,hegemony_trigger.lua;smart_ai.lua,hegemony/pkg/lord_ex/skills/zhidao.lua:2,2
+ld__zhiman,control,,trigger,hegemony_trigger.lua:Trigger.choice (transformCancel branch) | hegemony_trigger.lua:Trigger.invoke (dedicated invoke branch) | smart_ai.lua:SmartAI.chooseBoardCard,hegemony/pkg/transformation/skills/zhiman.lua:1,4
+ld__zhiyu,counter,,trigger,hegemony_trigger.lua:profile | standard/aux_skills_dir/discard_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/transformation/skills/zhiyu.lua:1,1
+ld__zhuwei,control,,decision,hegemony_active.lua:profile,hegemony/pkg/power/skills/zhuwei.lua:1,0
+ld__zisui,cycle,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/lord_ex/skills/zisui.lua:1,0
+leiji,counter,,trigger,shzl/pkg/wind/skills/leiji.lua:addAI(AI.ChoosePlayerStrategy) | hegemony_trigger.lua:Trigger.dashboard,shzl/pkg/wind/skills/leiji.lua:1,2
+lianhuan,forge,huoji,decision,hegemony_active.lua:profile,shzl/pkg/fire/skills/lianhuan.lua:1,0
+lieren,slash,,trigger,hegemony_trigger.lua:Trigger.invoke (contextualOffer) | smart_ai.lua:SmartAI.chooseBoardCard,shzl/pkg/forest/skills/lieren.lua:1,2
+lirang,aid,,trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.dashboard (lirang),hegemony/pkg/standard/skills/lirang.lua:1,1
+liuli,guard,hs__xiaoji,trigger,hegemony_trigger.lua:profile | standard/aux_skills_dir/ex__choose_skill.lua:addAI(ActiveStrategy) (dashboard route),freekill-core/standard/pkg/skills/liuli.lua:1,1
+liyu,pressure,,trigger,hegemony_trigger.lua:Trigger.invoke (contextualOffer) | smart_ai.lua:SmartAI.chooseBoardCard | standard/aux_skills_dir/choose_players_skill.lua:addAI(ActiveStrategy) (dashboard route),standard_ex/pkg/general/skills/liyu.lua:13,3
+luanwu,pressure,hs__luanji,decision,shzl/pkg/forest/skills/luanwu.lua:addAI(AI.ActiveStrategy),shzl/pkg/forest/skills/luanwu.lua:1,0
+m_heg__chengzhao,duel,,trigger,hegemony_trigger.lua:Trigger.dashboard,hegemony/pkg/mobile_heg/skills/chengzhao.lua:1,1
+m_heg__chuanxin,slash,,trigger,standard/aux_skills_dir/discard_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/mobile_heg/skills/chuanxin.lua:2,1
+m_heg__daming,aid,,trigger,smart_ai.lua:replyToSelectionList/ordered minimum | standard/aux_skills_dir/choose_players_skill.lua:addAI(ActiveStrategy) (dashboard route) | standard/aux_skills_dir/discard_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/mobile_heg/skills/daming.lua:2,4
+m_heg__dangxian,cycle,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/mobile_heg/skills/dangxian.lua:2,0
+m_heg__duoshi,cycle,,decision,hegemony_view_as.lua:profile,hegemony/pkg/mobile_heg/skills/duoshi.lua:1,0
+m_heg__fengshi,slash,,status;trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/mobile_heg/skills/fengshi.lua:2,0
+m_heg__fenwei,aid,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/mobile_heg/skills/fenwei.lua:2,0
+m_heg__fenxun,reach,,status;trigger,hegemony/pkg/mobile_heg/skills/fenxun.lua:addAI(AI.ChoosePlayerStrategy) | standard/aux_skills_dir/choose_players_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/mobile_heg/skills/fenxun.lua:2,1
+m_heg__henge,aid,,status,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/mobile_heg/skills/henge.lua:2,0
+m_heg__heyi,guard,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/mobile_heg/skills/heyi.lua:2,0
+m_heg__jiancai,guard,,trigger,hegemony_requests.lua:Requests.utilityDialog | hegemony_trigger.lua:Trigger.invoke (dedicated invoke branch),hegemony/pkg/mobile_heg/skills/jiancai.lua:2,3
+m_heg__kuangfu,slash,,trigger,hegemony_trigger.lua:Trigger.invoke (offeredEnemy) | smart_ai.lua:SmartAI.chooseBoardCard | smart_ai.lua:replyToSelectionList/ordered minimum,hegemony/pkg/mobile_heg/skills/kuangfu.lua:1,3
+m_heg__miewu,forge,,decision,hegemony_view_as.lua:profile,hegemony/pkg/mobile_heg/skills/miewu.lua:1,0
+m_heg__niaoxiang,slash,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/mobile_heg/skills/niaoxiang.lua:2,0
+m_heg__qiangxi,pressure,,decision,hegemony_active.lua:profile,hegemony/pkg/mobile_heg/skills/qiangxi.lua:2,0
+m_heg__qianxun,guard,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/mobile_heg/skills/qianxun.lua:2,0
+m_heg__shensu,slash,,trigger,hegemony/pkg/mobile_heg/skills/shensu.lua:addAI(AI.ChoosePlayerStrategy) | standard/aux_skills_dir/choose_players_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/mobile_heg/skills/shensu.lua:2,1
+m_heg__shiyong,counter,,trigger,hegemony_trigger.lua:profile,hegemony/pkg/mobile_heg/skills/shiyong.lua:1,0
+m_heg__shushen,aid,,trigger,hegemony_trigger.lua:Trigger.dashboard,hegemony/pkg/mobile_heg/skills/shushen.lua:1,2
+m_heg__tanfeng,pressure,,trigger,hegemony_trigger.lua:Trigger.dashboard | smart_ai.lua:SmartAI.chooseBoardCard | smart_ai.lua:replyToSelectionList/ordered minimum,hegemony/pkg/mobile_heg/skills/tanfeng.lua:2,4
+m_heg__tianfu,guard,,decision,hegemony_view_as.lua:profile,hegemony/pkg/mobile_heg/skills/tianfu.lua:2,0
+m_heg__wuku,gear,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/mobile_heg/skills/wuku.lua:1,0
+m_heg__xiaoni,pressure,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/mobile_heg/skills/xiaoni.lua:2,0
+m_heg__yaowu,pressure,,trigger,hegemony_trigger.lua:profile,hegemony/pkg/mobile_heg/skills/yaowu.lua:2,0
+m_heg__yicong,reach,,status;trigger,hegemony_trigger.lua:profile,hegemony/pkg/mobile_heg/skills/yicong.lua:2,0
+m_heg__zhuhai,slash,,trigger,hegemony_trigger.lua:Trigger.invoke (contextualOffer) | smart_ai.lua:handleAskForUseCard/slash | standard/aux_skills_dir/discard_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/mobile_heg/skills/zhuhai.lua:2,4
+mingshi,guard,,trigger,equipment.lua:DamageInflicted simulation,hegemony/pkg/standard/skills/mingshi.lua:2,0
+mobile__jiaohua,aid,,decision,hegemony_active.lua:profile,mobile/pkg/mobile_sp/skills/jiaohua.lua:1,0
+naxiang,counter,,trigger,hegemony_trigger.lua:profile,ol/pkg/wende/skills/naxiang.lua:1,0
+niaoxiang,slash,,status;trigger,hegemony/util.lua:ArraySummonSkill -> askToRevealGenerals -> SmartAI shared reveal route,hegemony/pkg/formation/skills/niaoxiang.lua:1,0
+niepan,guard,,trigger,shzl/pkg/fire/skills/niepan.lua:addAI(AI.InvokeStrategy),shzl/pkg/fire/skills/niepan.lua:1,0
+nos__yaowu,counter,,trigger,smart_ai.lua:replyToSelectionList/ordered minimum,ol/pkg/ol_other/skills/yaowu.lua:2,1
+nos_heg__huyuan,gear,,trigger,SmartAI.handleAskForUseActiveSkill (parent/request ActiveStrategy lookup) | hegemony_trigger.lua:Trigger.dashboard | smart_ai.lua:SmartAI.chooseBoardCard | standard/aux_skills_dir/discard_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/hegemony_nos/skills/huyuan.lua:2,4
+nos_heg__shenzhi,heal,,trigger,hegemony_trigger.lua:Trigger.invoke (contextualOffer),hegemony/pkg/hegemony_nos/skills/shenzhi.lua:2,1
+nos_heg__yuejian,guard,,status;trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/hegemony_nos/skills/yuejian.lua:2,0
+ofl_heg__caishi,cycle,,status;trigger,smart_ai.lua:replyToSelectionList/ordered minimum,hegemony/pkg/offline_heg/skills/caishi.lua:1,1
+ofl_heg__dianhu,cycle,,trigger,hegemony_trigger.lua:Trigger.dashboard,hegemony/pkg/offline_heg/skills/dianhu.lua:1,1
+ofl_heg__duanshi,cycle,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/offline_heg/skills/duanshi.lua:1,0
+ofl_heg__dujin,cycle,,trigger,hegemony_trigger.lua:profile,hegemony/pkg/offline_heg/skills/dujin.lua:1,0
+ofl_heg__gongao,heal,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/offline_heg/skills/gongao.lua:2,0
+ofl_heg__hongju,control,,decision,hegemony_active.lua:profile,hegemony/pkg/offline_heg/skills/hongju.lua:1,0
+ofl_heg__huxiao,pressure,,status;trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/offline_heg/skills/huxiao.lua:1,0
+ofl_heg__jianji,aid,,decision,hegemony_active.lua:profile,hegemony/pkg/offline_heg/skills/jianji.lua:1,0
+ofl_heg__jianxiong,counter,,trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.choice (jianxiong branch),hegemony/pkg/offline_heg/skills/jianxiong.lua:2,1
+ofl_heg__jingce,cycle,,trigger,smart_ai.lua:replyToSelectionList/ordered minimum,hegemony/pkg/offline_heg/skills/jingce.lua:1,1
+ofl_heg__jugu,cycle,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/offline_heg/skills/jugu.lua:1,0
+ofl_heg__kangkai,gear,,trigger,hegemony_trigger.lua:Trigger.invoke (offeredGain) | standard/aux_skills_dir/choose_cards_skill.lua:addAI(ActiveStrategy) (dashboard route) | standard/aux_skills_dir/userealcard_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/offline_heg/skills/kangkai.lua:1,3
+ofl_heg__kuanggu,counter,,trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.dashboard,hegemony/pkg/offline_heg/skills/kuanggu.lua:1,1
+ofl_heg__limu,forge,,decision,hegemony_active.lua:profile,hegemony/pkg/offline_heg/skills/limu.lua:1,0
+ofl_heg__qiangwu,slash,,decision;status;trigger,hegemony_active.lua:profile,hegemony/pkg/offline_heg/skills/qiangwu.lua:2,0
+ofl_heg__shanjia,cycle,,trigger,hegemony_trigger.lua:profile | smart_ai.lua:SmartAI.tryOfferedVirtualCard | standard/aux_skills_dir/discard_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/offline_heg/skills/shanjia.lua:1,2
+ofl_heg__shuliang,aid,,trigger,standard/aux_skills_dir/choose_cards_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/offline_heg/skills/shuliang.lua:1,1
+ofl_heg__tunchu,cycle,,status;trigger,hegemony_trigger.lua:profile | standard/aux_skills_dir/choose_cards_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/offline_heg/skills/tunchu.lua:1,1
+ofl_heg__tushe,cycle,,trigger,hegemony_trigger.lua:profile,hegemony/pkg/offline_heg/skills/tushe.lua:1,0
+ofl_heg__xionghuo,pressure,,decision;status;trigger,hegemony_active.lua:profile | smart_ai.lua:SmartAI.chooseBoardCard,hegemony/pkg/offline_heg/skills/xionghuo.lua:1,2
+ofl_heg__zhengnan,cycle,,trigger,hegemony_trigger.lua:profile | smart_ai.lua:replyToSelectionList/ordered minimum,hegemony/pkg/offline_heg/skills/zhengnan.lua:1,1
+ofl_heg__zhengrong,counter,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/offline_heg/skills/zhengrong.lua:1,0
+ofl_heg__ziyuan,heal,,decision,hegemony_active.lua:profile,hegemony/pkg/offline_heg/skills/ziyuan.lua:1,0
+ol__huishi,cycle,,trigger,hegemony_requests.lua:Requests.arrange | hegemony_trigger.lua:Trigger.invoke (contextualOffer),ol/pkg/wende/skills/huishi.lua:1,2
+ol__qiluan,cycle,,trigger,hegemony_trigger.lua:profile,ol/pkg/xinghe/skills/qiluan.lua:1,0
+ol__shenxian,cycle,,trigger,ol/pkg/xinghe/skills/shenxian.lua:addAI(AI.InvokeStrategy),ol/pkg/xinghe/skills/shenxian.lua:2,0
+ol__wanwei,guard,,trigger,hegemony_trigger.lua:Trigger.invoke (offeredGain) | smart_ai.lua:replyToSelectionList/ordered minimum,ol/pkg/xinghe/skills/wanwei.lua:1,2
+ol__xuehen,pressure,,decision,hegemony_active.lua:profile,ol/pkg/xinghe/skills/xuehen.lua:1,0
+ol__zhendu,pressure,,trigger,standard/aux_skills_dir/discard_skill.lua:addAI(ActiveStrategy) (dashboard route),ol/pkg/xinghe/skills/zhendu.lua:1,1
+ol_ex__pojun,slash,,trigger,SmartAI.chooseBoardCard | Requests.choosePoxi | hegemony_trigger.lua:Trigger.invoke (offeredEnemy),ol/pkg/ol_exyj/skills/pojun.lua:1,2
+ol_heg__benxi,reach,,status;trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/online_heg/skills/benxi.lua:1,0
+ol_heg__caiwang,counter,,trigger,hegemony_trigger.lua:Trigger.invoke (offeredEnemy) | smart_ai.lua:SmartAI.chooseBoardCard,hegemony/pkg/online_heg/skills/caiwang.lua:1,4
+ol_heg__chenglue,aid,,status;trigger,smart_ai.lua:replyToSelectionList/ordered minimum | standard/aux_skills_dir/choose_cards_skill.lua:addAI(ActiveStrategy) (dashboard route) | standard/aux_skills_dir/discard_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/online_heg/skills/chenglue.lua:1,3
+ol_heg__chunlao,heal,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/online_heg/skills/chunlao.lua:1,0
+ol_heg__daohuo,forge,,decision;trigger,hegemony_view_as.lua:profile | smart_ai.lua:replyToSelectionList/ordered minimum | standard/aux_skills_dir/choose_players_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/online_heg/skills/daohuo.lua:1,2
+ol_heg__fushi,aid,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/online_heg/skills/fushi.lua:1,0
+ol_heg__jiushi,aid,,trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.dashboard | hegemony_trigger.lua:Trigger.invoke (dedicated invoke branch),hegemony/pkg/online_heg/skills/jiushi.lua:2,2
+ol_heg__mayunlu__mashu,reach,,status,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/online_heg/skills/ol_heg__mayunlu__mashu.lua:2,0
+ol_heg__paiyi,pressure,,trigger,standard/aux_skills_dir/ex__choose_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/online_heg/skills/paiyi.lua:1,1
+ol_heg__quanji,counter,,trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.dashboard,hegemony/pkg/online_heg/skills/quanji.lua:1,1
+ol_heg__qunchou,pressure,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/online_heg/skills/qunchou.lua:2,0
+ol_heg__sanchen,aid,,decision,hegemony_active.lua:profile,hegemony/pkg/online_heg/skills/sanchen.lua:1,0
+ol_heg__shantong,aid,,status;trigger,hegemony_trigger.lua:Trigger.invoke (contextualOffer),hegemony/pkg/online_heg/skills/shantong.lua:2,1
+ol_heg__suchao,pressure,,decision;trigger,hegemony_active.lua:profile | smart_ai.lua:handleAskForUseCard/slash,hegemony/pkg/online_heg/skills/suchao.lua:2,1
+ol_heg__xijue,control,,trigger,hegemony_trigger.lua:Trigger.dashboard | smart_ai.lua:SmartAI.chooseBoardCard | standard/aux_skills_dir/discard_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/online_heg/skills/xijue.lua:1,4
+ol_heg__yaopan,aid,,trigger,hegemony_trigger.lua:Trigger.dashboard | smart_ai.lua:replyToSelectionList/ordered minimum,hegemony/pkg/online_heg/skills/yaopan.lua:1,2
+ol_heg__zhengxian,aid,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/online_heg/skills/zhengxian.lua:1,0
+ol_heg__zhuanzheng,aid,,decision,hegemony_active.lua:profile,hegemony/pkg/online_heg/skills/zhuanzheng.lua:1,0
+ol_heg__zhulian,pressure,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/online_heg/skills/zhulian.lua:2,0
+ol_heg__zhuosheng,counter,,status;trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.dashboard | hegemony_trigger.lua:Trigger.invoke (dedicated invoke branch),hegemony/pkg/online_heg/skills/zhuosheng.lua:1,3
+ol_heg__zongpei,aid,,trigger,hegemony_trigger.lua:Trigger.invoke (offeredGain) | smart_ai.lua:SmartAI.handleAskForCardsAndChoice,hegemony/pkg/online_heg/skills/zongpei.lua:2,2
+os__moukui,slash,,trigger,smart_ai.lua:SmartAI.chooseBoardCard | smart_ai.lua:replyToSelectionList/ordered minimum,overseas/pkg/overseas_sp/skills/os_moukui.lua:1,3
+os__yangshi,counter,,status;trigger,hegemony_trigger.lua:profile,overseas/pkg/overseas_yizhu/skills/os_yangshi.lua:1,0
+os__zhenxi,slash,,trigger,SmartAI.chooseBoardCard | Requests.choosePoxi | hegemony_trigger.lua:Trigger.dashboard | smart_ai.lua:SmartAI.handleAskForMoveCardInBoard | smart_ai.lua:replyToSelectionList/ordered minimum,overseas/pkg/overseas_yizhu/skills/os_zhenxi.lua:1,4
+qianhuan,guard,,trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.dashboard,hegemony/pkg/formation/skills/qianhuan.lua:1,3
+qiaobian,control,,trigger,hegemony_trigger.lua:Trigger.dashboard | smart_ai.lua:SmartAI.chooseBoardCard | smart_ai.lua:SmartAI.chooseBoardMovePair | smart_ai.lua:SmartAI.handleAskForMoveCardInBoard,shzl/pkg/mountain/skills/qiaobian.lua:1,5
+qicai,reach,,status,Engine rule effect / generic policy; specialized ownership UNKNOWN,freekill-core/standard/pkg/skills/qicai.lua:1,0
+qiluan,cycle,,trigger,hegemony/pkg/formation/skills/qiluan.lua:addAI(AI.InvokeStrategy),hegemony/pkg/formation/skills/qiluan.lua:1,0
+qingcheng,control,,decision,hegemony_active.lua:profile,hegemony/pkg/standard/skills/qingcheng.lua:2,0
+qingguo,guard,ld__tuntian,decision,hegemony_view_as.lua:profile,freekill-core/standard/pkg/skills/qingguo.lua:1,0
+qingleng,slash,,trigger,smart_ai.lua:SmartAI.tryOfferedVirtualCard,ol/pkg/wende/skills/qingleng.lua:1,1
+qingzhong,cycle,,trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:targetScores,ol/pkg/xinghe/skills/qingzhong.lua:1,1
+qixi,forge,ex__yingzi hs__xiaoji,decision,freekill-core/standard/pkg/skills/qixi.lua:addAI(AI.ActiveStrategy),freekill-core/standard/pkg/skills/qixi.lua:1,0
+quanbian,cycle,,status;trigger,hegemony_trigger.lua:profile | hegemony_requests.lua:Requests.arrange,ol/pkg/wende/skills/quanbian.lua:1,2
+quanjin,aid,,decision;trigger,hegemony_active.lua:profile,hegemony/pkg/lord_ex/skills/quanjin.lua:1,0
+quhu,duel,,decision,hegemony_active.lua:profile,shzl/pkg/fire/skills/quhu.lua:1,0
+re__qianxi,control,,status;trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.dashboard | standard/aux_skills_dir/discard_skill.lua:addAI(ActiveStrategy) (dashboard route),sp/pkg/sp_re/skills/qianxi.lua:1,2
+shangyi,control,,decision,hegemony/pkg/formation/skills/shangyi.lua:addAI(AI.ActiveStrategy) | hegemony/pkg/formation/skills/shangyi.lua:addAI(AI.ChoiceStrategy),hegemony/pkg/formation/skills/shangyi.lua:1,0
+shengxi,cycle,,trigger,hegemony/pkg/formation/skills/shengxi.lua:addAI(AI.InvokeStrategy),hegemony/pkg/formation/skills/shengxi.lua:2,0
+shidu,duel,,decision,hegemony_active.lua:profile,ol/pkg/wende/skills/shidu.lua:1,0
+shilus,control,,trigger,hegemony_trigger.lua:Trigger.dashboard | hegemony_trigger.lua:Trigger.invoke (offeredGain),hegemony/pkg/lord_ex/skills/shilus.lua:2,2
+shoucheng,aid,hs__longdan,trigger,hegemony/pkg/formation/skills/shoucheng.lua:addAI(AI.InvokeStrategy) | pkg/formation/skills/shoucheng.lua:addAI(InvokeStrategy),hegemony/pkg/formation/skills/shoucheng.lua:2,1
+shuangren,duel,hs__wushuang wushuang,status;trigger,hegemony_trigger.lua:Trigger.dashboard | standard/aux_skills_dir/choose_players_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/standard/skills/shuangren.lua:2,2
+sijian,control,,trigger,hegemony/pkg/standard/skills/sijian.lua:addAI(AI.ChoosePlayerStrategy) | hegemony_trigger.lua:Trigger.dashboard | smart_ai.lua:SmartAI.chooseBoardCard,hegemony/pkg/standard/skills/sijian.lua:1,2
+sp__youdi,counter,,trigger,smart_ai.lua:SmartAI.chooseBoardCard | standard/aux_skills_dir/choose_players_skill.lua:addAI(ActiveStrategy) (dashboard route),tenyear/pkg/tenyear_xinghuo/skills/youdi.lua:1,3
+suishi,cycle,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/standard/skills/suishi.lua:2,0
+tairan,heal,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,ol/pkg/wende/skills/tairan.lua:1,0
+tiandu,judge,ex__guicai hs__ganglie hs__luoshen,trigger,freekill-core/standard/pkg/skills/tiandu.lua:addAI(AI.InvokeStrategy) | hegemony_trigger.lua:profile,freekill-core/standard/pkg/skills/tiandu.lua:1,0
+tianfu,guard,,status;trigger,hegemony/util.lua:ArraySummonSkill -> askToRevealGenerals -> SmartAI shared reveal route,hegemony/pkg/formation/skills/tianfu.lua:2,0
+tianyi,duel,yingyang,decision;status,shzl/pkg/fire/skills/tianyi.lua:addAI(AI.ActiveStrategy),shzl/pkg/fire/skills/tianyi.lua:1,0
+tiaoxin,control,,decision,shzl/pkg/mountain/skills/tiaoxin.lua:addAI(AI.ActiveStrategy),shzl/pkg/mountain/skills/tiaoxin.lua:1,0
+ty__shengxi,cycle,,trigger,tenyear/pkg/tenyear_huicui/skills/shengxi.lua:addAI(AI.InvokeStrategy),tenyear/pkg/tenyear_huicui/skills/shengxi.lua:1,0
+ty_heg__anyong,pressure,,trigger,hegemony_trigger.lua:Trigger.invoke (dedicated invoke branch) | standard/aux_skills_dir/discard_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/tenyear_heg/skills/anyong.lua:1,2
+ty_heg__boyan,aid,,decision;status,hegemony_active.lua:profile,hegemony/pkg/tenyear_heg/skills/boyan.lua:2,0
+ty_heg__chengshang,cycle,,trigger,hegemony_trigger.lua:Trigger.invoke (offeredGain),hegemony/pkg/tenyear_heg/skills/chengshang.lua:1,1
+ty_heg__daoshu,control,,decision,hegemony_active.lua:profile,hegemony/pkg/tenyear_heg/skills/daoshu.lua:2,0
+ty_heg__deshao,counter,,trigger,hegemony_trigger.lua:Trigger.invoke (offeredEnemy) | smart_ai.lua:SmartAI.chooseBoardCard,hegemony/pkg/tenyear_heg/skills/deshao.lua:1,2
+ty_heg__duannian,cycle,,trigger,hegemony_trigger.lua:profile,hegemony/pkg/tenyear_heg/skills/duannian.lua:1,0
+ty_heg__fenglve,duel,,decision,hegemony_active.lua:profile,hegemony/pkg/tenyear_heg/skills/fenglve.lua:2,0
+ty_heg__gongxiu,aid,,trigger,hegemony_trigger.lua:Trigger.choice (gongxiu branch) | hegemony_trigger.lua:Trigger.dashboard | hegemony_trigger.lua:Trigger.invoke (dedicated invoke branch) | standard/aux_skills_dir/discard_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/tenyear_heg/skills/gongxiu.lua:1,5
+ty_heg__guowu,slash,,status;trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.dashboard,hegemony/pkg/tenyear_heg/skills/guowu.lua:1,1
+ty_heg__jianliang,aid,,trigger,hegemony_trigger.lua:profile,hegemony/pkg/tenyear_heg/skills/jianliang.lua:1,0
+ty_heg__jinghe,aid,,decision;trigger,hegemony_active.lua:profile,hegemony/pkg/tenyear_heg/skills/jinghe.lua:1,0
+ty_heg__kuangcai,pressure,,status;trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/tenyear_heg/skills/kuangcai.lua:1,0
+ty_heg__lianyou,aid,,trigger,hegemony_trigger.lua:Trigger.dashboard,hegemony/pkg/tenyear_heg/skills/lianyou.lua:1,1
+ty_heg__mingfa,duel,,decision;trigger,hegemony_active.lua:profile | smart_ai.lua:SmartAI.chooseBoardCard,hegemony/pkg/tenyear_heg/skills/mingfa.lua:2,1
+ty_heg__qiao,counter,,trigger,hegemony_trigger.lua:Trigger.invoke (contextualOffer) | smart_ai.lua:SmartAI.chooseBoardCard | standard/aux_skills_dir/discard_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/tenyear_heg/skills/qiao.lua:1,3
+ty_heg__shejian,counter,,trigger,SmartAI.chooseBoardCard | Requests.choosePoxi | hegemony_trigger.lua:Trigger.invoke (contextualOffer) | smart_ai.lua:replyToSelectionList/ordered minimum,hegemony/pkg/tenyear_heg/skills/shejian.lua:2,3
+ty_heg__shenwei,cycle,,status;trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/tenyear_heg/skills/shenwei.lua:1,0
+ty_heg__wanggui,counter,,trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.dashboard | hegemony_trigger.lua:Trigger.invoke (dedicated invoke branch),hegemony/pkg/tenyear_heg/skills/wangui.lua:1,4
+ty_heg__weicheng,cycle,,trigger,hegemony_trigger.lua:profile,hegemony/pkg/tenyear_heg/skills/weicheng.lua:1,0
+ty_heg__weimeng,control,,decision,hegemony_active.lua:profile,hegemony/pkg/tenyear_heg/skills/weimeng.lua:1,0
+ty_heg__xibing,guard,,status;trigger,hegemony_trigger.lua:Trigger.invoke (contextualOffer) | room.lua:Room.askToChoice/single-option shortcut,hegemony/pkg/tenyear_heg/skills/xibing.lua:1,2
+ty_heg__youyan,cycle,,trigger,hegemony_trigger.lua:profile,hegemony/pkg/tenyear_heg/skills/youyan.lua:1,0
+ty_heg__yusui,counter,,trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.choice (yusui branch) | standard/aux_skills_dir/discard_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/tenyear_heg/skills/yusui.lua:1,2
+ty_heg__zhente,guard,,status;trigger,hegemony_trigger.lua:Trigger.invoke (contextualOffer) | smart_ai.lua:replyToSelectionList/ordered minimum,hegemony/pkg/tenyear_heg/skills/zhente.lua:1,2
+ty_heg__zhiwei,aid,,trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.dashboard,hegemony/pkg/tenyear_heg/skills/zhiwei.lua:1,1
+ty_heg__zhuangrong,forge,,decision,hegemony_active.lua:profile,hegemony/pkg/tenyear_heg/skills/zhuangrong.lua:1,0
+ty_heg__zhuihuan,aid,,trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.choice (zhuihuan branch) | hegemony_trigger.lua:Trigger.dashboard | standard/aux_skills_dir/discard_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/tenyear_heg/skills/zhuihuan.lua:11,4
+ty_heg__zhukou,cycle,,trigger,hegemony_trigger.lua:Trigger.invoke (offeredGain),hegemony/pkg/tenyear_heg/skills/zhukou.lua:1,1
+wangliec,pressure,,status;trigger,hegemony_trigger.lua:Trigger.invoke (contextualOffer),shzl/pkg/thunder/skills/wanglie.lua:1,1
+wansha,pressure,hs__luanji,status;trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,shzl/pkg/forest/skills/wansha.lua:1,0
+weijing,guard,,decision,hegemony_view_as.lua:profile,ol/pkg/xinghe/skills/weijing.lua:1,0
+wushuang,pressure,shuangren,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,freekill-core/standard/pkg/skills/wushuang.lua:1,0
+xiangle,guard,,trigger,shzl/pkg/mountain/skills/xiangle.lua:addAI(AI.DiscardStrategy) | standard/aux_skills_dir/discard_skill.lua:addAI(ActiveStrategy) (dashboard route),shzl/pkg/mountain/skills/xiangle.lua:1,1
+xingshang,cycle,,trigger,shzl/pkg/forest/skills/xingshang.lua:addAI(AI.InvokeStrategy),shzl/pkg/forest/skills/xingshang.lua:1,0
+xiongnve,pressure,,trigger,hegemony_requests.lua:Requests.utilityDialog,hegemony/pkg/lord_ex/skills/xiongnve.lua:2,1
+xiongsuan,pressure,,decision;trigger,hegemony/pkg/transformation/skills/xiongsuan.lua:addAI(AI.ActiveStrategy) | hegemony/pkg/transformation/skills/xiongsuan.lua:addAI(AI.ChoiceStrategy),hegemony/pkg/transformation/skills/xiongsuan.lua:2,0
+xiongyi,aid,,decision,hegemony/pkg/standard/skills/xiongyi.lua:addAI(AI.ActiveStrategy),hegemony/pkg/standard/skills/xiongyi.lua:2,0
+xiongzhi,cycle,,decision,hegemony_active.lua:profile,ol/pkg/wende/skills/xiongzhi.lua:1,0
+xuanlve,gear,,trigger,hegemony_trigger.lua:Trigger.dashboard | smart_ai.lua:SmartAI.chooseBoardCard,hegemony/pkg/transformation/skills/xuanlve.lua:1,4
+yanxi,control,,decision;status,hegemony_active.lua:profile,ol/pkg/wende/skills/yanxi.lua:1,0
+yicheng,aid,,trigger,hegemony_trigger.lua:profile | SmartAI.chooseBoardCard | Requests.choosePoxi,hegemony/pkg/formation/skills/yicheng.lua:1,2
+yimie,pressure,,trigger,ol/pkg/wende/skills/yimie.lua:addAI(AI.InvokeStrategy) | hegemony_trigger.lua:Trigger.invoke,ol/pkg/wende/skills/yimie.lua:1,1
+yingshis,judge,,status,Engine rule effect / generic policy; specialized ownership UNKNOWN,ol/pkg/wende/skills/yingshi.lua:1,0
+yingyang,duel,tianyi,trigger,smart_ai.lua:replyToSelectionList/ordered minimum,hegemony/pkg/momentum/skills/yingyang.lua:2,1
+yishi,control,,trigger,Room.askToChooseCard random offered-card fallback | hegemony_trigger.lua:Trigger.invoke (offeredGain),ol/pkg/wende/skills/yishi.lua:1,2
+yizhi,judge,hs__guanxing,trigger,general_pair.lua:M.skills; rule grants ld__guanxing,hegemony/pkg/formation/skills/yizhi.lua:2,0
+yongjin,gear,,decision,hegemony_active.lua:profile,hegemony/pkg/transformation/skills/yongjin.lua:2,0
+yuanyuk,guard,,trigger,Engine rule effect / generic policy; specialized ownership UNKNOWN,hegemony/pkg/offline_heg/skills/yuanyuk.lua:1,0
+zaoyun,pressure,,decision;status,hegemony_active.lua:profile,hegemony/pkg/lord_ex/skills/zaoyun.lua:1,0
+zhaoran,cycle,,status;trigger,hegemony_trigger.lua:Trigger.dashboard | hegemony_trigger.lua:Trigger.invoke (contextualOffer) | smart_ai.lua:SmartAI.chooseBoardCard,ol/pkg/wende/skills/zhaoran.lua:1,3
+zhendu,pressure,,trigger,standard/aux_skills_dir/discard_skill.lua:addAI(ActiveStrategy) (dashboard route),hegemony/pkg/formation/skills/zhendu.lua:1,1
+zhijian,gear,,decision,shzl/pkg/mountain/skills/zhijian.lua:addAI(AI.ActiveStrategy),shzl/pkg/mountain/skills/zhijian.lua:1,0
+ziliang,aid,,trigger,hegemony_trigger.lua:profile | hegemony_trigger.lua:Trigger.dashboard,hegemony/pkg/formation/skills/ziliang.lua:2,1

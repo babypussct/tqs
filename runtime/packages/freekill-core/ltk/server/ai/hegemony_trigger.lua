@@ -288,6 +288,9 @@ local function triggerOrder(ai, choices)
       if judgeScore then score = judgeScore(ai, judge, worthTakingDamageCard) end
       if id == "tuntian" and judge.reason == "tuntian" then score = 60 end
     end
+    if score == 0 and id and not ai.player:isFakeSkill(skill) then
+      score = Board.triggerPriority(ai.player, id)
+    end
     if bestScore == nil or score > bestScore then best, bestScore = offered, score end
   end
   return best
@@ -350,16 +353,30 @@ function Trigger.choice(ai, name, choices, prompt)
   if (name == "ld__zhiman" or name == "ld__xishe") and table.contains(choices, "Cancel") then
     return "Cancel"
   end
-  if name == "do_command" and table.contains(choices, "Cancel") then
+  if name == "yingyang" and table.contains(choices, "yingyang_plus3") then
+    -- PindianCardsDisplayed has already made both ranks public. In a
+    -- multi-target contest the initiator changes the same card for everyone.
+    local duel = eventData(ai, GameEvent.Pindian)
+    if duel and duel.fromCard and duel.results and table.contains(choices, "Cancel") then
+      local rank = duel.fromCard.number
+      if duel.from == ai.player then
+        for _, result in pairs(duel.results) do
+          if result.toCard and rank <= result.toCard.number and rank + 3 > result.toCard.number
+              and result.toCard.number < 13 then return "yingyang_plus3" end
+        end
+      else
+        local own = duel.results[ai.player]
+        if own and own.toCard and own.toCard.number <= rank and own.toCard.number + 3 >= rank then
+          return "yingyang_plus3"
+        end
+      end
+      return "Cancel"
+    end
+    return "yingyang_plus3"
+  end
+  if name == "do_command" then
     local H = require "packages.hegemony.util"
-    local data = eventData(ai, H.GameEvent.Command)
-    if not data or not friend(ai, data.from) then return "Cancel" end
-    local command = choices[1]
-    local victim = (data.command_data or {}).tos
-    if command == "command1" and victim and enemy(ai, victim[1]) then return command end
-    if command == "command2" or command == "command3" and ai.player.hp > 2 or
-        command == "command5" and not ai.player.faceup then return command end
-    return "Cancel"
+    return Board.command(ai, choices, eventData(ai, H.GameEvent.Command))
   end
   local contextualChoice = Registry.contextualChoice(name, prompt)
   if contextualChoice then
@@ -409,6 +426,14 @@ local targetScores = {
   ["#m_heg__shensu1-choose"] = Shensu.beforeJudge,
   ["#m_heg__shensu2-choose"] = Shensu.beforePlay,
   ["#command1-damage"] = pickCommandDamage,
+  ["#leiji-choose"] = function(ai, target)
+    if not enemy(ai, target) or target:isRemoved() then return end
+    if Fk.skills.hs__hongyan and not target:isFakeSkill("hs__hongyan") and target:hasSkill("hs__hongyan") then return end
+    local gain = ai:getBenefitOfEvents(function(logic)
+      logic:damage{from = ai.player, to = target, damage = 2, damageType = fk.ThunderDamage, skillName = "leiji"}
+    end)
+    if gain > 0 then return gain end
+  end,
   ["#ty_heg__guowu-choose"] = pickUsefulOnUse,
   ["#re__qianxi-choose"] = function(ai, target)
     if enemy(ai, target) then return target:getHandcardNum() + 1 end
@@ -463,7 +488,7 @@ local targetGroups = {
   { needyAlly, "#diaodu-give", "#fusong-choose", "#hs__shushen-draw", "#hs__zaiqi-choose", "#ld__keshou",
     "#m_heg__shushen-choose", "#ty_heg__lianyou-choose", "#ol_heg__yaopan-choose", "#ty_heg__zhiwei-choose" },
   { woundedAlly, "#hs__shushen-recover", "#longdan_jink-ask" },
-  { enemyInPlay, "#ex__leiji-choose", "#leiji-choose", "#longdan_slash-ask", "#ld__jinxian-choose",
+  { enemyInPlay, "#ex__leiji-choose", "#longdan_slash-ask", "#ld__jinxian-choose",
     "#sijian-choose", "#ofl_heg__dianhu-choose", "#shilus-choose", "#yanzhengn-choose" },
   { enemyBoard, "#heg__yidu-choose", "#hs__shuangxiong-choose", "#ol_heg__chenggong-choose", "#xuanlve-discard",
     "#zhaoran-discard", "#m_heg__tanfeng-ask", "#nos_heg__huyuan-discard" },
@@ -511,6 +536,26 @@ end
 function Trigger.dashboard(ai, dashboard, extra, prompt)
   if type(extra) ~= "table" or type(prompt) ~= "string" then return end
   local key = prompt:split(":")[1]
+  if dashboard == "#command_skill" and key == "#command6-select" then
+    for _, area in ipairs({"h", "e"}) do
+      local ids = ai.player:getCardIds(area)
+      if #ids > 0 then
+        local enabled = ai:getEnabledCards()
+        local best, score
+        for _, id in ipairs(ids) do
+          if table.contains(enabled, id) then
+            local value = Board.commandKeep(ai, id)
+            if not score or value > score or value == score and id < best then
+              best, score = id, value
+            end
+          end
+        end
+        if not best then return "" end
+        ai:selectCard(best, true)
+      end
+    end
+    return ai:doOKButton()
+  end
   if dashboard == "distribution_select_skill" and extra.skillName == "lirang" then
     local target = table.find(ai:getEnabledTargets(), function(player)
       return player ~= ai.player and friend(ai, player)

@@ -60,7 +60,15 @@ return function(SmartAI, AIGameLogic, AI, HegemonyViewAs, HegemonyMarks, markFal
     if ai.handler and ai.handler.skill_name then return end
     local cards = ai:getEnabledCards(pattern)
     local scores = {}
-    for _, id in ipairs(cards) do scores[id] = rank(Fk:getCardById(id)) end
+    local reserve = #cards > 1 and ai:isHegemonyAI() and ai.player:hasSkill("leiji")
+      and ai.player:hasSkill("guidao")
+    for _, id in ipairs(cards) do
+      local card = Fk:getCardById(id)
+      scores[id] = rank(card)
+      if reserve and card.trueName == "jink" and card.suit == Card.Spade then
+        scores[id] = scores[id] - 2
+      end
+    end
     table.sort(cards, function(a, b)
       return scores[a] > scores[b] or (scores[a] == scores[b] and a < b)
     end)
@@ -255,14 +263,14 @@ return function(SmartAI, AIGameLogic, AI, HegemonyViewAs, HegemonyMarks, markFal
     local effect = currentCardEffect(ai)
     local sign, seen, againstTrick = 1, {}, true
     while effect and effect.card and effect.card.trueName == "nullification" do
-      if seen[effect] then return end
+      if seen[effect] then return 0 end
       seen[effect], sign = true, -sign
       effect = effect.responseToEvent
       againstTrick = false
     end
     if not effect then return end
     local value = ai:estimatePublicCardEffect(effect, effect.to)
-    if type(value) == "number" then return sign * value, againstTrick and effect or nil end
+    if type(value) == "number" then return sign * value, againstTrick and effect or nil, effect end
   end
 
   function SmartAI:handleAskForResponseCard(data)
@@ -336,13 +344,18 @@ return function(SmartAI, AIGameLogic, AI, HegemonyViewAs, HegemonyMarks, markFal
       end
       return tryActiveSkillStrategies(self) or tryViewAsResponse(self, pattern) or ""
     elseif pattern == "nullification" then
-      local liveBenefit, effect
-      if hegemony then liveBenefit, effect = liveNullificationBenefit(self) end
+      local liveBenefit, effect, root
+      if hegemony then liveBenefit, effect, root = liveNullificationBenefit(self) end
       if type(liveBenefit) == "number" then
         if liveBenefit >= 0 then return "" end
+        -- A counter-counter can restore a weak single-target trick. Save
+        -- the last physical counter unless an endangered seat is involved.
+        if not effect and root and root.to and root.to.hp and root.to.hp > 2
+            and root.card and (root.card.trueName == "snatch" or root.card.trueName == "dismantlement")
+            and liveBenefit > -6 and #card_ids == 1 and #self.room.alive_players > 2 then return "" end
         local preferFaction = effect ~= nil and self:shouldNullifyFaction(effect)
-        -- Preserve a sole counter for a later serious threat. Never apply
-        -- this discount to counter-chains, faction effects or a dying seat.
+        -- Preserve a sole counter for a later serious threat. This threshold
+        -- only applies to the original effect on a healthy seat.
         if effect and effect.to and effect.to.hp > 2 and not preferFaction and liveBenefit > -10
             and #card_ids == 1 and #self.room.alive_players > 2 and effect.card
             and effect.card.sub_type ~= Card.SubtypeDelayedTrick then return "" end

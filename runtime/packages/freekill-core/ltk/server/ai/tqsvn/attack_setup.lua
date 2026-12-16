@@ -25,7 +25,14 @@ local function publicRisks(ai, target)
     if ai:isEnemy(p) and (p == target or
         (target.kingdom ~= "unknown" and target.kingdom ~= "wild" and p.kingdom == target.kingdom)) then
       local n = math.min(8, p:getHandcardNum())
-      nullify = nullify * (1 - Knowledge.estimate(ai, p, "nullification", 1 - 0.96 ^ n))
+      local chance = Knowledge.estimate(ai, p, "nullification", 1 - 0.96 ^ n)
+      if n > 0 and shown(p, "ld__kanpo") then
+        local pool = Knowledge.snapshot(ai)
+        local hand = pool and pool.hands[p]
+        local black = hand and hand.black and 1 or 1 - 0.5 ^ (hand and hand.unknown or n)
+        chance = math.max(chance, black * 0.85)
+      end
+      nullify = nullify * (1 - chance)
     end
   end
   return math.max(0.4, nullify), Horizon.rescue(ai, target)
@@ -138,7 +145,12 @@ function Setup.choose(ai, plan, attack, floor, removalId)
     local pool = Knowledge.snapshot(ai)
     local hand = pool and pool.hands[target]
     if hand and hand.unknown == 0 then
-      delta = hand.jink == 1 and (diagram and 0.5 or 1) / n or 0
+      local dodges = hand.jink or 0
+      if shown(target, "hs__longdan") or shown(target, "xuanhuo__hs__longdan") then
+        dodges = dodges + (hand.slash or 0)
+      end
+      if shown(target, "qingguo") then dodges = math.max(dodges, hand.black or 0) end
+      delta = dodges == 1 and (diagram and 0.5 or 1) / n or 0
     end
     local gain = delta * (math.max(0, attack.value) + urgency + Board.followUp(ai, target))
     consider(remove, resolves * (gain + math.min(25, remove.value * 0.45)) - 10)

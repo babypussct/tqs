@@ -6323,7 +6323,7 @@
   ":ld__zhiman": "Khi bạn gây sát thương cho người khác, bạn có thể ngăn sát thương này, rồi nhận 1 lá trong khu trang bị hoặc khu phán xét của người đó. Nếu người đó cùng thế lực với bạn, bạn có thể cho người đó chọn có đổi phó tướng hay không.",
   "#ld__zhiman-invoke": "Chế Man: Bạn có thể ngăn sát thương gây cho %dest, rồi nhận 1 lá trong vùng của người đó. Nếu người đó cùng thế lực với bạn, bạn có thể khiến người đó chọn có đổi phó tướng hay không",
   "ld__zhiyu": "Trí Ngu",
-  ":ld__zhiyu": "Sau khi bạn chịu sát thương, bạn có thể rút 1 lá, rồi công khai toàn bộ bài trên tay; nếu tất cả cùng màu, nguồn sát thương bỏ 1 lá trên tay.",
+  ":ld__zhiyu": "Sau khi chịu sát thương, bạn có thể rút 1 lá rồi công khai toàn bộ bài trên tay. Nếu các lá đó cùng màu (đều đỏ hoặc đều đen), người gây sát thương phải bỏ 1 lá trên tay của chính họ.",
   "ld__zhuwei": "Trúc Vi",
   ":ld__zhuwei": "GIAI ĐOẠN HÀNH ĐỘNG GIỚI HẠN 1 LẦN, Bạn có thể bỏ 2 lá và chọn một người; nếu người đó chết, bạn có thể khiến trên bàn hình thành quan hệ vây công mới và gây 2 sát thương cho người đó, nếu không, bạn rút 1 lá.",
   "ld__zisui": "Tứ Tuy",

@@ -15,7 +15,15 @@ local function resourceCost(ai, card)
     end
     if count <= 1 then value = value + 65 end
   end
-  return value
+  local me = ai.player
+  if ai.room:getCardArea(card) == Card.PlayerHand and table.contains(me:getCardIds("h"), card.id)
+      and card.trueName ~= "peach" and card.trueName ~= "analeptic" then
+    if ai.room.current and ai.room.current ~= me and me:hasSkill("ld__tuntian") then
+      value = value - (me:hasSkill("ld__jixi") and 22 or 12)
+    end
+    if me:getHandcardNum() == 1 and me:hasSkill("hs__kongcheng") then value = value - 18 end
+  end
+  return math.max(5, value)
 end
 
 return resourceCost

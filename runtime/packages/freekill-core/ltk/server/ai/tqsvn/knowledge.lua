@@ -30,10 +30,11 @@ function K.snapshot(ai)
   if not tracker or tracker.player ~= me or not tracker.getPlayerKnownCards or
       not room._hegCardCounts or not room._hegCardIds or not ai:isHegemonyAI() then return end
   if ai.mem and ai.mem.publicPool and ai.mem.publicPool.owner == me and
+      ai.mem.publicPool.discard == tracker.discard_pile and ai.mem.publicPool.handSize == me:getHandcardNum() and
       ai.mem.publicPool.catalogue == room._hegCardCounts and
       ai.mem.publicPool.members == room._hegCardIds and
       ai.mem.publicPool.tracker == tracker and ai.mem.publicPool.room == room then return ai.mem.publicPool end
-  local pool = { size = 0, counts = table.simpleClone(room._hegCardCounts), hands = {},
+  local pool = { size = 0, discard = tracker.discard_pile, handSize = me:getHandcardNum(), counts = table.simpleClone(room._hegCardCounts), hands = {},
     owner = me, catalogue = room._hegCardCounts, members = room._hegCardIds, tracker = tracker, room = room }
   local seen = {}
   local function account(ids, hand)
@@ -46,6 +47,12 @@ function K.snapshot(ai)
         end
         if hand then
           hand[name] = (hand[name] or 0) + 1
+          local suit = Fk.cards[id].suit
+          if suit == Card.Heart then hand.hearts = (hand.hearts or 0) + 1 end
+          if suit == Card.Spade then hand.spades = (hand.spades or 0) + 1 end
+          local color = Fk.cards[id].color
+          if color == Card.Red then hand.red = (hand.red or 0) + 1 end
+          if color == Card.Black then hand.black = (hand.black or 0) + 1 end
           hand.unknown = hand.unknown - 1
         end
       end
@@ -93,6 +100,17 @@ function K.estimate(ai, p, name, prior)
   -- Leave room for conversion skills and strategic refusal.
   local estimate = 0.35 * prior + 0.65 * K.chance(pool, name, hand.unknown)
   return estimate * (name == "jink" and (1 - recentHit(ai, p)) or 1)
+end
+
+-- Estimate only. The newly drawn card is unknown even when all previous
+-- cards were shown. Never consult draw order or filtered private identities.
+function K.sameColorAfterDraw(ai, p)
+  local pool = K.snapshot(ai)
+  local hand = pool and pool.hands[p]
+  if hand and hand.red and hand.black then return 0 end
+  local n = p:getHandcardNum()
+  if hand and (hand.red or hand.black) then n = hand.unknown + 1 end
+  return 0.5 ^ n
 end
 
 return K

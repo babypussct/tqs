@@ -200,6 +200,133 @@ test('V3 uses only seat-visible resources and respects skill reservations', asyn
       .match(/^function Room:shuffleDrawPile\(\)[\s\S]*?^end$/m)?.[0];
     assert.ok(prepare && shuffle);
     runtime.eval(String.raw`${playFixture}
+      do
+        local H = require 'packages.hegemony.util'
+        local cmd = H.CommandData:new{from = ally, tos = {me}, skillName = 'jianglue',
+          command_data = {tos = {enemy}}}
+        local saved, hp, face = room.logic.getCurrentEvent, me.hp, me.faceup
+        room.logic.getCurrentEvent = function()
+          return {event = H.GameEvent.Command, data = cmd, findParent = GameEvent.findParent}
+        end
+        local function order(n, expected, forced)
+          cmd.command = 'command' .. n
+          local opts = forced and {cmd.command} or {'Cancel', cmd.command}
+          local reply = ask('AskForChoices', {opts, opts, {1,1}, not forced, 'do_command', '', true, true})
+          assert(type(reply) == 'table' and reply[1] == (expected and cmd.command or 'Cancel'),
+            cmd.skillName .. ' ' .. cmd.command .. ' ' .. tostring(reply[1]))
+        end
+        me.hp, me.faceup = 3, true
+        order(1,true)
+        local original = {room.askToChoice, room.askToChoosePlayers, room.doIndicate,
+          room.sendLog, room.damage, room.logic.trigger}
+        local hits = 0
+        function room:askToChoosePlayers() return {enemy} end
+        function room:doIndicate() end
+        function room:sendLog() end
+        function room.logic:trigger() end
+        function room:damage(d)
+          assert(d.to == enemy and d.from == me and d.damage == 1)
+          hits = hits + 1
+        end
+        function room:askToChoice(player, params)
+          assert(player == me and params.cancelable)
+          table.insert(params.choices, 'Cancel')
+          return ask('AskForChoices', {params.choices,params.choices,{1,1},true,
+            params.skill_name,'',params.detailed,true})[1]
+        end
+        cmd.succeed_list, cmd.forced_list = {}, {}
+        H.GameEvent.Command.main({room=room, data=cmd})
+        assert(cmd.succeed_list[1] == me and hits == 1)
+        room.askToChoice, room.askToChoosePlayers, room.doIndicate,
+          room.sendLog, room.damage, room.logic.trigger = table.unpack(original,1,6)
+        enemy.dead = true
+        order(1,true)
+        enemy.dead = false
+        order(2,true)
+        order(3,true)
+        order(4,true)
+        put(me, Player.Hand, {black, red, cardId("jink")})
+        order(4,false)
+        put(me, Player.Hand, {})
+        order(5,false)
+        me.faceup = false
+        order(5,true)
+        order(6,true)
+        me.hp = 1
+        order(3,false)
+        cmd.command_data.tos = {me}
+        order(1,false)
+        cmd.from, cmd.command_data.tos = enemy, {enemy}
+        room.current = enemy
+        for _, skill in ipairs({'ld__duwu','nos_heg__duwu','heg__xiejian'}) do
+          cmd.skillName = skill
+          order(1,true)
+          order(2,true)
+          order(3,false)
+          order(4,true)
+          order(5,true)
+          order(6,true)
+        end
+        room.current = me
+        cmd.skillName = 'start_command'
+        cmd.forced_list = {me}
+        order(3,true)
+        cmd.forced_list = {}
+        cmd.command_data.tos = {}
+        order(1,false)
+        cmd.command_data.tos = {enemy}
+        order(1,true)
+        order(2,false)
+        order(4,false)
+        me.faceup = true
+        order(5,false)
+        local peach, armor = cardId('peach'), cardId('eight_diagram')
+        put(me, Player.Hand, {black, red, peach})
+        put(me, Player.Equip, {armor})
+        order(6,false)
+        local keep = ask('AskForUseActiveSkill', {'#command_skill', '#command6-select', false,
+          {skillName='command'}})
+        assert(type(keep) == 'table' and #keep.card.subcards == 2 and
+          table.contains(keep.card.subcards, peach) and table.contains(keep.card.subcards, armor))
+        put(me, Player.Hand, {})
+        put(me, Player.Equip, {})
+        for _, skill in ipairs({'ld__weidi','ld__jieyue','jianan__ld__jieyue',
+          'ld__buyi','ofl_heg__hongju','quanjin'}) do
+          cmd.skillName = skill
+          order(1,true)
+          order(3,false)
+        end
+        cmd.skillName = 'quanjin'
+        put(ally, Player.Hand, {black,red,peach})
+        order(6,true)
+        put(ally, Player.Hand, {})
+        order(6,false)
+        cmd.skillName = 'ld__buyi'
+        cmd.from = ally
+        order(6,false)
+        cmd.from = enemy
+        order(6,true)
+        cmd.skillName = 'm_heg__xingshi'
+        for n = 1,6 do order(n,true,true) end
+        me.hp, me.faceup, room.logic.getCurrentEvent = hp, face, saved
+      end
+      do
+        local before = room.logic.getCurrentEvent
+        local d = {from=me, fromCard={number=9}, results={[enemy]={toCard={number=11}}}}
+        room.logic.getCurrentEvent = function()
+          return {event=GameEvent.Pindian,data=d,findParent=GameEvent.findParent}
+        end
+        local function boost()
+          local opts = {'Cancel','yingyang_sub3','yingyang_plus3'}
+          return ask('AskForChoices',{opts,opts,{1,1},false,'yingyang',''})[1]
+        end
+        assert(boost() == 'yingyang_plus3')
+        d.fromCard.number = 12
+        assert(boost() == 'Cancel')
+        d.from, d.results = enemy, {[me]={toCard={number=9}}}
+        assert(boost() == 'yingyang_plus3')
+        room.logic.getCurrentEvent = before
+      end
       local GameLogic, Room, AbstractRoom = {}, {}, {}
       ${prepare}
       ${shuffle}
@@ -252,6 +379,19 @@ test('V3 uses only seat-visible resources and respects skill reservations', asyn
       local a = K.snapshot(ai)
       assert(a and a.hands[enemy].unknown == 1 and not a.hands[enemy].peach)
       assert(K.snapshot(ai) == a)
+      assert(K.sameColorAfterDraw(ai, enemy) == 0.5)
+      put(enemy, Player.Hand, {red, peach})
+      observed, ai.mem = {red, peach}, {}
+      assert(K.sameColorAfterDraw(ai, enemy) == 0.5)
+      local dark = cardId("slash", Card.Black)
+      put(me, Player.Hand, {dodge, wine})
+      put(enemy, Player.Hand, {red, dark})
+      observed, ai.mem = {red, dark}, {}
+      assert(K.sameColorAfterDraw(ai, enemy) == 0)
+      put(me, Player.Hand, {black, dodge, wine})
+      put(enemy, Player.Hand, {peach})
+      observed, ai.mem = {}, {}
+      a = K.snapshot(ai)
       local memberIds = room._hegCardIds
       room._hegCardIds = nil
       assert(K.snapshot(ai) == nil, 'no population estimate without membership provenance')
@@ -292,6 +432,67 @@ test('V3 uses only seat-visible resources and respects skill reservations', asyn
       me.card_tracker.discard_pile, ai.mem = {known_cards={outside}}, {}
       assert(K.snapshot(ai).size == c.size + 1, 'known non-member does not deplete the initial deck')
       me.card_tracker.discard_pile, ai.mem = nil, {}
+      do
+        local risk = require('ltk.server.ai.tqsvn.shared.retaliation').redirectRisk
+        local damage = {from=me, to=enemy}
+        local spade = assert(table.find(Fk.cards, function(c) return c.suit == Card.Spade and c.id ~= black end)).id
+        local oldSkills = enemy.player_skills
+        enemy.player_skills = {Fk.skills.hs__tianxiang}
+        put(enemy, Player.Hand, {spade})
+        observed, ai.mem = {spade}, {}
+        assert(risk(ai, damage) == 0)
+        enemy.player_skills[2] = Fk.skills.hs__hongyan
+        local known, loss, hit = risk(ai, damage)
+        assert(known > 0 and loss and hit)
+        local Logic = require 'ltk.server.ai.logic'
+        local base = Logic:new(ai)
+        local redirect = require('ltk.server.ai.tqsvn.shared.retaliation').redirect
+        local alive = room.alive_players
+        room.alive_players = {me, enemy}
+        base.projected[me] = {hp=1, shield=1}
+        base.projected[enemy] = {hp=1, chained=true}
+        local branch = redirect(base, damage)
+        assert(branch.loseHp and branch.board:getProjectedProperty(me, 'hp') == 0)
+        assert(branch.board:getProjectedProperty(me, 'shield') == 1)
+        assert(branch.board:getProjectedProperty(enemy, 'chained'))
+        enemy:setMark("hs__tianxiang_loseHp-turn", 1)
+        local shielded = redirect(base, damage)
+        assert(not shielded.loseHp and shielded.board:getProjectedProperty(me, 'hp') == 1)
+        assert(shielded.board:getProjectedProperty(me, 'shield') == 0)
+        assert(base:getProjectedProperty(me, 'shield') == 1 and base:getProjectedProperty(me, 'hp') == 1)
+        enemy:setMark("hs__tianxiang_loseHp-turn", 0)
+        base:damage{from=me, to=enemy, damage=1}
+        assert(rawget(base, "rootRedirect") and Horizon.finish(ai, base) < 0)
+        local first = base.redirectBoards[1]
+        assert(first and first.board:getProjectedProperty(me, "hp") == 0)
+        assert(not redirect(first.board, damage), "one heart cannot pay twice")
+        base:damage{from=me, to=ally, damage=1}
+        assert(first.board:getProjectedProperty(ally, "hp") == ally.hp, "dying source cannot initiate next attack")
+        assert(math.abs(first.weight + base.mainWeight - 1) < 1e-9)
+        assert(Horizon.finish(ai, base) < 0, "preserve risk from prior hit")
+        local series = Logic:new(ai)
+        series:damage{from=me, to=enemy, damage=1}
+        local fork = assert(series.redirectBoards[1])
+        series:damage{from=me, to=enemy, damage=1}
+        assert(fork.board:getProjectedProperty(enemy, "hp") == 2)
+        assert(series:getProjectedProperty(enemy, "hp") == 1)
+        local mass = series.mainWeight
+        for _, entry in ipairs(series.redirectBoards) do mass = mass + entry.weight end
+        assert(math.abs(mass - 1) < 1e-9)
+        assert(not base.rootRedirect, "previous redirect must not replace a multi-hit board")
+        assert(enemy.hp == 3 and me.hp == 3)
+        room.alive_players = alive
+        observed, ai.mem = {}, {}
+        assert(risk(ai, damage) > 0 and risk(ai, damage) < known)
+        enemy:setMark("hs__tianxiang_damage-turn", 1)
+        enemy:setMark("hs__tianxiang_loseHp-turn", 1)
+        assert(risk(ai, damage) == 0)
+        enemy:setMark("hs__tianxiang_damage-turn", 0)
+        enemy:setMark("hs__tianxiang_loseHp-turn", 0)
+        enemy.player_skills = oldSkills
+        put(enemy, Player.Hand, {})
+        ai.mem = {}
+      end
       local originalTracker, old = me.card_tracker, K.snapshot(ai)
       me.card_tracker = {player=me, getPlayerKnownCards=function() return {known_cards={}} end}
       assert(K.snapshot(ai) ~= old, 'cache must bind to the tracker')
@@ -413,6 +614,10 @@ test('V3 uses only seat-visible resources and respects skill reservations', asyn
       put(ally, Player.Hand, {black})
       me.next, ally.next, enemy.next = ally, enemy, me
       assert(Board.followUp(ai, enemy) > 0, 'reachable ally acts before target')
+      local ready = Board.followUp(ai, enemy)
+      put(ally, Player.Judge, {cardId('indulgence')})
+      assert(Board.followUp(ai, enemy) < ready)
+      put(ally, Player.Judge, {})
       ally.faceup = false
       assert(Board.followUp(ai, enemy) == 0, 'face-down ally skips its next turn')
       ally.faceup = true
@@ -427,6 +632,323 @@ test('V3 uses only seat-visible resources and respects skill reservations', asyn
       me.next, enemy.next, ally.next = enemy, ally, me
       room.alive_players = {me, enemy}
       assert(Board.reveal(ai, {"revealMain:::hs__guanyu", "Cancel"}) == "revealMain:::hs__guanyu")
+      return true
+    `);
+  } finally {
+    runtime.close();
+  }
+});
+
+test('V4 reconstructs tactical context for each legal ordered pair after slot restrictions', async context => {
+  const runtime = new LuaRuntime({files: mountRuntimePackages(), callbacks: {send() {}, setup() {}, ui() {}, log() {}}});
+  await runtime.start();
+  try {
+    const report = runtime.eval<{pairs: number; missing: string[]}>(String.raw`${playFixture}
+      local Board = require 'ltk.server.ai.tqsvn.board_policy'
+      local Pair = require 'ltk.server.ai.general_pair'
+      local enabled = {'wei','shu','wu','qun','jin','wild'}
+      local pool, slots = {}, {}
+      for name,g in pairs(Fk.generals) do
+        if g.package and not table.contains(room.disabled_packs, g.package.name) and
+            not g.hidden and not g.total_hidden then
+          pool[#pool+1] = name
+          slots[name] = {{},{}}
+          for _, id in ipairs(g:getSkillNameList(true)) do
+            local skill = assert(Fk.skills[id])
+            if not skill:hasTag(Skill.DeputyPlace) then table.insert(slots[name][1],skill) end
+            if not skill:hasTag(Skill.MainPlace) then table.insert(slots[name][2],skill) end
+          end
+        end
+      end
+      table.sort(pool)
+      local count, hits, missing = 0, {}, {}
+      local slash = Fk:getCardById(red)
+      put(me, Player.Hand, {black, red})
+      for _, a in ipairs(pool) do
+        for _, b in ipairs(pool) do
+          if a ~= b and Fk:canMatchInHegemony(a,b,enabled) and #Fk:getKingdomInHegemony(a,b,enabled) > 0 then
+            me.general, me.deputyGeneral = a,b
+            me.player_skills = table.simpleClone(slots[a][1])
+            for _, skill in ipairs(slots[b][2]) do
+              table.insertIfNeed(me.player_skills,skill)
+              for _, first in ipairs(slots[a][1]) do
+                local x,y = first.name,skill.name
+                hits[x<y and x..'|'..y or y..'|'..x] = true
+              end
+            end
+            local t = Board.tactics(me)
+            for _, skill in ipairs(me.player_skills) do
+              if me:hasSkill(skill) then assert(t.skills[skill.name], skill.name) end
+            end
+            local value = Board.playValue(t, 20, slash, '', 1)
+            assert(value >= 20 and value <= 55)
+            count = count + 1
+          end
+        end
+      end
+      for key in pairs(Pair.combinations) do
+        if not hits[key] then missing[#missing+1] = key end
+      end
+      table.sort(missing)
+      return {pairs=count,missing=missing}
+    `);
+    context.diagnostic(JSON.stringify(report));
+    assert.equal(report.pairs, 13086);
+    assert.deepEqual(report.missing, [], 'every explicit combo must occur across two legal slots');
+  } finally { runtime.close(); }
+});
+
+test('V4 pinned request inventory routes to positive and negative Lua reply contracts', async () => {
+  const files = mountRuntimePackages();
+  const key = 'packages/freekill-core/lua/server/ai.lua';
+  const source = Buffer.from(files.get(key)!).toString();
+  const start = source.indexOf('local function validateReplyShape(');
+  const end = source.indexOf('\nend\n', start);
+  assert.ok(start > 0 && end > start);
+  // Expose the real private validator in this isolated runtime only.
+  files.set(key, Buffer.from(source.slice(0, end + 5) + 'V4Check = validateReplyShape\n' + source.slice(end + 5)));
+  const rows = fs.readFileSync(new URL('../../../docs/web-client/SMARTAI_MODULAR_M0_REQUESTS.csv', import.meta.url), 'utf8')
+    .trim().split(/\r?\n/).slice(1);
+  assert.equal(rows.length, 540);
+  const routes = rows.flatMap(line => {
+    const [id,,, commands, method] = line.split(',', 5);
+    return commands.split('|').map(command => [id, method, command]);
+  });
+  const runtime = new LuaRuntime({files, callbacks: {send() {}, setup() {}, ui() {}, log() {}}});
+  await runtime.start();
+  try {
+    assert.equal(runtime.eval(String.raw`${playFixture}
+      put(me, Player.Hand, {black})
+      local function sample(id, method, command)
+        if command == 'AskForSkillInvoke' then return {id,''}, '1', '0' end
+        if command == 'AskForChoices' then return {{id},{id},{1,1},false,id}, {id}, {'not-offered'} end
+        if command == 'AskForCardChosen' then return {me,'h',id}, black, red end
+        if command == 'AskForAG' then return {{black}}, black, red end
+        if command == 'AskForArrangeCards' then
+          return {cards={{black}}, capacities={1}, limits={1}}, {{black}}, {{red}}
+        end
+        if command == 'AskForPoxi' then
+          return {type='AskForCardsChosen',data={{'$Hand',{black}}},extra_data={min=1,max=1}}, {black}, {red}
+        end
+        if command == 'AskForMoveCardInBoard' then
+          return {cards={black},cardsPosition={0}}, {cardId=black,pos=0}, {cardId=black,pos=1}
+        end
+        if command == 'AskForCardsAndChoice' then
+          return {cards={black},choices={'OK'},min=1,max=1}, {cards={black},choice='OK'}, {cards={red},choice='OK'}
+        end
+        if command == 'CustomDialog' then
+          if method == 'askToChooseSkills' then
+            return {component={url='packages/utility/qml/ChooseSkillBox.qml',model={
+              url='packages/utility/qml/models/ChooseSkillModel.qml',prop={skills={id},min=1,max=1}}}}, {id}, {'absent'}
+          end
+          return {component={url='packages/utility/qml/ChooseGeneralsAndChoiceBox.qml',model={
+            url='packages/utility/qml/models/ChooseGeneralsAndChoiceModel.qml',
+            prop={cards={'caocao'},min=1,max=1,ok_options={'OK'}}}}},
+            {cards={'caocao'},choice='OK'}, {cards={'guojia'},choice='OK'}
+        end
+        if command == 'AskForUseActiveSkill' then
+          local targets = method == 'askToChoosePlayers'
+          local skill = targets and 'choose_players_skill' or 'choose_cards_skill'
+          return {skill,'',true,{skillName=id}}, {card={skill=skill,subcards=targets and {} or {black}},
+            targets=targets and {enemy.id} or {}}, {card={skill=skill,subcards={black}},targets={enemy.id,enemy.id}}
+        end
+        assert(command == 'AskForUseCard' or command == 'AskForResponseCard', command)
+        return {id,'slash'}, {card=black,targets={}}, {card=black,targets={-999}}
+      end
+      local count = 0
+      for _, row in ipairs({${routes.map(route => '{' + route.map(v => JSON.stringify(v)).join(',') + '}').join(',')}}) do
+        local data, good, bad = sample(table.unpack(row))
+        assert(V4Check(ai,row[3],data,good), row[1] .. ' ' .. row[3])
+        assert(not V4Check(ai,row[3],data,bad), row[1] .. ' bad ' .. row[3])
+        count = count + 1
+      end
+      return count
+    `), routes.length);
+  } finally { runtime.close(); }
+});
+
+test('V4 discard policy preserves the full card set under each registered general skill', async () => {
+  const runtime = new LuaRuntime({
+    files: mountRuntimePackages(),
+    callbacks: { send() {}, setup() {}, ui() {}, log() {} },
+  });
+  await runtime.start();
+  try {
+    const rows = fs.readFileSync(new URL('../../../docs/web-client/SMARTAI_MODULAR_M0_SKILLS.csv', import.meta.url), 'utf8')
+      .trim().split(/\r?\n/).slice(1);
+    const names = rows.map(row => row.split(',')[0]);
+    assert.equal(new Set(names).size, 399);
+    assert.ok(names.every(name => /^[a-zA-Z_0-9#&-]+$/.test(name)));
+    assert.equal(runtime.eval(String.raw`${playFixture}
+      local Board = require 'ltk.server.ai.tqsvn.board_policy'
+      local pile, void = Fk.game_modes.new_heg_mode:buildDrawPile()
+      local seen, hand = {}, {}
+      for _, zone in ipairs({pile, void}) do
+        for _, id in ipairs(zone) do
+          local name = Fk:getCardById(id).name
+          if not seen[name] then
+            hand[#hand+1], seen[name] = id, true
+          end
+        end
+      end
+      assert(#hand == 82)
+      put(me, Player.Hand, hand)
+      me.player_skills = {Fk.skills.hs__jizhi,Fk.skills.hs__kongcheng}
+      local combo = Board.tactics(me)
+      local trick = Fk:getCardById(cardId('duel'))
+      assert(Board.playValue(combo, 15, trick, '', #hand) == 50)
+      me.player_skills = {Fk.skills.hs__jizhi}
+      assert(Board.playValue(Board.tactics(me), 15, trick, '', #hand) == 40)
+      me.player_skills = {}
+      assert(Board.playValue(Board.tactics(me), 15, trick, '', #hand) == 15)
+      local expected = table.simpleClone(hand)
+      table.sort(expected)
+      for _, name in ipairs({${names.map(name => JSON.stringify(name)).join(',')}}) do
+        local skill = assert(Fk.skills[name], name)
+        me.player_skills = {skill}
+        local state = Board.tactics(me)
+        assert(state.skills[name], name)
+        for _, id in ipairs(hand) do
+          local card = Fk:getCardById(id)
+          local v = Board.playValue(state, 20, card, name, 1)
+          assert(v >= 20 and v <= 55, name)
+          assert(Board.playValue(state, -10, card, name, 1) == -10, name)
+        end
+        local choices = table.simpleClone(hand)
+        Board.discard(ai, choices, 2)
+        assert(#choices == #hand and choices[1] ~= choices[2], name)
+        table.sort(choices)
+        for i, id in ipairs(expected) do assert(choices[i] == id, name) end
+        me._fake_skills = {skill}
+        assert(not Board.tactics(me).skills[name], name)
+        local limited = {black}
+        Board.discard(ai, limited, 1)
+        assert(#limited == 1 and limited[1] == black, name)
+        me._fake_skills = {}
+      end
+      return true
+    `), true);
+  } finally {
+    runtime.close();
+  }
+});
+
+test('Trí Ngu checks the post-draw hand and forces only the damage source to discard', async () => {
+  const runtime = new LuaRuntime({
+    files: mountRuntimePackages(),
+    callbacks: { send() {}, setup() {}, ui() {}, log() {} },
+  });
+  await runtime.start();
+  try {
+    const source = fs.readFileSync(path.resolve('../../runtime/packages/freekill-core/ltk/server/room.lua'), 'utf8');
+    const discard = source.match(/^function Room:askToDiscard\([\s\S]*?^end$/m)?.[0];
+    assert.ok(discard);
+    runtime.eval(String.raw`${playFixture}
+      local Room = room
+      ${discard}
+      local manager = require 'ltk.core.room.card_manager'
+      local moves = require 'ltk.server.events.movecard'
+      room.throwCard = moves[2].throwCard
+      room.getCardsByArea, room.setCardArea = manager.getCardsByArea, manager.setCardArea
+      local skill = Fk.skills.ld__zhiyu:getSkeleton().effect_spec_list[1][3]
+      local peach, jink = cardId('peach', Card.Red), cardId('jink', Card.Red)
+      local function check(start, draw, hand, source, expected, prompt, malformed)
+        put(enemy, Player.Hand, start)
+        put(me, Player.Hand, hand)
+        local shown, thrown, asked = false, 0, false
+        function enemy:drawCards(n, reason)
+          assert(n == 1 and reason == 'ld__zhiyu')
+          table.insert(start, draw)
+          put(enemy, Player.Hand, start)
+        end
+        function enemy:showCards(ids)
+          assert(#ids == #start and table.contains(ids, draw))
+          shown = true
+        end
+        function room:askToUseActiveSkill(owner, params)
+          assert(owner == me and params.skill_name == 'discard_skill' and params.cancelable == false)
+          local d = params.extra_data
+          assert(d.include_equip == false and d.num == 1 and d.min_num == 1)
+          asked = true
+          if malformed then return true, {cards = malformed} end
+          local reply = ask('AskForUseActiveSkill', {'discard_skill', params.prompt, false, d})
+          return true, {cards = reply.card.subcards}
+        end
+        function room:tableRandomPick(ids, n)
+          assert(n == 1 and malformed)
+          return {ids[1]}
+        end
+        local initial = #hand
+        room.discard_pile = {}
+        room.moveCards = moves[2].moveCards
+        room.getCardOwner = require('ltk.core.room.abstract_room').getCardOwner
+        for _, id in ipairs(hand) do room.owner_map[id] = me.id end
+        room.applyMoveInfo = manager.applyMoveInfo
+        local before, after, tracked = 0, 0, 0
+        for _, p in ipairs(players) do
+          p.card_tracker = {applyMoveDatas = function(_, batch)
+            assert(batch[1].from == me and #room.discard_pile == 1)
+            tracked = tracked + 1
+          end}
+        end
+        function room.logic:trigger(event)
+          if event == fk.BeforeCardsMove then before = before + 1 end
+          if event == fk.AfterCardsMove then after = after + 1 end
+        end
+        function room:notifyMoveCards(_, batch)
+          local move = batch[1]
+          assert(shown and move.skillName == 'ld__zhiyu' and move.from == me and move.proposer == me)
+          assert(move.moveReason == fk.ReasonDiscard and move.toArea == Card.DiscardPile)
+          assert(#batch == 1 and #move.moveInfo == 1 and move.moveInfo[1].fromArea == Player.Hand)
+          local id = move.moveInfo[1].cardId
+          assert(room:getCardArea(id) == Card.DiscardPile and not room:getCardOwner(id))
+          thrown = thrown + 1
+        end
+        -- Only replace the event scheduler. Translate the request and run
+        -- MoveCards:main with the production numeric owner map.
+        local create = moves[1].create
+        moves[1].create = function(_, batch)
+          return {exec = function()
+            return nil, moves[1].main({room=room, data=batch, id=1})
+          end}
+        end
+        skill.on_use(nil, nil, enemy, enemy, {from = source})
+        moves[1].create = create
+        assert(before == expected and after == expected and tracked == #players * expected)
+        assert(me:getHandcardNum() == initial - expected and #room.discard_pile == expected)
+        assert(enemy:getHandcardNum() == #start)
+        assert(shown and thrown == expected and asked == prompt)
+      end
+      check({red}, peach, {black,jink}, me, 1, true)
+      check({red}, peach, {black,jink}, me, 1, true, {})
+      check({red}, peach, {black,jink}, me, 1, true, {red})
+      check({red}, peach, {black,jink}, me, 1, true, {black,black})
+      check({red}, black, {jink,peach}, me, 0, false)
+      check({}, black, {red}, me, 1, false)
+      check({red}, peach, {}, me, 0, false)
+      check({red}, peach, {black}, nil, 0, false)
+      local cost = require('ltk.server.ai.tqsvn.shared.retaliation').cost
+      local planner = require 'ltk.server.ai.tqsvn.turn_planner'
+      assert(planner.modelsConversion('xuanhuo__hs__longdan') and planner.modelsConversion('xuanhuo__hs__wusheng'))
+      local prev, fake = enemy.hasSkill, enemy.isFakeSkill
+      enemy.hasSkill = function(_, id) return id == 'ld__zhiyu' end
+      enemy.isFakeSkill = function() return false end
+      put(enemy, Player.Hand, {})
+      put(me, Player.Hand, {black, peach})
+      local damage = {from=me, to=enemy, card=Fk:getCardById(black), damage=1}
+      local logic = {ai=ai}
+      local weapon = require 'ltk.server.ai.tqsvn.weapon_tactics'
+      local virtual = Fk:cloneCard('slash')
+      virtual:addSubcard(black)
+      assert(not weapon.payment(ai, {black,black}, 1, enemy, virtual, nil))
+      local risk = cost(logic, damage, 2)
+      logic.setupMaterials = {[peach]=true}
+      assert(risk > cost(logic, damage, 2))
+      enemy.isFakeSkill = function() return true end
+      assert(cost(logic, damage, 2) == 0)
+      enemy.hasSkill, enemy.isFakeSkill = prev, fake
+      me.dead = true
+      check({red}, peach, {black}, me, 0, false)
       return true
     `);
   } finally {
@@ -1906,12 +2428,17 @@ ${playFixture}
             and resolved(attack, 'slash', playMaterial) and attack.targets[1] == enemy.id
 
           candidate = 'jink'
-          local proposedMaterial = red
+          local proposedMaterial, duplicate = red, nil
           function ai:findStrategyOfSkill(strategyType, name)
             if strategyType == Fk.Ltk.AI.ActiveStrategy and name == skill.name then
               return {makeReply = function()
-                return {card = {skill = skill.name, subcards = {proposedMaterial}},
-                  card_objs = {cbor.encode(Fk:cloneCard('jink'))}, targets = {}}, 10000
+                local material, option = {proposedMaterial}, {cbor.encode(Fk:cloneCard('jink'))}
+                if duplicate == 'cost' then material[2] = proposedMaterial end
+                if duplicate == 'object' then option[2] = option[1] end
+                if duplicate == 'sparse' then material[3] = proposedMaterial end
+                if duplicate == 'metadata' then option.extra = option[1] end
+                return {card = {skill = skill.name, subcards = material},
+                  card_objs = option, targets = {}}, 10000
               end}
             end
             return makeStrategy(self, strategyType, name)
@@ -1920,6 +2447,13 @@ ${playFixture}
           local canonical = ask('AskForResponseCard', {'', 'jink', '', true, {}})
           checks.secondStageUsesLiveDashboard = checks.secondStageUsesLiveDashboard
             and resolved(canonical, 'jink', red) and cbor.decode(canonical.card_objs[1]).virt_id >= 10000
+          for _, kind in ipairs({'cost', 'object', 'sparse', 'metadata'}) do
+            duplicate = kind
+            local clean = ask('AskForResponseCard', {'', 'jink', '', true, {}})
+            assert(resolved(clean, 'jink', red) and #clean.card.subcards == 1 and #clean.card_objs == 1,
+              'duplicate selection must fall back to a single legal reply: ' .. kind)
+          end
+          duplicate = nil
           stale, proposedMaterial = true, black
           put(me, Player.Hand, {black, red})
           local fallback = ask('AskForResponseCard', {'', 'jink', '', true, {}})
@@ -2458,8 +2992,9 @@ ${playFixture}
           assert(suchao.score(ai, {enemy}) > 0, 'Suchao should retain potential lethal value')
           do
             local solo = suchao.score(ai, {enemy})
-            local support = {kingdom='unknown', isRemoved=function() return false end,
-              getHandcardNum=function() return 3 end}
+            local support = Player:new()
+            support.room, support.kingdom, support.id = room, 'unknown', 4
+            support.getHandcardNum = function() return 3 end
             local oldAlive = room.alive_players
             room.alive_players = {me, enemy, ally, support}
             assert(suchao.score(ai, {enemy}) == solo, 'hidden faction must not imply support')
@@ -3016,6 +3551,22 @@ ${playFixture}
         replacement = retrial('ex__guicai', '.')
         assert(type(replacement) == 'table' and replacement.card.subcards[1] == heartPeach,
           'Spend rescue to prevent dangerous lightning on an ally')
+        me.hp = 3
+        for _, spec in ipairs({
+          {ally, 'hs__luoshen', '.|.|spade,club', heart, lightningHit.id},
+          {ally, 'ld__tuntian', '.|.|^heart', heart, lightningHit.id},
+          {ally, '#eight_diagram_skill', '.|.|red', lightningHit.id, heart},
+          {enemy, 'leiji', '.|.|spade', heart, lightningHit.id},
+        }) do
+          judge = JudgeData:new{who=spec[1], reason=spec[2], pattern=spec[3],
+            card=Fk:getCardById(spec[4]), results={}}
+          event.data = judge
+          put(me, Player.Hand, {spec[5]})
+          local r
+          if spec[2] == 'leiji' then r = retrial('guidao', '.|.|black')
+          else r = retrial('ex__guicai', '.') end
+          assert(type(r) == 'table' and r.card.subcards[1] == spec[5], spec[2])
+        end
         judge, event.data, me.hp = originalJudge, originalJudge, 3
         put(me, Player.Hand, {heart, red})
         judge.who = enemy
@@ -3031,6 +3582,17 @@ ${playFixture}
         assert(not invokes('tiandu'))
         judge.who = me
         assert(invokes('tiandu'))
+        do
+          local saved, before = me.player_skills, event.data
+          me.player_skills = {Fk.skills.tiandu,Fk.skills.ld__tuntian,Fk.skills.hs__luoshen}
+          room.card_place[black] = Card.Processing
+          for _, reason in ipairs({'hs__luoshen','ld__tuntian'}) do
+            event.data = JudgeData:new{who=me, reason=reason, card=Fk:getCardById(black), results={}}
+            assert(not invokes('tiandu'),reason)
+          end
+          event.data, me.player_skills = before, saved
+          room.card_place[black] = Player.Hand
+        end
         local tiandu = Fk.skills.tiandu:getSkeleton().effect_spec_list[1][3]
         local obtained
         room.obtainCard = function(_, who, card)

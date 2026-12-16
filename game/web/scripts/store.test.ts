@@ -1117,3 +1117,15 @@ test('Quốc Chiến displays fallen allies as winners without grouping hidden, 
   assert.equal(finish('qun', { surrender: true }).outcome, 'loss');
   assert.equal(finish('qun', { mode: 'other' }).outcome, 'loss');
 });
+
+test('Trí Ngu keeps the revealed seat count and applies the source hand update once', () => {
+  let state: GameSnapshot = { ...initialSnapshot, ownId: 17 };
+  state = reduceUiEvent(state, 'AddPlayer', [17, 'Tuân Du', '', false, 0]);
+  state = reduceUiEvent(state, 'AddPlayer', [-1, 'Nguồn', '', false, 0]);
+  state = reduceUiEvent(state, 'StartGame', null);
+  for (const id of [17, -1]) state = reduceUiEvent(state, 'PropertyUpdate', [id, 'handcardNum', 2]);
+  state = reduceUiEvent(state, 'MoveCards', {});
+  for (let i = 0; i < 2; i++) state = reduceUiEvent(state, 'PropertyUpdate', [-1, 'handcardNum', 1]);
+  assert.equal(state.board.player[-1]?.handcardNum, 1);
+  assert.equal(state.board.player[17]?.handcardNum, 2);
+});

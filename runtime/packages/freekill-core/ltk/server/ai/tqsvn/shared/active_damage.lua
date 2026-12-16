@@ -2,10 +2,30 @@
 
 local function materialCost(ai, id)
   local card = Fk:getCardById(id)
-  if ai.room:getCardArea(id) == Card.PlayerEquip then
-    return require("ltk.server.ai.equipment").replacementCost(ai, card)
+  local function active(name)
+    return Fk.skills[name] and not ai.player:isFakeSkill(name) and ai.player:hasSkill(name)
   end
-  return 18 * ai:getCardValue(id)
+  if ai.room:getCardArea(id) == Card.PlayerEquip then
+    local cost = require("ltk.server.ai.equipment").replacementCost(ai, card)
+    if ai.room:getCardOwner(id) == ai.player and active("hs__xiaoji") then
+      cost = cost - (ai.room.current == ai.player and 25 or 65)
+    end
+    return cost
+  end
+  local cost = 18 * ai:getCardValue(id)
+  local me = ai.player
+  if ai.room:getCardArea(id) == Card.PlayerHand and ai.room:getCardOwner(id) == me then
+    if me.hp <= 2 and (card.trueName == "peach" or card.trueName == "analeptic") then
+      cost = cost + 85
+    elseif card.suit == Card.Heart and active("hs__tianxiang") then
+      cost = cost + 30
+    elseif card.suit == Card.Spade and active("leiji") and active("guidao") then
+      cost = cost + 30
+    elseif card.color == Card.Red and active("jijiu") then
+      cost = cost + 18
+    end
+  end
+  return cost
 end
 
 local function damageValue(ai, target, amount)

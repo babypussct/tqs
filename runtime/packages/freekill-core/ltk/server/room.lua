@@ -857,6 +857,15 @@ function Room:askToDiscard(player, params)
     no_indicate = params.no_indicate,
   })
 
+  -- A malformed mandatory hand discard must not silently pay zero cards
+  -- or discard another player's card. Use the existing timeout fallback.
+  if not params.cancelable and not params.include_equip and minNum == 1 and maxNum == 1
+      and not params.skip and ret then
+    local cards = ret.cards
+    if type(cards) ~= "table" or #cards ~= 1 or not table.contains(canDiscards, cards[1]) then
+      ret = nil
+    end
+  end
   if ret then
     toDiscard = ret.cards
   else

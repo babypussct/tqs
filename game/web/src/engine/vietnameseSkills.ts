@@ -523,7 +523,7 @@ export const VI_SKILL_TRANSLATIONS: Record<string, string> = {
   "ld__zhiman": "kiểm soát những kẻ man rợ",
   ":ld__zhiman": "Khi bạn gây sát thương cho một nhân vật khác, bạn ngăn chặn thiệt hại đó bằng cách nhận được một thẻ từ vùng trang bị hoặc vùng phán đoán của họ. Nếu nó có sức mạnh tương đương với bạn, bạn có thể để nó lựa chọn có thay đổi trung úy hay không.",
   "ld__zhiyu": "Sự khôn ngoan và sự ngu ngốc",
-  ":ld__zhiyu": "Khi nhận sát thương, bạn có thể rút một lá bài và sau đó tiết lộ tất cả các lá bài trên tay. Nếu tất cả chúng đều có cùng màu, nguồn gây sát thương sẽ loại bỏ lá bài trên tay bạn.",
+  ":ld__zhiyu": "Sau khi chịu sát thương, bạn có thể rút 1 lá rồi công khai toàn bộ bài trên tay. Nếu các lá đó cùng màu (đều đỏ hoặc đều đen), người gây sát thương phải bỏ 1 lá trên tay của chính họ.",
   "ld__zhuwei": "xây dựng một cuộc bao vây",
   ":ld__zhuwei": "Giai đoạn chơi bài được giới hạn một lần. Bạn có thể loại bỏ hai thẻ và chọn một nhân vật. Nếu nhân vật chết, mối quan hệ vây hãm mới sẽ được hình thành trên sân. Bạn sẽ gây ra 2 điểm sát thương cho nó, nếu không bạn sẽ rút bài.",
   "ld__zisui": "tùy tiện",

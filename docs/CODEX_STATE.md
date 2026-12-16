@@ -1,5 +1,43 @@
 # CODEX_STATE — bàn giao công việc TQS
 
+## V4-19/20 · Phạm vi logic local, giữ M3a.4 đang thực hiện
+
+- [x] V4-19 phân vai đủ 399 kỹ năng. general_pair, board_policy, hegemony_trigger, play_card, active_profiles, shared/active_damage và skills/tiandu phối hợp chọn tướng, lật, trả phí, kích hoạt và ra bài. Bổ sung sáu nguồn Quân Lệnh qua askToCommand. [Bảng kỹ năng](web-client/SMARTAI_V4_SKILL_ROLES.csv).
+- [x] V4-20 kiểm tra 233 tướng, 13.086 cặp có thứ tự, 44 tương tác có điểm riêng và ma trận 399 × 82. 540 điểm gọi được kiểm tra theo 545 đường cấu trúc phản hồi. Dùng chung tình huống theo nhóm, chưa có kịch bản ngữ nghĩa riêng cho từng điểm gọi. [Chi tiết](web-client/SMARTAI_V4_GAME_LOGIC.md).
+- Pin freekill-core 3c40e0f8dc54608a3b862c0cfcad80e5e61f5e02. [Ledger](web-client/SMARTAI_V4_LOGIC_LEDGER.csv) 22 tệp SHA-256 365efebc31856870626d4b83d717cef67647f78955937a387c91bb9fed789b82. PASS check-smart-ai-v3.py, test:smart-ai 28/28 local và 28/28 ghép ZIP V3, đảo patch 22/22, typecheck:tools, test:prompt4 5/5, test:hidden-rule-contract 8/8, check:upstream-baseline, git diff --check.
+- Chưa thử trận, chưa commit hoặc phát hành. Nếu chuẩn bị phát hành, ghép delta trên đúng nền có Card Wire và kiểm tra lại manifest. Không chép đè room.lua của server.
+
+## SmartAI V4 · Quân Lệnh và phối hợp kỹ năng
+
+- [x] V4-03/06 tiếp tục từng nhánh chuyển đòn, phục hồi lựa chọn khi replay lỗi. V4-09/11/19/20 bổ sung hegemony_trigger và board_policy cho sáu lệnh, năm nguồn phát, bước giữ bài. Thêm logic phối hợp ở general_pair, responses, retrial, resource_cost, play_card. [Phạm vi](web-client/SMARTAI_V4_GAME_LOGIC.md).
+- V4-24 giữ freekill-core 3c40e0f8dc54608a3b862c0cfcad80e5e61f5e02. [Ledger](web-client/SMARTAI_V4_LOGIC_LEDGER.csv) 19 tệp, SHA-256 a1fa2ecbaf8565a46e770e69ca7dc2e57efbc05734a6121ee9131cfbed45d374. Local PASS test:smart-ai 26/26, test:prompt4 5/5, test:hidden-rule-contract 8/8, typecheck:tools, check:upstream-baseline, check-smart-ai-v3.py. Khi chạy trong thư mục ghép tạm cần TQS_UPSTREAM_ROOT tuyệt đối, thiếu biến này thì kiểm kê cặp tướng không tìm được pin. Chạy lại với pin đúng PASS 26/26 trên ZIP V3 ghép delta, đảo patch 19/19.
+- [ ] V4-19/20 còn ca riêng từng prompt và tương tác chủ–phó. Tiếp theo bổ sung trường hợp cứu người khi từ chối nos_heg__duwu. M3a.4 đang thực hiện. Chưa chạy trận native, chưa phát hành.
+
+## V4-03/06 · Bàn dự báo Thiên Hương và lựa chọn hai bước
+
+- [x] Local, giữ pin. logic, horizon, shared/retaliation tính riêng HP, giáp, bù bài và kết thúc khi đòn gốc bị chuyển. play_card từ chối trùng nguyên liệu và đối tượng phụ. Ledger V4 SHA-256 f10bb61d0f53d2655bcf9beab1163ec66be1df7bc45ba6fcc1b04737f11964f2.
+- PASS test:smart-ai 26/26 local và bản ghép ZIP V3, gỡ 16/16, kiểm thêm ca replay trùng qua tsx, typecheck:tools và check-smart-ai-v3.py. Chưa phát hành.
+- [ ] V4-19/20 còn các ca ngữ nghĩa theo owner. Tiếp theo xét tương tác nhiều đòn đổi đích. Chưa tính mọi tổ hợp nhánh nối tiếp. M3a.4 đang thực hiện.
+
+## SmartAI V4 · Thiên Hương và Trí Ngu, local
+
+- [x] V4-03/19/20/24 bổ sung dự đoán khi tấn công Tiểu Kiều có Thiên Hương, Hồng Nhan, nhánh dùng hết. Trí Ngu đi qua moveCards và MoveCards:main thật với scheduler và callback kiểm thử. [Chi tiết](web-client/SMARTAI_V4_GAME_LOGIC.md).
+- PASS test:smart-ai 26/26 local và 26/26 ghép ZIP V3, gỡ 16/16, typecheck:tools, check-smart-ai-v3.py. Pin giữ nguyên, thay logic, knowledge và shared/retaliation trong ledger V4 SHA-256 bea335954b088d4ba505b3bebe0bcfac7658f3876dc8debfeb2adc4aa835b52c. Chưa phát hành.
+- [ ] Tiếp theo mở rộng dự báo HP theo nhánh phòng thủ, ca ngữ nghĩa từng owner và tương tác chủ phó. M3a.4 đang thực hiện.
+
+## SmartAI V4 và Trí Ngu · local trên afac49ec
+
+- [x] [Bảng logic 24 mục](web-client/SMARTAI_V4_GAME_LOGIC.md) và [ledger](web-client/SMARTAI_V4_LOGIC_LEDGER.csv). P0 thêm mô phỏng chi phí phản kích, cứu, vật liệu, thiết lập đòn. P1 bổ sung phối hợp, quan hệ phe, giữ bài và Hợp Tung. P2 kiểm tra ma trận bỏ bài và đồng bộ manifest.
+- [x] Trí Ngu kiểm tra đến applyMoveInfo và kiểm tra riêng cập nhật handcardNum. Room:askToDiscard dùng chọn thay khi trả sai yêu cầu bắt buộc một lá tay. Giữ luật cùng màu. Chưa xác định nguyên nhân ván đã báo. Không phát hành.
+- [ ] Còn mở mô phỏng chuyển sát thương và interaction phức tạp, V4-19/20 kiểm thử ngữ nghĩa từng prompt và tổ hợp hiệu ứng ngoài ma trận bỏ bài. Tiếp theo mở rộng ca đúng/sai theo owner từ SMARTAI_MODULAR_M0_REQUESTS.csv. M3a.4 đang thực hiện.
+- Pin core 3c40e0f8dc54608a3b862c0cfcad80e5e61f5e02 và hegemony e8d93acd34a357f96b0105aef7d661708c211626. SHA-256 ledger 47b975b09b96b995ce0af517337ce496e5dc83dc7af2f502635a912a0c58b634. Không thêm đăng ký. Ghép riêng askToDiscard vào room.lua Card Wire.
+- PASS python3 game/web/scripts/check-smart-ai-v3.py (399/82/540, 19 nguồn cộng dồn), test:smart-ai 26/26 local và bản ghép trên ZIP V3 lưu cục bộ, luac 5.4 và gỡ delta 16/16. test:store 55/55, test:hegemony-translation 4/4, test:prompt4 5/5, test:hidden-rule-contract 8/8, test:lua-lifecycle 5/5, check:upstream-baseline và typecheck:tools. Đã sửa lỗi kiểm tra ghế giả Suchao, đọc nhầm RoomPlayer thay vì board.player trong test và thứ tự xét đồng đội Trí Ngu khi fixture chặn đọc tay địch. Không chạy native hoặc thiết bị.
+
+## Trí Ngu Tuân Du · local
+
+- [x] Làm rõ ba bản dịch ld__zhiyu. test:smart-ai 25/25 và test:hegemony-translation 4/4. Skill và Room:askToDiscard khớp ZIP lưu của bundle 37dc3beca32868b1. Fixture kiểm tra đến lệnh throwCard, chưa xác minh di chuyển và hiển thị trong ván thật. Chưa phát hành bản dịch.
+- [ ] Khi có ván cùng màu bị nghi thiếu bỏ bài, kiểm tra MoveCards và hiển thị sau ShowCard. Giữ P1-10 và M3a.4 mở.
+
 ## 16/12/2026 — SmartAI V3 trên production
 
 - [x] Đã push d3657722 lên main, phát hành tqsvn-native-release-83d3e643-smartai-v3 và kiểm tra [manifest công khai](https://tqsvn.pages.dev/gateway/manifest.json). Bundle 37dc3beca32868b1 khớp 5444/5444 tệp với bản trước cộng [17 thay đổi](web-client/SMARTAI_V3_LOGIC_LEDGER.csv), gồm room.lua ghép riêng để giữ Card Wire. Binary không đổi.
@@ -5326,20 +5364,53 @@ CP33 Pages candidate đã LIVE bounded: `https://tqsvn.pages.dev` phát hành so
 ## Ảnh chụp Git (tự động)
 
 <!-- CODEX_SNAPSHOT_START -->
-- Ghi lúc: 2026-12-16T00:46:29.482Z (UTC).
-- Nhánh: `main` · HEAD: `d365772277bd`.
-- File thay đổi hiển thị: 1 (đã ẩn tên file có thể nhạy cảm và không tính chính tài liệu này).
+- Ghi lúc: 2026-12-16T16:06:32.177Z (UTC).
+- Nhánh: `main` · HEAD: `afac49ecde76`.
+- File thay đổi hiển thị: 34 (đã ẩn tên file có thể nhạy cảm và không tính chính tài liệu này).
 
 ```text
  M docs/CODEX_PLAN.md
+ M game/web/scripts/check-smart-ai-v3.py
+ M game/web/scripts/smart-ai-general-pair.test.ts
+ M game/web/scripts/smart-ai-response.test.ts
+ M game/web/scripts/store.test.ts
+ M game/web/src/engine/officialTranslations.json
+ M game/web/src/engine/vietnameseSkillReviewed.ts
+ M game/web/src/engine/vietnameseSkills.ts
+ M runtime/flist.txt
+ M runtime/packages/freekill-core/ltk/server/ai/faction_inference.lua
+ M runtime/packages/freekill-core/ltk/server/ai/general_pair.lua
+ M runtime/packages/freekill-core/ltk/server/ai/hegemony_trigger.lua
+ M runtime/packages/freekill-core/ltk/server/ai/hegemony_view_as.lua
+ M runtime/packages/freekill-core/ltk/server/ai/logic.lua
+ M runtime/packages/freekill-core/ltk/server/ai/tqsvn/active_profiles.lua
+ M runtime/packages/freekill-core/ltk/server/ai/tqsvn/attack_setup.lua
+ M runtime/packages/freekill-core/ltk/server/ai/tqsvn/board_policy.lua
+ M runtime/packages/freekill-core/ltk/server/ai/tqsvn/horizon.lua
+ M runtime/packages/freekill-core/ltk/server/ai/tqsvn/knowledge.lua
+ M runtime/packages/freekill-core/ltk/server/ai/tqsvn/play_card.lua
+ M runtime/packages/freekill-core/ltk/server/ai/tqsvn/responses.lua
+ M runtime/packages/freekill-core/ltk/server/ai/tqsvn/shared/active_damage.lua
+ M runtime/packages/freekill-core/ltk/server/ai/tqsvn/shared/resource_cost.lua
+ M runtime/packages/freekill-core/ltk/server/ai/tqsvn/shared/retaliation.lua
+ M runtime/packages/freekill-core/ltk/server/ai/tqsvn/shared/retrial.lua
+ M runtime/packages/freekill-core/ltk/server/ai/tqsvn/skills/alliance.lua
+ M runtime/packages/freekill-core/ltk/server/ai/tqsvn/skills/tiandu.lua
+ M runtime/packages/freekill-core/ltk/server/ai/tqsvn/turn_planner.lua
+ M runtime/packages/freekill-core/ltk/server/ai/tqsvn/weapon_tactics.lua
+ M runtime/packages/freekill-core/ltk/server/room.lua
+ M runtime/packages/freekill-core/standard/aux_skills_dir/discard_skill.lua
+?? docs/web-client/SMARTAI_V4_GAME_LOGIC.md
+?? docs/web-client/SMARTAI_V4_LOGIC_LEDGER.csv
+?? docs/web-client/SMARTAI_V4_SKILL_ROLES.csv
 ```
 
 Ba commit gần nhất:
 
 ```text
+afac49ec Record verified SmartAI V3 native release and public Lua bundle
 d3657722 Integrate SmartAI V3 turn planning, knowledge and faction tactics for Hegemony
 a962d5ad Record verified full production release for card display, alliance and SmartAI
-efc41b22 Sync Hegemony card display with upstream and bundle pending SmartAI/Pregame work
 ```
 
 > Ảnh chụp này chỉ phản ánh metadata Git lúc chạy lệnh. Để biết trạng thái **ngay bây giờ**, chạy `git status --short`; không suy diễn PASS từ danh sách file.

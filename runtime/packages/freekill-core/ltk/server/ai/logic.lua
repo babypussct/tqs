@@ -23,6 +23,10 @@ function AIGameLogic:initialize(ai, base_benefit)
   self.card_place = ai.room.card_place
   self.cardEffect = false
   self.projected = {}
+  self.rootRedirect = false
+  self.redirectBoards = {}
+  self.redirectPaid = {}
+  self.mainWeight = 1
   self.removedEquipment = {}
   self.takenEquipmentOffers = {}
   self.projectedWineId = false
@@ -315,6 +319,9 @@ function Damage:exec()
   local damageData = self.data
   local hegemony = self.ai:isHegemonyAI()
   if hegemony then
+    if not damageData.chain then
+      logic.rootRedirect = false
+    end
     damageData.last_damage = damageData.damage
     local effect = logic.cardEffect
     if not damageData.chain and effect and damageData.card and damageData.card == effect.card then
@@ -355,11 +362,23 @@ function Damage:exec()
     end
   end
 
+  local initialBenefit = logic.benefit
+  local redirect = hegemony and require("ltk.server.ai.tqsvn.shared.retaliation").redirect(logic, damageData)
+  local beforeHp = hegemony and logic:getProjectedProperty(damageData.to, "hp")
   local applied = true
   if hegemony or not damageData.isVirtualDMG then
     applied = logic:changeHp(damageData.to, -damageData.damage, "damage", damageData.skillName, damageData)
   end
   if applied or not hegemony then
+    if hegemony and not damageData.isVirtualDMG then
+      local hp = logic:getProjectedProperty(damageData.to, "hp")
+      if hp < beforeHp then
+        logic.benefit = logic.benefit - require("ltk.server.ai.tqsvn.shared.retaliation").cost(logic, damageData, hp)
+        if beforeHp > 0 and hp <= 0 and damageData.from == logic.ai.player then
+          logic.benefit = logic.benefit + require("ltk.server.ai.tqsvn.horizon").killValue(logic.ai, damageData.to, hp)
+        end
+      end
+    end
     logic:trigger(fk.Damage, damageData.from, damageData)
     logic:trigger(fk.Damaged, damageData.to, damageData)
   end
@@ -382,14 +401,57 @@ function Damage:exec()
       end
     end
   end
+  if redirect and applied and logic.benefit - initialBenefit > redirect.board.benefit then
+    logic.benefit = logic.benefit + redirect.chance * (redirect.board.benefit - (logic.benefit - initialBenefit))
+    -- Only a root redirect cancels the entire propagated chain. Never
+    -- substitute a partial secondary board for the final turn projection.
+    if not damageData.chain then logic.rootRedirect = redirect end
+  end
   if not applied then return true end
 end
 
 ---@param damageData DamageDataSpec
 ---@return boolean
 function AIGameLogic:damage(damageData)
-  local data = DamageData:new(self.ai:isHegemonyAI() and table.simpleClone(damageData) or damageData)
-  return not Damage:new(self, data):getBenefit()
+  if not self.ai:isHegemonyAI() then
+    return not Damage:new(self, DamageData:new(damageData)):getBenefit()
+  end
+  local function run(board)
+    local spec = table.simpleClone(damageData)
+    if spec.chain_table then spec.chain_table = table.simpleClone(spec.chain_table) end
+    return not Damage:new(board, DamageData:new(spec)):getBenefit()
+  end
+  if damageData.chain then return run(self) end
+
+  -- Propagate each previous alternative once. Fresh alternatives already
+  -- include this hit and must not be processed again in the same iteration.
+  local prior = #self.redirectBoards
+  local start, mass = self.benefit, self.mainWeight
+  local applied = run(self)
+  local total = mass * (self.benefit - start)
+  local function split(board, weight)
+    local fork = board.rootRedirect
+    if not fork or #self.redirectBoards >= 7 then return weight end
+    local moved = weight * fork.chance
+    self.redirectBoards[#self.redirectBoards+1] = {board=fork.board, weight=moved}
+    return weight - moved
+  end
+  self.mainWeight = split(self, mass)
+  for i = 1, prior do
+    local entry = self.redirectBoards[i]
+    local board = entry.board
+    local from = damageData.from
+    if board:getProjectedProperty(damageData.to, "hp") > 0 and
+        (not from or board:getProjectedProperty(from, "hp") > 0) then
+      local before = board.benefit
+      board.cardEffect = self.cardEffect
+      run(board)
+      total = total + entry.weight * (board.benefit - before)
+      entry.weight = split(board, entry.weight)
+    end
+  end
+  self.benefit = start + total
+  return applied
 end
 
 ---@param damageData DamageDataSpec

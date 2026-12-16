@@ -49,6 +49,7 @@ function Planner.offer(plan, ai, reply, value, skill, card)
   if not card or reply.card_objs or reply.special_skill or card.id == 0 or card.id ~= reply.card or not card.skill or card.skill.name ~= skill
       or (value < 0 and card.sub_type ~= Card.SubtypeWeapon) or value ~= value or value == math.huge then return end
   local action = {reply = reply, value = value, skill = skill, card = card}
+  if reply.interaction_data ~= nil then return end
   local name = card.name
   if value <= 0 and card.sub_type == Card.SubtypeWeapon then
     if value >= -60 then plan.swaps[#plan.swaps+1] = action end
@@ -91,7 +92,8 @@ end
 
 -- Only these pinned one-stage Slash conversions are currently modeled.
 -- Other skills, virtual wine and secondary choices retain their owner.
-local plainSlash = { ["spear_skill&"] = true, hs__wusheng = true, hs__longdan = true }
+local plainSlash = { ["spear_skill&"] = true, hs__wusheng = true, hs__longdan = true,
+  xuanhuo__hs__wusheng = true, xuanhuo__hs__longdan = true }
 function Planner.modelsConversion(skill) return plainSlash[skill] == true or skill == "qixi" end
 
 function Planner.offerConversion(plan, ai, reply, value, skill, card)
@@ -136,9 +138,11 @@ local function project(ai, attack, mask, armor, plan, removal)
   local logic = Logic:new(ai)
   if mask & REMOVE ~= 0 then
     logic.removedEquipment[armor] = true
-    logic.setupMaterials = removal.materials
+    logic.setupMaterials = table.simpleClone(removal.materials or {[removal.card.id] = true})
   end
   if mask & LINK ~= 0 then
+    logic.setupMaterials = logic.setupMaterials or {}
+    logic.setupMaterials[plan.chain.card.id] = true
     for _, target in ipairs(plan.chain.targets) do
       logic:setPlayerProperty(target, "chained", not target.chained)
     end
@@ -272,7 +276,10 @@ local function chooseProjectedSetup(ai, plan, attack, armor, removal, best, scor
       | (elemental and independent(plan.chain) and LINK or 0)
       | (ai.player.hp > 1 and independent(plan.wine) and DRINK or 0)
   if available ~= 0 then
-    local baseline = project(ai, attack, 0, armor, plan)
+    -- The two removal routes share the same unmodified attack in this
+    -- request. Do not cache across dashboards or across different attacks.
+    if attack.baseline == nil then attack.baseline = project(ai, attack, 0, armor, plan) end
+    local baseline = attack.baseline
     for mask = 1, available do
       local reserved = mask & REMOVE ~= 0 and removal and removal.materials
       if mask & available == mask and not (reserved and (
@@ -299,7 +306,11 @@ local function convertedRemoval(plan, ai, attack, best, score)
   local removal = plan.convertedRemoval[attack.target]
   if not removal or not disjoint(Planner.materials(ai, attack.reply, attack.card),
       Planner.materials(ai, removal.reply, removal.card)) then return best, score end
-  local armor, choice = armorChoice(ai, removal)
+  if not removal.checkedArmor then
+    removal.armor, removal.choice = armorChoice(ai, removal)
+    removal.checkedArmor = true
+  end
+  local armor, choice = removal.armor, removal.choice
   if not choice then return best, score end
   local view = Planner.new()
   view.removal[attack.target] = removal

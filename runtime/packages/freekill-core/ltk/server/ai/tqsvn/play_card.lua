@@ -3,6 +3,7 @@
 return function(SmartAI, AI, HegemonyViewAs, HegemonyMarks, markFallback, recordPrompt4StrategyIssues, safePlayerById, safeCardById)
   -- Load while the core package search path is active.
   require "ltk.server.ai.tqsvn.skills.alliance"
+  local Board = require "ltk.server.ai.tqsvn.board_policy"
   local TurnPlanner = require "ltk.server.ai.tqsvn.turn_planner"
   local ActiveRequest = require "ltk.core.request_type.active_skill"
 
@@ -192,7 +193,17 @@ return function(SmartAI, AI, HegemonyViewAs, HegemonyMarks, markFallback, record
     if not ai:isHegemonyAI() or not skill or not skill:isInstanceOf(ViewAsSkill)
         or skill.click_count then return reply end
     if reply.card.skill ~= name then return end
-    if reply.targets ~= nil and type(reply.targets) ~= "table" then return end
+    local function list(value)
+      if type(value) ~= "table" then return false end
+      local n = 0
+      for key in pairs(value) do
+        if type(key) ~= "number" or key < 1 or key % 1 ~= 0 then return false end
+        n = n + 1
+      end
+      return n == #value
+    end
+    if not list(reply.card.subcards) or reply.targets ~= nil and not list(reply.targets)
+        or reply.card_objs ~= nil and not list(reply.card_objs) then return end
     if not skill.sub_data and reply.card_objs ~= nil then return end
     local interaction = skill.interaction
     local previous, previousSpec
@@ -212,14 +223,17 @@ return function(SmartAI, AI, HegemonyViewAs, HegemonyMarks, markFallback, record
         if not table.contains(spec.choices or Util.DummyTable, reply.interaction_data) then return end
         ai.handler:update("Interaction", "1", "click", reply.interaction_data)
       end
+      local spent = {}
       for _, id in ipairs(reply.card.subcards) do
-        if not table.contains(ai:getEnabledCards(), id) then return end
+        if spent[id] or not table.contains(ai:getEnabledCards(), id) then return end
+        spent[id] = true
         ai:selectCard(id, true)
       end
       if skill.sub_data then
         if type(reply.card_objs) ~= "table" or not ai:okButtonEnabled() then return end
         ai.handler:doOKButton()
         if not ai.handler.sub_selection_flag then return end
+        local selectedObjects = {}
         for _, encoded in ipairs(reply.card_objs) do
           local ok, desired = pcall(function()
             return type(encoded) == "string" and cbor.decode(encoded) or encoded
@@ -229,9 +243,11 @@ return function(SmartAI, AI, HegemonyViewAs, HegemonyMarks, markFallback, record
           -- The menu is regenerated on confirmation. Compare the card payload
           -- with its new instance ID, and select only from this handler's menu.
           local id = table.find(ai:getEnabledCards(), function(cid)
+            if selectedObjects[cid] then return false end
             local offered = table.find(ai.handler.sub_cards, function(card)
               return Fk:currentRoom():getVirtCardId(card) == cid
             end)
+            if not offered then return false end
             local oldId = desired.virt_id
             desired.virt_id = offered.virt_id
             local matches = cbor.encode(desired) == cbor.encode(offered)
@@ -239,6 +255,7 @@ return function(SmartAI, AI, HegemonyViewAs, HegemonyMarks, markFallback, record
             return matches
           end)
           if not id then return end
+          selectedObjects[id] = true
           ai:selectCard(id, true)
         end
       end
@@ -252,10 +269,11 @@ return function(SmartAI, AI, HegemonyViewAs, HegemonyMarks, markFallback, record
         not skill.sub_data and ai.handler:getUsingCard() or nil
       return finishViewAs(ai, targets), card
     end
-    local canonical, card = replay()
+    local ok, canonical, card = pcall(replay)
     if ai.handler.sub_selection_flag then leaveSecondarySelection(ai) end
     ai:unSelectAll()
     if interaction then interaction.data, interaction.spec = previous, previousSpec end
+    if not ok then error(canonical, 0) end
     return canonical, card
   end
 
@@ -304,6 +322,7 @@ return function(SmartAI, AI, HegemonyViewAs, HegemonyMarks, markFallback, record
     local best_ret, best_val, best_skill, count = "", -1, nil, 0
     local plan = self.command == "PlayCard" and self:isHegemonyAI() and
       self.player.phase == Player.Play and TurnPlanner.new() or nil
+    local tactics = plan and Board.tactics(self.player)
     local invalidStrategySkills = {}
     if self._debug then
       verbose(1, "目前的决策：直接取消(收益%g)", best_val)
@@ -347,15 +366,26 @@ return function(SmartAI, AI, HegemonyViewAs, HegemonyMarks, markFallback, record
       end
 
       if plan and type(ret) == "table" and type(ret.card) == "table" then
+        local spent = 0
+        for _, id in ipairs(ret.card.subcards or {}) do
+          if table.contains(self.player:getCardIds("h"), id) then spent = spent + 1 end
+        end
+        real_val = Board.playValue(tactics, real_val, converted, ai.skill_name, spent)
         TurnPlanner.offerSkill(plan, self, ret, real_val, ai.skill_name)
         if converted then TurnPlanner.offerConversion(plan, self, ret, real_val, ai.skill_name, converted) end
       end
       if plan and type(ret) == "table" and type(ret.card) == "number" then
-        TurnPlanner.offer(plan, self, ret, real_val, ai.skill_name, safeCardById(ret.card))
+        local card = safeCardById(ret.card)
+        real_val = Board.playValue(tactics, real_val, card, ai.skill_name,
+          table.contains(self.player:getCardIds("h"), ret.card) and 1 or 0)
+        TurnPlanner.offer(plan, self, ret, real_val, ai.skill_name, card)
         for _, pair in ipairs(offers or Util.DummyTable) do
           local reply = pair[1]
           if reply.card ~= ret.card then
-            TurnPlanner.offer(plan, self, reply, pair[2], ai.skill_name, safeCardById(reply.card))
+            local other = safeCardById(reply.card)
+            local value = Board.playValue(tactics, pair[2], other, ai.skill_name,
+              table.contains(self.player:getCardIds("h"), reply.card) and 1 or 0)
+            TurnPlanner.offer(plan, self, reply, value, ai.skill_name, other)
           end
         end
       end
@@ -411,11 +441,14 @@ return function(SmartAI, AI, HegemonyViewAs, HegemonyMarks, markFallback, record
           value = wineBenefit
         end
         value = value - (HegemonyMarks.conversionCost(name, interaction) or HegemonyViewAs.cost(self, name, card, subcards))
-        if value > math.max(best_val, 0) then
+        -- A legal Qixi can improve the leading Slash even if its standalone
+        -- value is lower. Never promote it without comparing the whole setup.
+        local leading = value > math.max(best_val, 0)
+        if leading or (plan and name == "qixi" and value > 0) then
           local reply = finishViewAs(self, targets)
           self:unSelectAllTargets()
           if reply then
-            best_ret, best_val, best_skill = reply, value, name
+            if leading then best_ret, best_val, best_skill = reply, value, name end
             if plan then
               TurnPlanner.offerSkill(plan, self, reply, value, name)
               TurnPlanner.offerConversion(plan, self, reply, value, name, card)

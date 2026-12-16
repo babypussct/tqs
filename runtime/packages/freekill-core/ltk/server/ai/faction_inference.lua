@@ -60,8 +60,9 @@ function FactionInference:sync()
     self.history, self.cursor, self.observations, self.lastEvent = nil, 0, {}, nil
     return
   end
-  if self.history ~= events or self.cursor > #events or
+  if self.room ~= self.ai.room or self.viewer ~= self.ai.player or self.history ~= events or self.cursor > #events or
       (self.cursor > 0 and self.lastEvent ~= events[self.cursor]) then
+    self.room, self.viewer = self.ai.room, self.ai.player
     self.history, self.cursor, self.observations, self.lastEvent = events, 0, {}, nil
   end
   -- A still-running event may not yet have emitted its public log. Revisit it
@@ -88,7 +89,9 @@ end
 local function publicStrength(player, lord)
   local hand = player:getHandcardNum()
   local equipment = #player:getCardIds("e")
-  return 2 + 0.5 * math.min(5, math.max(0, player.hp)) +
+  local tempo = player.faceup == false and -0.4 or 0
+  if player.hasDelayedTrick and player:hasDelayedTrick("indulgence") then tempo = tempo - 0.25 end
+  return 2 + tempo + 0.5 * math.min(5, math.max(0, player.hp)) +
     0.35 * math.min(6, hand) + 0.4 * math.min(3, player.shield) +
     0.35 * math.min(4, equipment) + (lord and 1.5 or 0)
 end

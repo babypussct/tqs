@@ -7,7 +7,7 @@ local resourceCost = require "ltk.server.ai.tqsvn.shared.resource_cost"
 -- Read the effective runtime patterns to respect changes made at StartJudge.
 local judgeBenefit = {
   indulgence = -1, supply_shortage = -1, lightning = -1, leiji = -1,
-  eight_diagram_skill = 1, luoshen = 1, hs__luoshen = 1, tuntian = 1, ld__tuntian = 1,
+  ["#eight_diagram_skill"] = 1, eight_diagram_skill = 1, luoshen = 1, hs__luoshen = 1, tuntian = 1, ld__tuntian = 1,
 }
 
 local function judgeOutcome(judge, card)
@@ -69,7 +69,8 @@ local function retrial(ai, exchange)
   for _, id in ipairs(ai:getEnabledCards()) do
     local original = Fk:getCardById(id, true)
     local card = original
-    if card.suit == Card.Spade and judge.who:hasShownSkill("hongyan") then
+    if card.suit == Card.Spade and (judge.who:hasShownSkill("hongyan") or
+        Fk.skills.hs__hongyan and not judge.who:isFakeSkill("hs__hongyan") and judge.who:hasSkill("hs__hongyan")) then
       card = Fk:cloneCard(card.name, Card.Heart, card.number)
     end
     local gain = judgeValue(ai, judge, card) - current

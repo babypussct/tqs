@@ -401,7 +401,7 @@ test('pinned 14-package Hegemony corpus: legal pair, server-order baseline, slot
       orderedCompared: number; orderedDifferent: number;
       sensitivityChanges: number; sensitivityScoreChanges: number;
       profileSelectionChanges: number; profileScoreChanges: number;
-      elapsedMs: number; worstMs: number;
+      exhaustivePairs: number; elapsedMs: number; worstMs: number;
     }>(String.raw`
       FileIO.cd('packages/freekill-core')
       local Pair = require('ltk.server.ai.general_pair')
@@ -435,6 +435,20 @@ test('pinned 14-package Hegemony corpus: legal pair, server-order baseline, slot
           name='ChooseInitialGeneralModel', prop={
             hegemony=true,choiceNum=2,generals=roster,enabledKingdoms=enabled
           }}}}
+      end
+      local exhaustivePairs = 0
+      for _, a in ipairs(pool) do
+        for _, b in ipairs(pool) do
+          if a ~= b and Fk:canMatchInHegemony(a,b,enabled) then
+            local options = Fk:getKingdomInHegemony(a,b,enabled)
+            if #options > 0 then
+              local value, parts = Pair.score(a,b)
+              assert(value == value and math.abs(value) < math.huge and parts.synergy >= 0, a..'/'..b)
+              assert(Pair.validate(offer({a,b}), {a..','..b,'kingdom,'..options[1]}), a..'/'..b)
+              exhaustivePairs = exhaustivePairs + 1
+            end
+          end
+        end
       end
       local kingdomOrder = {wei=1,shu=2,wu=3,qun=4,jin=5,wild=6}
       local function serverOrder(roster)
@@ -540,7 +554,7 @@ test('pinned 14-package Hegemony corpus: legal pair, server-order baseline, slot
       end
       local n,top=distinctCounts(dist)
       local bn,btop=distinctCounts(baseDist)
-      return {activeGenerals=#pool,modeledSkills=modeled,unmodeledSkills=unmodeled,
+      return {exhaustivePairs=exhaustivePairs,activeGenerals=#pool,modeledSkills=modeled,unmodeledSkills=unmodeled,
         modeledOccurrences=modeledOccurrences,allOccurrences=allOccurrences,
         trials=trials,soluble=soluble,candidateValid=valid,baselineValid=baseValid,
         higher=higher,equal=equal,lower=lower,
@@ -555,9 +569,10 @@ test('pinned 14-package Hegemony corpus: legal pair, server-order baseline, slot
     `);
     context.diagnostic(JSON.stringify(report));
     assert.ok(report.activeGenerals >= 200, 'must use a substantial real Hegemony pool');
-    assert.ok(report.unmodeledSkills > 0, 'unknown skills must be represented in corpus');
-    assert.ok(report.modeledOccurrences / report.allOccurrences >= 0.05,
-      'modeled skill coverage must reach the declared initial corpus threshold');
+    assert.equal(report.unmodeledSkills, 0, 'all enabled skills need a tactical profile');
+    assert.equal(report.modeledSkills, 399);
+    assert.equal(report.modeledOccurrences, report.allOccurrences);
+    assert.ok(report.exhaustivePairs > 1000);
     assert.ok(report.soluble > 0);
     assert.equal(report.candidateValid, report.soluble, 'every soluble offer must pass server-law validator');
     assert.equal(report.baselineValid, report.soluble, 'baseline comparison requires a legal server-default choice');

@@ -26,13 +26,24 @@ function Horizon.rescue(ai, target, projectedHp)
   -- and current player's turn. Only apply the estimate when it is public.
   local wansha = current and shown(current, "wansha")
   for _, p in ipairs(ai.room.alive_players) do
-    if (p == target or H.compareKingdomWith(target, p)) and
+    if not p:isRemoved() and (p == target or H.compareKingdomWith(target, p)) and
         (not wansha or p == target or p == current or p.dying) then
       local rate = p == target and 0.10 or 0.06
       if p ~= ai.room.current and shown(p, "jijiu") then rate = 0.38 end
       local hand = pool and pool.hands[p]
+      if p == ai.player then
+        -- Own resources are certain. Do not invent a Peach in a known hand.
+        local heals = 0
+        for _, id in ipairs(p:getCardIds("h")) do
+          local card = Fk:getCardById(id)
+          if card.trueName == "peach" or p == target and card.trueName == "analeptic"
+              or rate == 0.38 and card.color == Card.Red then heals = heals + 1 end
+        end
+        for i = 1, math.min(need, heals) do add(0.95) end
+        hand = {unknown = 0}
+      end
       local n = hand and hand.unknown or p:getHandcardNum()
-      if hand then
+      if hand and p ~= ai.player then
         local known = (hand.peach or 0) + (p == target and hand.analeptic or 0)
         for i = 1, math.min(known, need) do add(0.95) end
         local physical = Knowledge.chance(pool, "peach", 1)
@@ -45,9 +56,34 @@ function Horizon.rescue(ai, target, projectedHp)
   return math.min(1, mass[need] or 0)
 end
 
+-- Estimate the published reward_punish branch from public survivors.
+-- Unknown affiliations and changes of allegiance are deliberately unpriced.
+function Horizon.killValue(ai, target, hp)
+  local me = ai.player
+  if me == target or me.kingdom == "unknown" or target.kingdom == "unknown"
+      or target.hp <= 0 or hp > 0 then return 0 end
+  local H = require "packages.hegemony.util"
+  local rate = 1 - Horizon.rescue(ai, target, hp)
+  local reward = 1
+  if me.kingdom == "wild" and me:getMark("__heg_construct_wild") == 0 and me:getMark("__heg_join_wild") == 0 then
+    reward = 3
+  elseif H.compareKingdomWith(me, target) then
+    return -rate * math.min(90, 15 * #me:getCardIds("he"))
+  else
+    for _, p in ipairs(ai.room.alive_players) do
+      if p ~= target and p.kingdom ~= "unknown" and H.compareKingdomWith(target, p) then
+        reward = reward + 1
+      end
+    end
+  end
+  local extra = ai.room.getBanner and ai.room:getBanner("additional_reward")
+  if type(extra) == "number" then reward = reward * (1 + extra) end
+  return rate * math.min(48, 10 * reward)
+end
+
 -- Score a transition into dying on the simulated board. Never ask the
 -- victory callback to mutate roles, reveal players or finish the real game.
-function Horizon.finish(ai, logic)
+local function finishBoard(ai, logic)
   local H = require "packages.hegemony.util"
   local me, survivors, dying, unresolved = ai.player, {}, {}, false
   for _, p in ipairs(ai.room.alive_players) do
@@ -87,6 +123,17 @@ function Horizon.finish(ai, logic)
   return 65 * math.max(0, 1 - rescueRisk)
 end
 
+function Horizon.finish(ai, logic)
+  local score = finishBoard(ai, logic)
+  local boards = rawget(logic, "redirectBoards")
+  if not boards or #boards == 0 then return score end
+  score = score * logic.mainWeight
+  for _, entry in ipairs(boards) do
+    score = score + entry.weight * finishBoard(ai, entry.board)
+  end
+  return score
+end
+
 function Horizon.target(ai, p)
   local me = ai.player
   local lethal = p.hp + (p.shield or 0) <= 1 + (me.drank or 0)
@@ -96,6 +143,7 @@ function Horizon.target(ai, p)
     local stakes = #ai.room.alive_players == 2 and 105 or 65
     score = stakes * (1 - rescue) + 12 * rescue
   end
+  if lethal and p:getHandcardNum() == 0 and #ai.room.alive_players > 2 then score = score + 8 end
   if not lethal and shown(p, "fankui") then score = score - 20 end
   if not lethal and shown(p, "hs__jianxiong") then score = score - 12 end
   if shown(me, "hs__liegong") and p.hp >= me.hp then score = score + 24 end

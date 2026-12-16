@@ -30,6 +30,12 @@ local function rank(ai, target, cards, surplus, stock, need)
         and (me.hp > 1 or not target:inMyAttackRange(me)) then
       value = 40 - cost[name] + math.min(8, need * 100)
       if relation.strategic == "dominant" then value = value - 12 end
+      if target.faceup ~= false and name == "thunder__slash" then
+        for _, p in ipairs(ai.room.alive_players) do
+          if p ~= me and p ~= target and p.hp <= 1 and ai:isFriend(p)
+              and target:inMyAttackRange(p) then value = 0; break end
+        end
+      end
       if target:inMyAttackRange(me) then value = value - 10 end
       if target:getHandcardNum() < 2 then value = value - 6 end
     end

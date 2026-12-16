@@ -52,7 +52,8 @@ function HegemonyViewAs.cost(ai, name, card, selected)
       if not seen[id] then
         seen[id] = true
         local materialCost = weight * ai:getCardValue(id)
-        if name == "guose" then
+        if name == "guose" or name == "qixi" or name == "hs__duanliang" or
+            name == "jianan__hs__duanliang" then
           local material = Fk:getCardById(id)
           if ai.room:getCardArea(material) == Card.PlayerEquip then
             materialCost = math.max(materialCost, require("ltk.server.ai.equipment").replacementCost(ai, material))

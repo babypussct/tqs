@@ -42,7 +42,17 @@ end
 
 local function friendScore(ai, targets)
   local target = targets[1]
-  return target and ai:isFriend(target) and (95 - 4 * math.min(target:getHandcardNum(), 10)) or 0
+  if not target or not ai:isFriend(target) then return 0 end
+  local value = 95 - 4 * math.min(target:getHandcardNum(), 10)
+  local function shown(id)
+    return not target:isFakeSkill(id) and target:hasSkill(id)
+  end
+  if target:isKongcheng() and shown("hs__kongcheng") and target.room.current == target then
+    value = value - 45
+  end
+  if shown("hs__paoxiao") or shown("hs__zhiheng") or shown("hs__jizhi") then value = value + 12 end
+  if target.hp <= 2 and (shown("hs__longdan") or shown("qingguo")) then value = value + 15 end
+  return value
 end
 
 local function handPressure(ai, targets)
@@ -54,8 +64,9 @@ local function pindianScore(ai, targets, reward, minRank, maxHand)
   local target = enemyTarget(ai, targets)
   if not target or target:getHandcardNum() > maxHand then return 0 end
   local highest, cost = 0, math.huge
+  local boost = ai.player:hasSkill("yingyang") and not ai.player:isFakeSkill("yingyang") and 3 or 0
   for _, id in ipairs(ai.player:getCardIds("h")) do
-    local rank = Fk:getCardById(id).number
+    local rank = math.min(13, Fk:getCardById(id).number + boost)
     if rank >= highest then
       local value = materialCost(ai, id)
       if rank > highest or value < cost then highest, cost = rank, value end
@@ -250,15 +261,29 @@ local additionalProfiles = {
     return simulatedCard(ai, choice, targets, hand) - ownHandCost(ai) - 45
   end },
   ld__shicai = { materials = "one", score = function(ai, targets, cards)
-    return friendScore(ai, targets) + 35 - materialCost(ai, cards[1])
+    local benefit = friendScore(ai, targets)
+    if benefit <= 0 then return 0 end
+    return benefit + 35 - materialCost(ai, cards[1])
   end },
   ld__weidi = { score = handPressure },
   lianhuan = { materials = "one", score = function(ai, targets, cards)
     if #targets == 0 then return 55 - materialCost(ai, cards[1]) end
     local value = 0
+    local follow = table.find(ai.player:getCardIds("h"), function(id)
+      if id == cards[1] then return false end
+      local card = Fk:getCardById(id)
+      return (card.name == "fire_slash" or card.name == "thunder_slash" or card.name == "fire_attack")
+        and ai.player:canUse(card) and table.find(targets, function(p)
+          return not p.chained and ai:isEnemy(p) and ai.player:canUseTo(card, p)
+        end)
+    end)
+    local exposed = table.find(ai.room.alive_players, function(p)
+      return p.chained and ai:isFriend(p) and not table.contains(targets, p)
+    end)
     for _, target in ipairs(targets) do
       if target.chained and ai:isFriend(target) then value = value + 85
-      elseif not target.chained and ai:isEnemy(target) then value = value + 42
+      elseif not target.chained and ai:isEnemy(target) then
+        value = value + (exposed and 12 or follow and 68 or 42)
       else value = value - 90 end
     end
     return value - materialCost(ai, cards[1])
@@ -309,7 +334,12 @@ local additionalProfiles = {
   end },
   quanjin = { materials = "one", score = function(ai, targets, cards)
     if not ai:isFriend(targets[1]) then return 0 end
-    return 100 - materialCost(ai, cards[1])
+    local high = 0
+    for _, p in ipairs(ai.room.alive_players) do
+      high = math.max(high, p:getHandcardNum() + (p == targets[1] and 1 or 0))
+    end
+    local refill = math.min(5, high - (ai.player:getHandcardNum() - 1))
+    return 100 + math.max(0, refill - 1) * 15 - materialCost(ai, cards[1])
   end },
   quhu = { score = function(ai, targets)
     local target = enemyTarget(ai, targets)

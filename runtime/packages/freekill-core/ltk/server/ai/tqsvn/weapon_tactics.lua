@@ -6,12 +6,15 @@ local Horizon = require "ltk.server.ai.tqsvn.horizon"
 
 -- Forecast with our remaining cards, then repeat with the engine's enabled IDs.
 function Weapons.payment(ai, ids, count, target, slash, weapon)
-  local player, pool = ai.player, {}
+  local player, pool, seen = ai.player, {}, {}
+  if count ~= 1 and count ~= 2 then return end
+  for _, id in ipairs(Card:getIdList(slash)) do seen[id] = true end
   for _, id in ipairs(ids) do
     local card = Fk:getCardById(id)
-    if id ~= slash and id ~= weapon and not player:prohibitDiscard(id)
+    if not seen[id] and id ~= weapon and not player:prohibitDiscard(id)
         and card.trueName ~= "peach" and not (player.hp <= 2 and
           (card.trueName == "jink" or card.trueName == "analeptic")) then
+      seen[id] = true
       local equipped = ai.room:getCardArea(id) == Card.PlayerEquip
       if not equipped or (card.sub_type ~= Card.SubtypeWeapon and card.sub_type ~= Card.SubtypeArmor
           and card.sub_type ~= Card.SubtypeTreasure) then
@@ -89,7 +92,7 @@ function Weapons.bonus(ai, item, card, target, range)
     return 45 + (stock == 1 and 15 or 0) + (target.hp == 1 and 8 or 0)
   elseif name == "axe" then
     if (n > 0 or target:hasSkill("#eight_diagram_skill")) and
-        Weapons.payment(ai, player:getCardIds("he"), 2, target, card.id, item.id) then
+        Weapons.payment(ai, player:getCardIds("he"), 2, target, card, item.id) then
       local dodge = Knowledge.estimate(ai, target, "jink", 1 - 0.82 ^ n)
       return (target.hp <= 1 and 60 or 20) + math.floor(30 * dodge)
     end
@@ -97,7 +100,7 @@ function Weapons.bonus(ai, item, card, target, range)
     local best = 0
     for _, p in ipairs(ai.room.alive_players) do
       if p ~= player and p ~= target and ai:isEnemy(p) and target:distanceTo(p) == 1 and
-          Weapons.payment(ai, player:getCardIds("h"), 1, p, card.id, item.id) then
+          Weapons.payment(ai, player:getCardIds("h"), 1, p, card, item.id) then
         local extra = p.hp + (p.shield or 0) == 1 and 30 * (1 - Horizon.rescue(ai, p)) or 0
         best = math.max(best, 65 + extra)
       end

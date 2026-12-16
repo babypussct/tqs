@@ -109,8 +109,9 @@ _skill:addAI(Fk.Ltk.AI.newDiscardStrategy {
     local num = data.num
     local min_num = ai.data[3] and 0 or data.min_num
 
-    if ai:isHegemonyAI() and ai.player.phase == Player.Discard and not data.include_equip
-        and min_num > 0 and data.skillName == "phase_discard" then
+    if ai:isHegemonyAI() and not data.include_equip and min_num > 0 and
+        ((ai.player.phase == Player.Discard and data.skillName == "phase_discard")
+          or data.skillName == "ld__zhiyu") then
       require("ltk.server.ai.tqsvn.board_policy").discard(ai, available_cards, min_num)
     elseif ai:isHegemonyAI() and data.include_equip and min_num > 0 then
       local Equipment = require "ltk.server.ai.equipment"
