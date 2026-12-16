@@ -1,5 +1,10 @@
 # CODEX_PLAN — đường đi đến Tam Quốc Sát mobile chơi được
 
+## 16/12/2026 — SmartAI V3 trên production
+
+- [x] Đã push d3657722 lên main, phát hành tqsvn-native-release-83d3e643-smartai-v3 và kiểm tra [manifest công khai](https://tqsvn.pages.dev/gateway/manifest.json). Bundle 37dc3beca32868b1 khớp 5444/5444 tệp với bản trước cộng [17 thay đổi](web-client/SMARTAI_V3_LOGIC_LEDGER.csv), gồm room.lua ghép riêng để giữ Card Wire. Binary không đổi.
+- M3a.4 và các điều kiện logic còn mở trong [sổ V3](web-client/SMARTAI_V3_GAME_LOGIC.md) tiếp tục theo kế hoạch bên dưới. Bản ghi local bên dưới có trước phát hành. Chưa đánh giá thực chiến hoặc thiết bị.
+
 ## 16/12/2026 — [SmartAI V3](web-client/SMARTAI_V3_GAME_LOGIC.md) · local
 
 - [x] Tích hợp hoặc tái sử dụng mã logic cho P0-01–10, P1-01–11 và P2-01–07. SmartAI local 24/24, Prompt4 5/5, hidden-rule-contract 8/8, kiểm ledger 17 nguồn và audit inventory 399/82/540 PASS.

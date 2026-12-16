@@ -1,5 +1,12 @@
 # CODEX_STATE — bàn giao công việc TQS
 
+## 16/12/2026 — SmartAI V3 trên production
+
+- [x] Đã push d3657722 lên main, phát hành tqsvn-native-release-83d3e643-smartai-v3 và kiểm tra [manifest công khai](https://tqsvn.pages.dev/gateway/manifest.json). Bundle 37dc3beca32868b1 khớp 5444/5444 tệp với bản trước cộng [17 thay đổi](web-client/SMARTAI_V3_LOGIC_LEDGER.csv), gồm room.lua ghép riêng để giữ Card Wire. Binary không đổi.
+- M3a.4 và các điều kiện logic còn mở trong [sổ V3](web-client/SMARTAI_V3_GAME_LOGIC.md) tiếp tục theo kế hoạch bên dưới. Bản ghi local bên dưới có trước phát hành. Chưa đánh giá thực chiến hoặc thiết bị.
+- PASS python3 game/web/scripts/check-smart-ai-v3.py, SmartAI 24/24 trên bản ghép cuối, cold boot Lua 5.4, TCP và UDP 12/12 mỗi loại, 5694 mục native MD5 83d3e64359b1d0d35b38aa50f8473bdb, 0 trận/phòng/kết nối khi chuyển, SQLite 6/6, gateway 6/6, healthz ok, WSS 101 NetworkDelayTest. ZIP SHA-256 de2c4c24273c9660884e9719d9f37d6c3e1b13c0e6964afa2ee89dd6f52f31e5. Evidence scratch/evidence/v3-prod-d3657722/{qa,cutover,manifest,live.zip}.
+- Bản trước tqsvn-native-release-1aa96b01-alliance-cards. Backup /opt/freekill-hegemony/backups/smartai-v3-d3657722 có rollback-db, summary và delta. Khi rollback phải bảo toàn DB mới nhất. Đã xóa stage SSH sau khi kiểm tra backup. Tiếp theo P1-10 theo sổ V3.
+
 ## 16/12/2026 — [SmartAI V3](web-client/SMARTAI_V3_GAME_LOGIC.md) · local
 
 - Local trên a962d5ad, đã tích hợp hoặc tái sử dụng logic cho 28 mục; chưa đóng mọi điều kiện nghiệm thu. play_card, turn_planner và logic quản lý reply/vật liệu. knowledge ràng buộc tập thành viên bộ bài và tracker theo ghế, board_policy có fixture đổi thứ tự ghế/úp mặt, horizon dùng quan hệ luật và Hoàn Sát công khai khi dự báo cứu/thắng. M3a.4 đang thực hiện.
@@ -5319,42 +5326,20 @@ CP33 Pages candidate đã LIVE bounded: `https://tqsvn.pages.dev` phát hành so
 ## Ảnh chụp Git (tự động)
 
 <!-- CODEX_SNAPSHOT_START -->
-- Ghi lúc: 2026-12-15T18:00:27.756Z (UTC).
-- Nhánh: `main` · HEAD: `a962d5ad05a1`.
-- File thay đổi hiển thị: 23 (đã ẩn tên file có thể nhạy cảm và không tính chính tài liệu này).
+- Ghi lúc: 2026-12-16T00:46:29.482Z (UTC).
+- Nhánh: `main` · HEAD: `d365772277bd`.
+- File thay đổi hiển thị: 1 (đã ẩn tên file có thể nhạy cảm và không tính chính tài liệu này).
 
 ```text
  M docs/CODEX_PLAN.md
- M game/web/scripts/smart-ai-response.test.ts
- M runtime/flist.txt
- M runtime/packages/freekill-core/ltk/server/ai/faction_inference.lua
- M runtime/packages/freekill-core/ltk/server/ai/general_pair.lua
- M runtime/packages/freekill-core/ltk/server/ai/hegemony_trigger.lua
- M runtime/packages/freekill-core/ltk/server/ai/logic.lua
- M runtime/packages/freekill-core/ltk/server/ai/tqsvn/active_request.lua
- M runtime/packages/freekill-core/ltk/server/ai/tqsvn/attack_setup.lua
- M runtime/packages/freekill-core/ltk/server/ai/tqsvn/horizon.lua
- M runtime/packages/freekill-core/ltk/server/ai/tqsvn/play_card.lua
- M runtime/packages/freekill-core/ltk/server/ai/tqsvn/responses.lua
- M runtime/packages/freekill-core/ltk/server/ai/tqsvn/skills/alliance.lua
- M runtime/packages/freekill-core/ltk/server/ai/tqsvn/turn_planner.lua
- M runtime/packages/freekill-core/ltk/server/ai/tqsvn/weapon_tactics.lua
- M runtime/packages/freekill-core/ltk/server/gamelogic.lua
- M runtime/packages/freekill-core/ltk/server/room.lua
- M runtime/packages/freekill-core/standard/aux_skills_dir/discard_skill.lua
-?? docs/web-client/SMARTAI_V3_GAME_LOGIC.md
-?? docs/web-client/SMARTAI_V3_LOGIC_LEDGER.csv
-?? game/web/scripts/check-smart-ai-v3.py
-?? runtime/packages/freekill-core/ltk/server/ai/tqsvn/board_policy.lua
-?? runtime/packages/freekill-core/ltk/server/ai/tqsvn/knowledge.lua
 ```
 
 Ba commit gần nhất:
 
 ```text
+d3657722 Integrate SmartAI V3 turn planning, knowledge and faction tactics for Hegemony
 a962d5ad Record verified full production release for card display, alliance and SmartAI
 efc41b22 Sync Hegemony card display with upstream and bundle pending SmartAI/Pregame work
-48ed5baa Record verified readable bot pacing production release
 ```
 
 > Ảnh chụp này chỉ phản ánh metadata Git lúc chạy lệnh. Để biết trạng thái **ngay bây giờ**, chạy `git status --short`; không suy diễn PASS từ danh sách file.
